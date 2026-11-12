@@ -2,7 +2,8 @@ import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import type { Preview } from "@/lib/roster/types";
 
-export function PreviewSummary({ preview }: { preview: Preview }) {
+/** committed: 등록을 마친 뒤에는 "등록할 수 있어요" 안내를 숨기고 결과 안내만 남긴다. */
+export function PreviewSummary({ preview, committed }: { preview: Preview; committed: boolean }) {
   const withoutPhoto = preview.rows.filter((r) => !r.has_photo).length;
   return (
     <div className="space-y-3">
@@ -12,7 +13,7 @@ export function PreviewSummary({ preview }: { preview: Preview }) {
         <StatCard label="사진 없음" value={`${withoutPhoto}명`} tone="warn" />
         <StatCard label="불일치" value={`${preview.issues.length}건`} tone={preview.issues.length ? "danger" : "ink"} />
       </div>
-      {preview.can_commit ? (
+      {committed ? null : preview.can_commit ? (
         <Notice tone="success" title="등록할 수 있어요">
           사진이 없는 학생이 있어도 등록은 돼요. 내용을 확인한 뒤 등록을 확정해 주세요.
         </Notice>

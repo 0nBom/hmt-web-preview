@@ -39,7 +39,7 @@ export function RosterImport() {
 
           {s.preview ? (
             <>
-              <PreviewSummary preview={s.preview} />
+              <PreviewSummary preview={s.preview} committed={s.result !== null} />
               <IssueList issues={s.preview.issues} />
               <CommitPanel
                 preview={s.preview}
