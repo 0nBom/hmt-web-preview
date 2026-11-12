@@ -4,9 +4,18 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import type { StudentSummary } from "@/lib/cloud/types";
+import { StudentPhoto, type PhotoResult } from "./StudentPhoto";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
-export function StudentTable({ students }: { students: StudentSummary[] }) {
+export function StudentTable({
+  students,
+  photoVersion,
+  onPhoto,
+}: {
+  students: StudentSummary[];
+  photoVersion: number;
+  onPhoto: (id: string, result: PhotoResult) => void;
+}) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -44,6 +53,7 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
           <thead>
             <tr className="bg-th text-xs font-semibold text-muted">
               <th scope="col" className="w-16 px-4 py-3 text-left">순번</th>
+              <th scope="col" className="w-20 px-4 py-3 text-left">사진</th>
               <th scope="col" className="px-4 py-3 text-left">이름</th>
               <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
             </tr>
@@ -52,6 +62,9 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
             {visible.map((s, i) => (
               <tr key={s.id} className="border-t border-line-soft">
                 <td className="px-4 py-3 text-muted">{i + 1}</td>
+                <td className="px-4 py-2">
+                  <StudentPhoto id={s.id} name={s.display_name} version={photoVersion} onResult={onPhoto} />
+                </td>
                 <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-ink">
                   {s.display_name}
                 </th>
