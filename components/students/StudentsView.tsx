@@ -55,10 +55,9 @@ export function StudentsView() {
           <Notice>
             담당 학생의 이름과 참조 번호만 보여요. 지원 기록 원문은 이 목록에서 열리지 않고, 열람은 모두 기록돼요. (제한 열람)
           </Notice>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <StatCard label="담당 학생" value={`${s.students.length}명`} />
             <StatCard label="한 번에 보이는 최대 인원" value={`${STUDENT_LIST_LIMIT}명`} tone="warn" />
-            <StatCard label="조회 상태" value="최신" tone="brand" />
           </div>
           {s.students.length === 0 ? (
             <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center">
