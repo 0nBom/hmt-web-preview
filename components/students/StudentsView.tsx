@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { PageFrame } from "@/components/layout/PageFrame";
@@ -8,12 +9,41 @@ import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import { useStudents } from "@/hooks/useStudents";
 import { STUDENT_LIST_LIMIT } from "@/lib/cloud/types";
+import type { PhotoResult } from "./StudentPhoto";
 import { SessionPanel } from "./SessionPanel";
 import { StudentTable } from "./StudentTable";
 
 export function StudentsView() {
   const s = useStudents();
   const ready = s.status === "ready";
+
+  // 사진 확인 결과(id별). 같은 id라도 새로고침(version)마다 다시 확인하므로 version과 함께 저장한다.
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const [photoResults, setPhotoResults] = useState<{ version: number; byId: Record<string, PhotoResult> }>({
+    version: 0,
+    byId: {},
+  });
+  const onPhoto = useCallback(
+    (id: string, result: PhotoResult) =>
+      setPhotoResults((prev) => ({
+        version: photoVersion,
+        byId: { ...(prev.version === photoVersion ? prev.byId : {}), [id]: result },
+      })),
+    [photoVersion],
+  );
+  const checked = photoResults.version === photoVersion ? photoResults.byId : {};
+  const resolved = s.students.filter((st) => checked[st.id]).length;
+  const withPhoto = s.students.filter((st) => checked[st.id] === "ok").length;
+  const photoLabel =
+    s.students.length === 0
+      ? "-"
+      : resolved < s.students.length
+        ? `확인 중 ${resolved}/${s.students.length}`
+        : `${withPhoto}/${s.students.length}명`;
+  const refresh = () => {
+    setPhotoVersion((v) => v + 1);
+    s.reload();
+  };
 
   return (
     <PageFrame
@@ -22,7 +52,7 @@ export function StudentsView() {
       aside={
         ready ? (
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={s.busy} onClick={s.reload}>
+            <Button size="sm" disabled={s.busy} onClick={refresh}>
               <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
               새로고침
             </Button>
@@ -55,8 +85,9 @@ export function StudentsView() {
           <Notice>
             담당 학생의 이름과 참조 번호만 보여요. 지원 기록 원문은 이 목록에서 열리지 않고, 열람은 모두 기록돼요. (제한 열람)
           </Notice>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label="담당 학생" value={`${s.students.length}명`} />
+            <StatCard label="사진이 있는 학생" value={photoLabel} tone="brand" />
             <StatCard label="한 번에 보이는 최대 인원" value={`${STUDENT_LIST_LIMIT}명`} tone="warn" />
           </div>
           {s.students.length === 0 ? (
@@ -71,7 +102,7 @@ export function StudentsView() {
               </p>
             </div>
           ) : (
-            <StudentTable students={s.students} />
+            <StudentTable students={s.students} photoVersion={photoVersion} onPhoto={onPhoto} />
           )}
         </>
       ) : null}
