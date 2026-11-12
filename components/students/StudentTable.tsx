@@ -22,7 +22,10 @@ export function StudentTable({
     const q = query.trim().toLowerCase();
     if (!q) return students;
     return students.filter(
-      (s) => s.display_name.toLowerCase().includes(q) || s.reference.toLowerCase().includes(q),
+      (s) =>
+        s.display_name.toLowerCase().includes(q) ||
+        s.reference.toLowerCase().includes(q) ||
+        String(s.number ?? "") === q,
     );
   }, [students, query]);
 
@@ -33,13 +36,13 @@ export function StudentTable({
           담당 학생 <span className="ml-1 text-[13px] font-normal text-muted">{visible.length}명</span>
         </h2>
         <label className="relative block">
-          <span className="sr-only">이름이나 참조 번호로 검색</span>
+          <span className="sr-only">이름, 번호, 참조 번호로 검색</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="이름·참조 번호 검색"
+            placeholder="이름·번호·참조 번호 검색"
             className="h-10 w-[240px] rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand"
           />
         </label>
@@ -52,18 +55,22 @@ export function StudentTable({
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-th text-xs font-semibold text-muted">
-              <th scope="col" className="w-16 px-4 py-3 text-left">순번</th>
+              <th scope="col" className="w-16 px-4 py-3 text-left">번호</th>
               <th scope="col" className="w-20 px-4 py-3 text-left">사진</th>
+              <th scope="col" className="px-4 py-3 text-left">학년·반</th>
               <th scope="col" className="px-4 py-3 text-left">이름</th>
               <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
             </tr>
           </thead>
           <tbody>
-            {visible.map((s, i) => (
+            {visible.map((s) => (
               <tr key={s.id} className="border-t border-line-soft">
-                <td className="px-4 py-3 text-muted">{i + 1}</td>
+                <td className="px-4 py-3 font-bold text-ink">{s.number ?? "-"}</td>
                 <td className="px-4 py-2">
                   <StudentPhoto id={s.id} name={s.display_name} version={photoVersion} onResult={onPhoto} />
+                </td>
+                <td className="px-4 py-3 text-ink-2">
+                  {s.grade && s.classroom ? `${s.grade}학년 ${s.classroom}반` : "-"}
                 </td>
                 <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-ink">
                   {s.display_name}
