@@ -66,7 +66,7 @@ export function StatsView() {
             />
             <StatCard label="강점 기록 비율" value={formatPercent(view.strengthShare)} tone="lime" />
             <StatCard
-              label="위기 알림"
+              label={filter.grade === "all" ? "위기 알림" : "위기 알림 (학교 전체)"}
               value={count(view.crisis.total, "건")}
               tone={view.crisis.total > 0 ? "danger" : "ink"}
             />
@@ -85,7 +85,7 @@ export function StatsView() {
 
           <div className="grid items-start gap-5 lg:grid-cols-2">
             <TierBar tiers={view.tiers} total={view.tierTotal} />
-            <CrisisSummary crisis={view.crisis} />
+            <CrisisSummary crisis={view.crisis} schoolWide={filter.grade !== "all"} />
           </div>
         </>
       ) : null}
