@@ -87,8 +87,21 @@ export function useSchoolIam() {
     reload: () => load(true),
     clearError: useCallback(() => setError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
-    createRole: (input: RoleInput) => mutate(() => api.createRole(input)),
-    addTemplateRole: (key: string) => mutate(() => api.addTemplateRole(key)),
+    /** 만든 역할을 돌려준다(실패하면 null). 화면이 새 역할을 바로 선택할 때 쓴다. */
+    createRole: async (input: RoleInput): Promise<Role | null> => {
+      const made: { role: Role | null } = { role: null };
+      const ok = await mutate(async () => {
+        made.role = await api.createRole(input);
+      });
+      return ok ? made.role : null;
+    },
+    addTemplateRole: async (key: string): Promise<Role | null> => {
+      const made: { role: Role | null } = { role: null };
+      const ok = await mutate(async () => {
+        made.role = await api.addTemplateRole(key);
+      });
+      return ok ? made.role : null;
+    },
     updateRole: (id: string, input: RoleInput) => mutate(() => api.updateRole(id, input)),
     deleteRole: (id: string) => mutate(() => api.deleteRole(id)),
     setStaffRoles: (loginId: string, roleIds: string[]) => mutate(() => api.setStaffRoles(loginId, roleIds)),
