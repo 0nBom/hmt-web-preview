@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import {
   Activity,
   Globe,
@@ -6,26 +7,28 @@ import {
   ImageUp,
   KeyRound,
   School,
+  ShieldCheck,
   Shirt,
   SlidersHorizontal,
   Smartphone,
   TriangleAlert,
-  UserCheck,
+  UserCog,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 
 export type SidebarVariant = "schoolAdmin" | "platformAdmin";
 
-type Item = { label: string; icon: LucideIcon; active?: boolean };
+type Item = { label: string; icon: LucideIcon; href?: string; active?: boolean };
 type Nav = { badge?: string; items: Item[]; footer: string };
 
 /** Figma의 역할별 사이드바. 이 앱에 화면이 있는 메뉴만 active이고 나머지는 비활성이다. */
 const NAV: Record<SidebarVariant, (active: string) => Nav> = {
   schoolAdmin: (active) => ({
     items: [
-      { label: "명단·사진", icon: ImageUp },
-      { label: "교직원 승인", icon: UserCheck },
+      { label: "명단·사진", icon: ImageUp, href: "/roster" },
+      { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
+      { label: "역할·권한", icon: ShieldCheck, href: "/school/roles" },
       { label: "등록 기기", icon: Smartphone },
       { label: "학교망 IP", icon: House },
       { label: "위기 알림 담당", icon: TriangleAlert },
@@ -39,7 +42,7 @@ const NAV: Record<SidebarVariant, (active: string) => Nav> = {
     badge: "플랫폼 관리자",
     items: [
       { label: "참여 학교", icon: School },
-      { label: "학교 관리자 계정", icon: KeyRound },
+      { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
       { label: "기술지원 접근", icon: Wrench },
       { label: "시스템 상태", icon: Activity },
       { label: "전국 익명 통계", icon: Globe },
@@ -75,19 +78,32 @@ export function Sidebar({
         </p>
       ) : null}
       <nav aria-label="주 메뉴" className="mt-[18px] flex flex-col gap-1">
-        {nav.items.map(({ label, icon: Icon, active: isActive }) => (
-          <span
-            key={label}
-            aria-current={isActive ? "page" : undefined}
-            aria-disabled={isActive ? undefined : true}
-            className={`flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
-              isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink"
-            }`}
-          >
-            <Icon aria-hidden className="size-[18px] shrink-0" />
-            {label}
-          </span>
-        ))}
+        {nav.items.map(({ label, icon: Icon, href, active: isActive }) => {
+          const className = `flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
+            isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink"
+          }`;
+          const content = (
+            <>
+              <Icon aria-hidden className="size-[18px] shrink-0" />
+              {label}
+            </>
+          );
+          // 이 앱에 화면이 있는 메뉴만 링크이고, 나머지는 비활성이다.
+          return href ? (
+            <Link
+              key={label}
+              href={href}
+              aria-current={isActive ? "page" : undefined}
+              className={`${className} ${isActive ? "" : "hover:bg-canvas"}`}
+            >
+              {content}
+            </Link>
+          ) : (
+            <span key={label} aria-disabled="true" className={className}>
+              {content}
+            </span>
+          );
+        })}
       </nav>
       <p className="mt-auto rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">
         {nav.footer}
