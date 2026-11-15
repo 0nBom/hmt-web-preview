@@ -85,6 +85,11 @@ function account(
   return { login_id, school: { name, code }, status, issued_at };
 }
 
+/** 영문 코드로 학교를 찾는다(학교 관리자 화면의 학교 컨텍스트에 쓴다). */
+export function findSchool(code: string): { name: string; code: string } | null {
+  return SCHOOL_RECORDS.map(parseSchool).find((s) => s.code === code) ?? null;
+}
+
 export function listSchools(): School[] {
   const accounts = state().accounts;
   return SCHOOL_RECORDS.map(parseSchool).map(({ name, code }) => {
