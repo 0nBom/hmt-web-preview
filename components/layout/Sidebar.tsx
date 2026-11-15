@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Activity,
+  ChartColumn,
   Globe,
   House,
   ImageUp,
@@ -26,6 +27,7 @@ type Nav = { badge?: string; items: Item[]; footer: string };
 const NAV: Record<SidebarVariant, (active: string) => Nav> = {
   schoolAdmin: (active) => ({
     items: [
+      { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "명단·사진", icon: ImageUp, href: "/roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
       { label: "역할·권한", icon: ShieldCheck, href: "/school/roles" },
