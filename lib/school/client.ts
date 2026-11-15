@@ -1,3 +1,4 @@
+import type { ObservationStats } from "@/lib/stats/types";
 import type { IssuedStaff, Role, RoleInput, SchoolContext, StaffAccount } from "./types";
 
 export class SchoolApiError extends Error {
@@ -36,6 +37,9 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 export const getContext = (signal?: AbortSignal) => request<SchoolContext>("GET", "/me", undefined, signal);
 export const getRoles = (signal?: AbortSignal) => request<Role[]>("GET", "/roles", undefined, signal);
 export const getStaff = (signal?: AbortSignal) => request<StaffAccount[]>("GET", "/staff", undefined, signal);
+
+export const getObservationStats = (signal?: AbortSignal) =>
+  request<ObservationStats>("GET", "/stats", undefined, signal);
 
 export const createRole = (input: RoleInput) => request<Role>("POST", "/roles", input);
 /** 기본 역할 템플릿에서 이 학교의 역할로 가져온다. */
