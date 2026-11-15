@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { isPermissionId, type PermissionId } from "@/lib/school/permissions";
+import { nextStaffLoginId } from "@/lib/school/loginId";
 import { ROLE_TEMPLATES } from "@/lib/school/roleTemplates";
 import type { IssuedStaff, Role, RoleInput, SchoolContext, StaffAccount } from "@/lib/school/types";
 import { findSchool, listAccounts } from "./platformMock";
@@ -20,7 +21,6 @@ export class SchoolError extends Error {
 }
 
 export const MAX_ROLES = 50;
-export const MAX_STAFF = 999;
 const NAME_MAX = 30;
 const DESCRIPTION_MAX = 200;
 
@@ -164,16 +164,6 @@ function cleanRoleIds(state: SchoolState, value: unknown): string[] {
   // 다른 학교의 역할 id를 넣어도 이 학교 역할이 아니면 없는 것으로 본다.
   if (!ids.every((id) => state.roles.some((r) => r.id === id))) throw new SchoolError(404, "ROLE_NOT_FOUND");
   return ids;
-}
-
-/** 교직원 아이디: 영문 코드(소문자) + `-t` + 3자리 숫자. 학교 관리자 아이디(코드+2자리)와 형식이 달라 겹치지 않는다. */
-export function nextStaffLoginId(code: string, taken: string[]): string | null {
-  const prefix = `${code.toLowerCase()}-t`;
-  const used = taken
-    .filter((id) => id.startsWith(prefix) && /^\d{3}$/.test(id.slice(prefix.length)))
-    .map((id) => Number(id.slice(prefix.length)));
-  const next = (used.length ? Math.max(...used) : 0) + 1;
-  return next > MAX_STAFF ? null : `${prefix}${String(next).padStart(3, "0")}`;
 }
 
 export function issueStaff(ctx: SchoolContext, input: unknown): IssuedStaff {
