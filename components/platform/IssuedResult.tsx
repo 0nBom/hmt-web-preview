@@ -2,17 +2,31 @@ import { X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { formatKst } from "@/lib/platform/format";
 import type { IssuedAccount } from "@/lib/platform/types";
+
+/** 학교 관리자·교직원 발급 결과가 함께 쓰는 최소 모양 */
+export type IssuedCredentials = Pick<IssuedAccount, "login_id" | "activation_code" | "issued_at"> & {
+  school: { name: string };
+};
 import { CopyButton } from "./CopyButton";
 
 /** 발급 직후 한 번만 보이는 아이디와 활성화 코드. 닫으면 다시 볼 수 없다. */
-export function IssuedResult({ issued, onClose }: { issued: IssuedAccount; onClose: () => void }) {
+export function IssuedResult({
+  issued,
+  subtitle,
+  onClose,
+}: {
+  issued: IssuedCredentials;
+  /** 비우면 `학교 이름 · 발급 시각` */
+  subtitle?: string;
+  onClose: () => void;
+}) {
   return (
     <Card className="border-brand p-[18px]" role="status">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-brand-dark">발급했어요</h2>
           <p className="mt-0.5 text-xs text-muted">
-            {issued.school.name} · {formatKst(issued.issued_at)}
+            {subtitle ?? `${issued.school.name} · ${formatKst(issued.issued_at)}`}
           </p>
         </div>
         <button
