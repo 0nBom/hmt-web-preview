@@ -1,12 +1,13 @@
-import { CircleAlert, CircleCheck, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 
-type Tone = "info" | "success" | "warn" | "error";
+type Tone = "info" | "success" | "warn" | "error" | "dark";
 
 const TONE: Record<Tone, string> = {
   info: "bg-[#e3eefb] text-[#1d4a7a]",
   success: "bg-brand-soft text-brand-dark",
   warn: "bg-warn-soft text-warn-ink",
   error: "bg-danger-soft text-danger",
+  dark: "bg-dark text-white",
 };
 
 const ICON = {
@@ -14,6 +15,7 @@ const ICON = {
   success: CircleCheck,
   warn: TriangleAlert,
   error: CircleAlert,
+  dark: Lock,
 } as const;
 
 export function Notice({
