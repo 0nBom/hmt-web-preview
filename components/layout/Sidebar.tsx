@@ -1,27 +1,62 @@
 import Image from "next/image";
 import {
+  Activity,
+  Globe,
   House,
   ImageUp,
+  KeyRound,
+  School,
   Shirt,
   SlidersHorizontal,
   Smartphone,
   TriangleAlert,
   UserCheck,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
-const ITEMS: { label: string; icon: LucideIcon; active?: boolean }[] = [
-  { label: "명단·사진", icon: ImageUp, active: true },
-  { label: "교직원 승인", icon: UserCheck },
-  { label: "등록 기기", icon: Smartphone },
-  { label: "학교망 IP", icon: House },
-  { label: "위기 알림 담당", icon: TriangleAlert },
-  { label: "감지 기준", icon: SlidersHorizontal },
-  { label: "학년 색", icon: Shirt },
-];
+export type SidebarVariant = "schoolAdmin" | "platformAdmin";
 
-/** Figma 10번(학교 관리자) 사이드바. 이 앱은 명렬표 화면만 있어서 나머지 메뉴는 비활성이다. */
-export function Sidebar() {
+type Item = { label: string; icon: LucideIcon; active?: boolean };
+type Nav = { badge?: string; items: Item[]; footer: string };
+
+/** Figma의 역할별 사이드바. 이 앱에 화면이 있는 메뉴만 active이고 나머지는 비활성이다. */
+const NAV: Record<SidebarVariant, (active: string) => Nav> = {
+  schoolAdmin: (active) => ({
+    items: [
+      { label: "명단·사진", icon: ImageUp },
+      { label: "교직원 승인", icon: UserCheck },
+      { label: "등록 기기", icon: Smartphone },
+      { label: "학교망 IP", icon: House },
+      { label: "위기 알림 담당", icon: TriangleAlert },
+      { label: "감지 기준", icon: SlidersHorizontal },
+      { label: "학년 색", icon: Shirt },
+    ].map((i) => ({ ...i, active: i.label === active })),
+    footer:
+      "학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.",
+  }),
+  platformAdmin: (active) => ({
+    badge: "플랫폼 관리자",
+    items: [
+      { label: "참여 학교", icon: School },
+      { label: "학교 관리자 계정", icon: KeyRound },
+      { label: "기술지원 접근", icon: Wrench },
+      { label: "시스템 상태", icon: Activity },
+      { label: "전국 익명 통계", icon: Globe },
+    ].map((i) => ({ ...i, active: i.label === active })),
+    footer: "시스템 설정과 장애 대응을 맡아요. 학생 정보 열람 권한은 없어요.",
+  }),
+};
+
+export function Sidebar({
+  variant = "schoolAdmin",
+  active = "명단·사진",
+}: {
+  variant?: SidebarVariant;
+  /** 현재 화면의 메뉴 이름 */
+  active?: string;
+}) {
+  const nav = NAV[variant](active);
   return (
     <aside className="sticky top-0 flex h-screen w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px]">
       <div className="px-[6px]">
@@ -34,14 +69,19 @@ export function Sidebar() {
           className="ml-auto mt-1"
         />
       </div>
+      {nav.badge ? (
+        <p className="mt-3 inline-flex h-[22px] w-fit items-center rounded-full bg-dark px-2.5 text-[11px] font-bold text-white">
+          {nav.badge}
+        </p>
+      ) : null}
       <nav aria-label="주 메뉴" className="mt-[18px] flex flex-col gap-1">
-        {ITEMS.map(({ label, icon: Icon, active }) => (
+        {nav.items.map(({ label, icon: Icon, active: isActive }) => (
           <span
             key={label}
-            aria-current={active ? "page" : undefined}
-            aria-disabled={active ? undefined : true}
+            aria-current={isActive ? "page" : undefined}
+            aria-disabled={isActive ? undefined : true}
             className={`flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
-              active ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink"
+              isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink"
             }`}
           >
             <Icon aria-hidden className="size-[18px] shrink-0" />
@@ -50,7 +90,7 @@ export function Sidebar() {
         ))}
       </nav>
       <p className="mt-auto rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">
-        학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.
+        {nav.footer}
       </p>
     </aside>
   );
