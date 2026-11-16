@@ -53,7 +53,9 @@ export function RolesView() {
             roles={s.roles}
             selected={current}
             busy={s.busy}
+            error={s.error}
             onSelect={select}
+            onDelete={(target) => s.deleteRole(target.id)}
             onAddTemplate={async (key) => {
               const added = await s.addTemplateRole(key);
               if (added) setSelected(added.id);

@@ -1,7 +1,10 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Notice } from "@/components/ui/Notice";
+import type { DescribedError } from "@/lib/school/errors";
 import { ROLE_TEMPLATES } from "@/lib/school/roleTemplates";
 import type { Role } from "@/lib/school/types";
 
@@ -10,16 +13,26 @@ export function RoleList({
   roles,
   selected,
   busy,
+  error,
   onSelect,
   onAddTemplate,
+  onDelete,
 }: {
   roles: Role[];
   /** 선택한 역할 id, 새 역할이면 "new" */
   selected: string;
   busy: boolean;
+  /** 마지막 변경 요청의 오류. 목록에서 삭제가 실패했을 때 그 줄에 보여 준다. */
+  error: DescribedError | null;
   onSelect: (id: string) => void;
   onAddTemplate: (key: string) => void;
+  /** 삭제에 성공하면 true */
+  onDelete: (role: Role) => Promise<boolean>;
 }) {
+  // 삭제 확인 중인 줄과, 방금 삭제에 실패한 줄
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
   const present = new Set(roles.map((r) => r.template_key));
   const missing = ROLE_TEMPLATES.filter((t) => !present.has(t.key));
 
@@ -37,24 +50,68 @@ export function RoleList({
         <ul>
           {roles.map((r) => {
             const active = r.id === selected;
+            const inUse = r.member_count > 0;
+            const isConfirming = confirming === r.id;
             return (
               <li key={r.id} className="border-t border-line-soft">
-                <button
-                  type="button"
-                  onClick={() => onSelect(r.id)}
-                  aria-pressed={active}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${active ? "bg-brand-row" : "hover:bg-canvas"}`}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-bold text-ink">{r.name}</span>
-                      {r.template_key ? <Badge tone="neutral">기본</Badge> : null}
+                {isConfirming ? (
+                  <div className="flex flex-wrap items-center gap-2 bg-danger-row px-4 py-3">
+                    <span className="min-w-0 flex-1 text-[13px] text-danger">
+                      <b className="font-bold">{r.name}</b> 역할을 삭제할까요?
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted">
-                      권한 {r.permissions.length}개 · {r.member_count}명
-                    </span>
-                  </span>
-                </button>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      className="border-danger text-danger hover:bg-danger-soft"
+                      onClick={async () => {
+                        setConfirming(null);
+                        setFailed((await onDelete(r)) ? null : r.id);
+                      }}
+                    >
+                      삭제
+                    </Button>
+                    <Button size="sm" disabled={busy} onClick={() => setConfirming(null)}>
+                      취소
+                    </Button>
+                  </div>
+                ) : (
+                  <div className={`flex items-stretch ${active ? "bg-brand-row" : "hover:bg-canvas"}`}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(r.id)}
+                      aria-pressed={active}
+                      className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-bold text-ink">{r.name}</span>
+                          {r.template_key ? <Badge tone="neutral">기본</Badge> : null}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted">
+                          권한 {r.permissions.length}개 · {r.member_count}명
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || inUse}
+                      onClick={() => {
+                        setFailed(null);
+                        setConfirming(r.id);
+                      }}
+                      aria-label={inUse ? `${r.name} 삭제 불가: 교직원 ${r.member_count}명에게 지정돼 있어요` : `${r.name} 삭제`}
+                      title={inUse ? "지정된 교직원이 있어 삭제할 수 없어요" : "역할 삭제"}
+                      className="mr-2 my-2 inline-flex w-9 shrink-0 items-center justify-center rounded-[9px] text-muted hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  </div>
+                )}
+                {failed === r.id && error ? (
+                  <div className="px-4 pb-3">
+                    <Notice tone="error" title={error.title}>{error.message}</Notice>
+                  </div>
+                ) : null}
               </li>
             );
           })}
