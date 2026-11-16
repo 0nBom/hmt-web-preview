@@ -92,19 +92,37 @@ export function RoleList({
                         </span>
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={busy || inUse}
-                      onClick={() => {
-                        setFailed(null);
-                        setConfirming(r.id);
-                      }}
-                      aria-label={inUse ? `${r.name} 삭제 불가: 교직원 ${r.member_count}명에게 지정돼 있어요` : `${r.name} 삭제`}
-                      title={inUse ? "지정된 교직원이 있어 삭제할 수 없어요" : "역할 삭제"}
-                      className="mr-2 my-2 inline-flex w-9 shrink-0 items-center justify-center rounded-[9px] text-muted hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                    </button>
+                    <span className="group relative my-2 mr-2 flex shrink-0">
+                      {/* 지정된 역할은 disabled 대신 aria-disabled로 둬서 마우스 올림·키보드 포커스 모두에서 이유를 보여 준다. */}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-disabled={inUse || undefined}
+                        aria-label={`${r.name} 삭제`}
+                        aria-describedby={inUse ? `role-delete-tip-${r.id}` : undefined}
+                        onClick={() => {
+                          if (inUse) return;
+                          setFailed(null);
+                          setConfirming(r.id);
+                        }}
+                        className={`inline-flex w-9 items-center justify-center rounded-[9px] text-muted focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40 ${
+                          inUse
+                            ? "cursor-not-allowed opacity-40"
+                            : "hover:bg-danger-soft hover:text-danger disabled:hover:bg-transparent disabled:hover:text-muted"
+                        }`}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </button>
+                      {inUse ? (
+                        <span
+                          id={`role-delete-tip-${r.id}`}
+                          role="tooltip"
+                          className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 w-max max-w-[220px] -translate-y-1/2 rounded-[16px] rounded-tr-[4px] border border-[#e0aaa0] bg-[#c9604f] px-4 py-2 text-[13px] font-semibold leading-[18px] text-white opacity-0 shadow-[0_4px_14px_rgba(201,96,79,0.28)] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+                        >
+                          교직원 {r.member_count}명에게 지정돼 있어 삭제할 수 없어요
+                        </span>
+                      ) : null}
+                    </span>
                   </div>
                 )}
                 {failed === r.id && error ? (
