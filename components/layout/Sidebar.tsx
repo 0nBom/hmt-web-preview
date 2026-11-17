@@ -3,6 +3,8 @@ import Link from "next/link";
 import {
   Activity,
   ChartColumn,
+  Briefcase,
+  MessageSquare,
   Globe,
   House,
   ImageUp,
@@ -18,10 +20,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type SidebarVariant = "schoolAdmin" | "platformAdmin";
+export type SidebarVariant = "schoolAdmin" | "platformAdmin" | "caseManager";
 
 type Item = { label: string; icon: LucideIcon; href?: string; active?: boolean };
-type Nav = { badge?: string; items: Item[]; footer: string };
+type Nav = { badge?: string; badgeClass?: string; items: Item[]; footer: string };
 
 /** Figma의 역할별 사이드바. 이 앱에 화면이 있는 메뉴만 active이고 나머지는 비활성이다. */
 const NAV: Record<SidebarVariant, (active: string) => Nav> = {
@@ -39,6 +41,17 @@ const NAV: Record<SidebarVariant, (active: string) => Nav> = {
     ].map((i) => ({ ...i, active: i.label === active })),
     footer:
       "학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.",
+  }),
+  caseManager: (active) => ({
+    badge: "관리자",
+    badgeClass: "bg-lime-badge text-lime-badge-ink",
+    items: [
+      { label: "감지 통계", icon: ChartColumn, href: "/support/detections" },
+      { label: "사례회의", icon: MessageSquare, href: "/support/meetings" },
+      { label: "전교생 기록", icon: Briefcase },
+      { label: "설정", icon: SlidersHorizontal },
+    ].map((i) => ({ ...i, active: i.label === active })),
+    footer: "사례 열람과 회의자료 출력은 모두 기록돼요.",
   }),
   platformAdmin: (active) => ({
     badge: "플랫폼 관리자",
@@ -75,7 +88,9 @@ export function Sidebar({
         />
       </div>
       {nav.badge ? (
-        <p className="mt-3 inline-flex h-[22px] w-fit items-center rounded-full bg-dark px-2.5 text-[11px] font-bold text-white">
+        <p
+          className={`mt-3 inline-flex h-[22px] w-fit items-center rounded-full px-2.5 text-[11px] font-bold ${nav.badgeClass ?? "bg-dark text-white"}`}
+        >
           {nav.badge}
         </p>
       ) : null}
