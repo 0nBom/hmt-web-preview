@@ -30,13 +30,13 @@ const NAV: Record<SidebarVariant, (active: string) => Nav> = {
   schoolAdmin: (active) => ({
     items: [
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
+      { label: "사례회의", icon: MessageSquare, href: "/support/meetings" },
       { label: "명단·사진", icon: ImageUp, href: "/roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
       { label: "역할·권한", icon: ShieldCheck, href: "/school/roles" },
       { label: "등록 기기", icon: Smartphone },
       { label: "학교망 IP", icon: House },
       { label: "위기 알림 담당", icon: TriangleAlert },
-      { label: "감지 기준", icon: SlidersHorizontal },
       { label: "학년 색", icon: Shirt },
     ].map((i) => ({ ...i, active: i.label === active })),
     footer:
