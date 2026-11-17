@@ -76,7 +76,7 @@ export function Sidebar({
 }) {
   const nav = NAV[variant](active);
   return (
-    <aside className="sticky top-0 flex h-screen w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px]">
+    <aside className="sticky top-0 flex print:hidden h-screen w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px]">
       <div className="px-[6px]">
         <Image src="/brand/logo.png" alt="학생맞춤통합지원" width={168} height={40} priority />
         <Image
