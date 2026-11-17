@@ -33,6 +33,16 @@
   --color-lime-deep: #2e3d10;
 
   --color-blue: #2a73b8;
+  --color-sky: #9cc3ea;
+  --color-amber: #e8a23a;
+  --color-crimson: #b83226;
+  --color-info-soft: #e3effa;
+  --color-info-ink: #1f4e7a;
+  --color-lime-badge: #e9f3c4;
+  --color-lime-badge-ink: #3e5410;
+  --color-switch-off: #b9c6c3;
+  --color-dashed: #9fb2ad;
+  --color-placeholder: #8a9997;
   --color-chip: #eef2f1;
   --color-dark: #1f2a28;
 }
