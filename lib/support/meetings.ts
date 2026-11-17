@@ -65,7 +65,7 @@ export function statusOf(student: DetectedStudent, meeting: Meeting): StudentSta
 export type MeetingKind = "urgent" | "first" | "again";
 export const meetingKind = (s: DetectedStudent): MeetingKind => (s.crisis ? "urgent" : s.priorTier ? "again" : "first");
 
-export const emptyDecision = (student: DetectedStudent): Decision => ({
+export const emptyDecision = (): Decision => ({
   needed: true,
   tier: 2,
   owner: "상담교사 [이름]",

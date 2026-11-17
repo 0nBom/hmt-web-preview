@@ -25,7 +25,7 @@ export const STUDENTS: DetectedStudent[] = [
     ],
     strengths: [],
     history: [
-      { year: "1학년 (올해)", text: "이번이 올해 첫 사례회의", short: "위기 C02 · 회의 대기" },
+      { year: "1학년 (올해)", text: "이번이 올해 첫 사례회의", short: "위기 C02 감지" },
     ],
   },
   {
@@ -51,7 +51,7 @@ export const STUDENTS: DetectedStudent[] = [
       { code: "S03", label: "따르는 어른 있음", detail: "상세는 기록자에게 확인", role: "교과 교사", date: { m: 10, d: 18 } },
     ],
     history: [
-      { year: "2학년 (올해)", text: "이번이 올해 첫 사례회의", short: "E 정서 감지 · 회의 대기" },
+      { year: "2학년 (올해)", text: "이번이 올해 첫 사례회의", short: "E 정서 감지" },
       { year: "1학년 (2025)", text: "5월 사례회의 · 2 선별 결정 · 주 1회 상담, 모둠 활동 짝 배정 → 12월 종결 (목표 달성)", short: "2 선별 → 12월 종결" },
     ],
   },
@@ -76,7 +76,7 @@ export const STUDENTS: DetectedStudent[] = [
       { code: "S01", label: "책임감", detail: "학급 일을 맡아서 함", role: "담임", date: { m: 10, d: 20 } },
     ],
     history: [
-      { year: "3학년 (올해)", text: "이번이 올해 첫 사례회의", short: "H 건강 감지 · 회의 예정" },
+      { year: "3학년 (올해)", text: "이번이 올해 첫 사례회의", short: "H 건강 감지" },
       { year: "2학년 (2025)", text: "지원 이력 없음", short: "지원 이력 없음" },
     ],
   },
