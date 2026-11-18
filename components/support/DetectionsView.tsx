@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { SEED_MEETINGS, statusOf } from "@/lib/support/meetings";
-import { useSupportStore } from "@/lib/support/store";
-import { STUDENTS } from "@/lib/support/students";
-import { PERIODS, summarizeDetections, type GradeFilter, type PeriodId } from "@/lib/support/summary";
+import { useSupportData } from "@/hooks/useSupportData";
+import { PERIODS, summarize, type PeriodId } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
 import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
@@ -17,36 +17,24 @@ const selectClass =
   "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
 
 export function DetectionsView() {
-  const [grade, setGrade] = useState<GradeFilter>("all");
+  const s = useSupportData();
   const [period, setPeriod] = useState<PeriodId>("month");
-  const [picked, setPicked] = useState<string | null>("kim");
-  const meetings = useSupportStore((s) => s.meetings);
+  const [picked, setPicked] = useState<string | null>(null);
 
-  const students = useMemo(() => STUDENTS.filter((s) => grade === "all" || s.grade === grade), [grade]);
-  const selected = students.find((s) => s.id === picked) ?? students[0] ?? null;
-  const view = useMemo(() => summarizeDetections(grade, period), [grade, period]);
-
-  // 회의를 마치거나 일정이 바뀌어 상태가 달라진 학생만큼 카드 숫자를 맞춘다.
-  const adjust = useMemo(() => {
-    let waiting = 0;
-    let supporting = 0;
-    for (const s of students) {
-      const before = statusOf(s, SEED_MEETINGS[s.id]).kind;
-      const now = statusOf(s, meetings[s.id]).kind;
-      waiting += (now === "waiting" ? 1 : 0) - (before === "waiting" ? 1 : 0);
-      supporting += (now === "supporting" ? 1 : 0) - (before === "supporting" ? 1 : 0);
-    }
-    return { waiting, supporting };
-  }, [students, meetings]);
-
-  const crisisStudent = STUDENTS.find((s) => s.crisis && meetings[s.id].phase !== "done") ?? null;
-  const showCrisis = crisisStudent && (grade === "all" || crisisStudent.grade === grade);
+  const view = useMemo(
+    () => summarize(s.detected, s.observations, s.alerts, s.meetings, period),
+    [s.detected, s.observations, s.alerts, s.meetings, period],
+  );
+  const selected = s.detected.find((d) => d.id === picked) ?? s.detected[0] ?? null;
+  const crisisStudent = s.detected.find((d) => d.openAlerts.length > 0) ?? null;
+  const ready = s.status === "ready";
+  const dash = (text: string) => (ready ? text : "-");
 
   return (
     <>
       <PageHeader
         title="감지 학생 통계"
-        description="교차 감지와 위기 알림으로 올라온 학생을 한눈에 보고, 회의가 필요한 학생을 바로 사례회의로 넘겨요."
+        description="관찰 기록과 위기 알림으로 올라온 학생을 한눈에 보고, 회의가 필요한 학생을 바로 사례회의로 넘겨요."
         aside={
           <div className="flex items-center gap-2 text-[13px] text-ink-2">
             <label htmlFor="period">기간</label>
@@ -57,44 +45,45 @@ export function DetectionsView() {
                 </option>
               ))}
             </select>
-            <label htmlFor="grade" className="ml-2">
-              학년
-            </label>
-            <select
-              id="grade"
-              className={selectClass}
-              value={grade}
-              onChange={(e) => setGrade(e.target.value === "all" ? "all" : (Number(e.target.value) as GradeFilter))}
-            >
-              <option value="all">전체</option>
-              {[1, 2, 3].map((g) => (
-                <option key={g} value={g}>
-                  {g}학년
-                </option>
-              ))}
-            </select>
           </div>
         }
       />
 
-      {showCrisis ? <CrisisBanner student={crisisStudent} /> : null}
+      {s.status === "error" && s.error ? (
+        <div className="space-y-3">
+          <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
+          <Button onClick={s.reload}>다시 시도</Button>
+        </div>
+      ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="감지 학생" value={`${view.detected}명`} />
-        <StatCard label="회의 대기" value={`${Math.max(0, view.waiting + adjust.waiting)}명`} tone="danger" />
-        <StatCard label="지원 중 (선별·집중)" value={`${Math.max(0, view.supporting + adjust.supporting)}명`} tone="warn" />
-        <StatCard label={`${view.periodLabel} 위기 알림`} value={`${view.crisis}건`} tone="danger" />
-      </div>
+      {s.status === "loading" ? (
+        <p role="status" className="py-16 text-center text-sm text-muted">
+          감지 학생을 불러오는 중이에요…
+        </p>
+      ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
-        <MonthlyDetections monthly={view.monthly} highlight={view.highlight} />
-        <AreaDetections areas={view.areas} tiers={view.tiers} />
-      </div>
+      {ready ? (
+        <>
+          {crisisStudent ? <CrisisBanner student={crisisStudent} error={s.ackError} onAcknowledge={s.acknowledge} /> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_425px]">
-        <DetectedStudentTable students={students} selectedId={selected?.id ?? null} onSelect={setPicked} />
-        <StudentPanel student={selected} />
-      </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label={`${view.periodLabel} 감지 학생`} value={dash(`${view.detected}명`)} />
+            <StatCard label="진행 중인 회의" value={dash(`${view.meetings.draft}건`)} tone="warn" />
+            <StatCard label="확정한 회의" value={dash(`${view.meetings.finalized}건`)} tone="brand" />
+            <StatCard label={`${view.periodLabel} 위기 알림`} value={dash(`${view.crisis}건`)} tone="danger" />
+          </div>
+
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
+            <MonthlyDetections months={view.months} monthly={view.monthly} highlight={view.highlight} />
+            <AreaDetections areas={view.areas} levels={view.levels} />
+          </div>
+
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_425px]">
+            <DetectedStudentTable students={s.detected} selectedId={selected?.id ?? null} onSelect={setPicked} />
+            <StudentPanel student={selected} />
+          </div>
+        </>
+      ) : null}
     </>
   );
 }

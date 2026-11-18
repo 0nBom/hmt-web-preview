@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { endSession, getStudents, startDevSession } from "@/lib/cloud/client";
-import { describeError, needsSession, type DescribedError } from "@/lib/cloud/errors";
-import type { DevSessionInput, StudentSummary } from "@/lib/cloud/types";
+import { getStudents, login, logout as signOut } from "@/lib/api/endpoints";
+import { describeError, needsSession, type DescribedError } from "@/lib/api/errors";
+import type { LoginRequest, StudentSummary } from "@/lib/api/types";
 
 /** loading → ready | unauthenticated(세션 필요) | error */
 type Status = "loading" | "ready" | "unauthenticated" | "error";
@@ -50,13 +50,13 @@ export function useStudents() {
     };
   }, [load]);
 
-  const startSession = useCallback(
-    async (input: DevSessionInput) => {
+  const signIn = useCallback(
+    async (input: LoginRequest) => {
       if (busy) return;
       setBusy(true);
       setError(null);
       try {
-        await startDevSession(input);
+        await login(input);
         await load();
       } catch (e) {
         setError(describeError(e));
@@ -71,7 +71,7 @@ export function useStudents() {
     if (busy) return;
     setBusy(true);
     try {
-      await endSession();
+      await signOut();
     } catch {
       // 쿠키가 이미 없거나 서버가 꺼져 있어도 목록 화면은 세션 없음으로 돌린다.
     } finally {
@@ -82,5 +82,5 @@ export function useStudents() {
     }
   }, [busy]);
 
-  return { status, students, error, busy, reload: load, startSession, logout };
+  return { status, students, error, busy, reload: load, signIn, logout };
 }

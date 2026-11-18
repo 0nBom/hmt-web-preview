@@ -5,16 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
-import type { DescribedError } from "@/lib/cloud/errors";
-import type { DevSessionInput } from "@/lib/cloud/types";
-
-const SCHOOL_ID = /^[A-Za-z0-9_-]{1,80}$/;
-const optionalInt = (v: string, min: number, max: number) =>
-  v === "" || (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max);
+import type { LoginRequest } from "@/lib/api/types";
+import type { DescribedError } from "@/lib/api/errors";
 
 /**
- * 세션이 없을 때 보이는 개발 전용 화면. 실제 로그인(비밀번호·MFA·패스키)은 클라우드 몫이라 여기서는 만들지 않고,
- * 로컬 서버의 가짜 세션을 만들어 목록을 볼 수 있게만 한다.
+ * 세션이 없을 때 보이는 로그인 폼(POST /api/auth/login). 아이디·비밀번호만 보내고,
+ * 패스키 등 추가 인증은 이 화면에서 다루지 않는다. 비밀번호는 요청 직후 화면 상태에서 비운다.
  */
 export function SessionPanel({
   busy,
@@ -23,57 +19,41 @@ export function SessionPanel({
 }: {
   busy: boolean;
   error: DescribedError | null;
-  onStart: (input: DevSessionInput) => void;
+  onStart: (input: LoginRequest) => Promise<void> | void;
 }) {
-  const [schoolId, setSchoolId] = useState("");
-  const [year, setYear] = useState("2026");
-  const [grade, setGrade] = useState("");
-  const [classroom, setClassroom] = useState("");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const found: Record<string, string> = {};
-    if (!SCHOOL_ID.test(schoolId)) found.schoolId = "영문·숫자·밑줄·하이픈 1~80자로 입력해 주세요.";
-    if (!/^\d{4}$/.test(year) || Number(year) < 2000 || Number(year) > 2100) found.year = "2000~2100 사이의 학년도예요.";
-    if (!optionalInt(grade, 1, 12)) found.grade = "1~12";
-    if (!optionalInt(classroom, 1, 99)) found.classroom = "1~99";
+    if (!loginId.trim()) found.loginId = "아이디를 입력해 주세요.";
+    if (!password) found.password = "비밀번호를 입력해 주세요.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onStart({
-      schoolId,
-      year: Number(year),
-      ...(grade ? { grade: Number(grade) } : {}),
-      ...(classroom ? { classroom: Number(classroom) } : {}),
-    });
+    const input = { login_id: loginId.trim(), password };
+    setPassword("");
+    await onStart(input);
   }
 
   return (
     <Card className="mx-auto w-full max-w-[520px] p-[22px]">
       <h2 className="text-lg font-bold text-ink">로그인이 필요해요</h2>
       <p className="mt-1 text-[13px] leading-5 text-muted">
-        담당 학생 목록은 로그인한 세션에서만 열려요. 클라우드 로그인(비밀번호·추가 인증)은 이 화면에서 제공하지 않고,
-        개발 중에는 로컬 서버의 가짜 세션으로 확인해요.
+        담당 학생 목록은 로그인한 세션에서만 열려요. 학교에서 발급받은 아이디와 비밀번호로 로그인해 주세요.
       </p>
       <div className="mt-4">
-        <Notice tone="warn" title="개발 전용 세션">
-          인증 없이 학교 코드와 학년도만으로 세션을 만들어요. 운영에서는 쓰지 않아요.
-        </Notice>
+        <Notice title="추가 인증">패스키 등 추가 인증이 필요하면 로그인 뒤에 안내돼요.</Notice>
       </div>
       <form noValidate onSubmit={submit} className="mt-4 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField id="dev-school" label="학교 코드" value={schoolId} placeholder="school-a" maxLength={80}
-            onChange={(e) => setSchoolId(e.target.value.trim())} error={errors.schoolId} disabled={busy} autoComplete="off" />
-          <TextField id="dev-year" label="학년도" inputMode="numeric" value={year} maxLength={4}
-            onChange={(e) => setYear(e.target.value.trim())} error={errors.year} disabled={busy} autoComplete="off" />
-          <TextField id="dev-grade" label="학년 (선택)" inputMode="numeric" value={grade} maxLength={2}
-            onChange={(e) => setGrade(e.target.value.trim())} error={errors.grade} disabled={busy} autoComplete="off" />
-          <TextField id="dev-class" label="반 (선택)" inputMode="numeric" value={classroom} maxLength={2}
-            onChange={(e) => setClassroom(e.target.value.trim())} error={errors.classroom} disabled={busy} autoComplete="off" />
-        </div>
+        <TextField id="login-id" label="아이디" value={loginId} maxLength={80} autoComplete="username"
+          onChange={(e) => setLoginId(e.target.value)} error={errors.loginId} disabled={busy} />
+        <TextField id="login-password" label="비밀번호" type="password" value={password} maxLength={200}
+          autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} error={errors.password} disabled={busy} />
         {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
         <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-          {busy ? "세션을 만드는 중…" : "개발용 세션 시작"}
+          {busy ? "로그인하는 중…" : "로그인"}
         </Button>
       </form>
     </Card>

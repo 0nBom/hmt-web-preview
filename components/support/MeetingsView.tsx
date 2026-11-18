@@ -1,159 +1,184 @@
 "use client";
 
-import { Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { attendeeText, meetingKind, TIER_LABEL } from "@/lib/support/meetings";
-import { useSupportStore } from "@/lib/support/store";
-import { STUDENTS } from "@/lib/support/students";
-import { KindBadge } from "./StatusBadge";
+import { TextField } from "@/components/ui/TextField";
+import { useMeetingList } from "@/hooks/useMeetings";
+import type { MeetingSummary } from "@/lib/api/types";
+import { SUPPORT_LEVEL_LABEL, shortDate } from "@/lib/support/derive";
+import { useMeetingDraft } from "@/lib/support/draft";
 import { useSupportPaths } from "./useSupportPaths";
 
-type Tab = "upcoming" | "past";
+type Tab = "draft" | "done";
+const int = (v: string) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
+const area = "w-full rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-sm leading-5 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
 
-/** 학교 전체 사례회의 목록. 새 회의는 감지 통계에서 학생을 골라 연다. */
 export function MeetingsView() {
   const router = useRouter();
   const paths = useSupportPaths();
-  const meetings = useSupportStore((s) => s.meetings);
-  const start = useSupportStore((s) => s.start);
-  const [tab, setTab] = useState<Tab>("upcoming");
-  const [query, setQuery] = useState("");
+  const s = useMeetingList();
+  const [tab, setTab] = useState<Tab>("draft");
 
-  const rows = STUDENTS.filter((s) => {
-    const m = meetings[s.id];
-    const inTab = tab === "past" ? m.phase === "done" : m.requested && m.phase !== "done";
-    return inTab && s.name.includes(query.trim());
+  const draft = useMeetingDraft();
+  // 감지 화면에서 넘어온 학생 이름·사유로 폼을 미리 채운다(한 번만).
+  const [form, setForm] = useState(() => ({
+    grade: "",
+    class_no: "",
+    student_no: "",
+    name: draft.studentName ?? "",
+    title: draft.studentName ? `${draft.studentName} 사례회의` : "",
+    reason: draft.reason ?? "",
+  }));
+  const [touched, setTouched] = useState(false);
+  const clearDraft = draft.clear;
+  useEffect(() => {
+    clearDraft();
+  }, [clearDraft]);
+
+  const errors = {
+    grade: int(form.grade) >= 1 && int(form.grade) <= 12 ? undefined : "1~12",
+    class_no: int(form.class_no) >= 1 ? undefined : "1 이상",
+    student_no: int(form.student_no) >= 1 ? undefined : "1 이상",
+    name: form.name.trim() ? undefined : "이름을 입력해 주세요.",
+    title: form.title.trim() ? undefined : "제목을 입력해 주세요.",
+    reason: form.reason.trim() ? undefined : "회의가 필요한 이유를 적어 주세요.",
+  };
+  const invalid = Object.values(errors).some(Boolean);
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+    error: touched ? errors[key] : undefined,
+    disabled: s.creating,
   });
+
+  const shown = s.meetings.filter((m) => (tab === "draft" ? m.state === "DRAFT" : m.state === "FINALIZED"));
+  const count = (state: MeetingSummary["state"]) => s.meetings.filter((m) => m.state === state).length;
 
   return (
     <>
-      <PageHeader
-        title="사례회의"
-        aside={
-          <div className="relative w-[266px]">
-            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              aria-label="학생 이름으로 찾기"
-              placeholder="학생 이름으로 찾기"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-11 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand"
-            />
+      <PageHeader title="사례회의" description="회의를 만들면 근거 자료가 모이고, 의견을 적어 지원 수준을 확정해요." />
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-1 px-3.5 pt-3" role="tablist" aria-label="회의 구분">
+            {([["draft", "진행 중", count("DRAFT")], ["done", "확정한 회의", count("FINALIZED")]] as const).map(([id, label, n]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`rounded-[9px] px-3 py-1.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-brand ${tab === id ? "bg-brand-soft text-brand-dark" : "text-muted hover:bg-canvas"}`}
+              >
+                {label} <span className="font-normal">{s.status === "ready" ? n : "-"}</span>
+              </button>
+            ))}
           </div>
-        }
-      />
-      <p className="-mt-3 text-sm text-muted">
-        학교 전체 회의 목록이에요. 새 회의는{" "}
-        <Link href={paths.detections} className="text-brand underline-offset-2 hover:underline">
-          감지 통계
-        </Link>
-        에서 학생을 골라 열어요.
-      </p>
 
-      <div role="tablist" aria-label="회의 구분" className="flex gap-1.5">
-        {(
-          [
-            ["upcoming", "예정된 회의"],
-            ["past", "지난 회의"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`h-10 rounded-full border px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-              tab === id ? "border-dark bg-dark text-white" : "border-line bg-surface text-ink hover:bg-canvas"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <Card className="overflow-hidden">
-        {rows.length === 0 ? (
-          <p role="status" className="px-4 py-12 text-center text-[13px] text-muted">
-            {query ? "찾는 학생의 회의가 없어요." : tab === "past" ? "지난 회의가 아직 없어요." : "예정된 회의가 없어요."}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-[13px]">
-              <thead>
-                <tr className="bg-th text-xs font-semibold text-muted">
-                  {["일시", "학생", "회의", "참석자", tab === "past" ? "결정" : "회의자료", ""].map((h, i) => (
-                    <th key={i} scope="col" className="whitespace-nowrap px-4 py-2.5 text-left">
-                      {h || <span className="sr-only">동작</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((s) => {
-                  const m = meetings[s.id];
-                  const decision = m.decision;
-                  return (
-                    <tr key={s.id} className="border-t border-line-soft">
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <b className="block text-sm leading-5 text-ink">{m.when}</b>
-                        <span className="text-xs text-muted">{m.place}</span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <b className="block text-sm leading-5 text-ink">{s.name}</b>
-                        <span className="text-xs text-muted">
-                          {s.grade}학년 {s.classNo}반
-                        </span>
-                      </td>
+          {s.status === "loading" ? (
+            <p role="status" className="px-4 py-10 text-center text-sm text-muted">회의를 불러오는 중이에요…</p>
+          ) : null}
+          {s.status === "error" && s.error ? (
+            <div className="space-y-3 px-4 py-4">
+              <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
+              <Button onClick={s.reload}>다시 시도</Button>
+            </div>
+          ) : null}
+          {s.status === "ready" ? (
+            shown.length === 0 ? (
+              <p className="px-4 py-10 text-center text-[13px] text-muted">
+                {tab === "draft" ? "진행 중인 회의가 없어요." : "확정한 회의가 없어요."}{" "}
+                <Link href={paths.detections} className="font-semibold text-brand underline-offset-2 hover:underline">
+                  감지 학생 보기
+                </Link>
+              </p>
+            ) : (
+              <table className="mt-2 w-full border-collapse text-[13px]">
+                <thead>
+                  <tr className="bg-th text-xs font-semibold text-muted">
+                    <th scope="col" className="px-4 py-2.5 text-left">제목</th>
+                    <th scope="col" className="px-4 py-2.5 text-left">학년도</th>
+                    <th scope="col" className="px-4 py-2.5 text-left">지원 수준</th>
+                    <th scope="col" className="px-4 py-2.5 text-left">만든 날</th>
+                    <th scope="col" className="px-4 py-2.5"><span className="sr-only">열기</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((m) => (
+                    <tr key={m.id} className="border-t border-line-soft">
+                      <th scope="row" className="px-4 py-3 text-left text-sm font-bold text-ink">{m.title}</th>
+                      <td className="px-4 py-3 text-ink-2">{m.academic_year}</td>
                       <td className="px-4 py-3">
-                        <KindBadge kind={meetingKind(s)} />
+                        {m.support_level ? <Badge tone="info">{SUPPORT_LEVEL_LABEL[m.support_level]}</Badge> : <span className="text-muted">미정</span>}
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{attendeeText(m, s)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-ink-2">
-                        {tab === "past" ? (
-                          decision?.needed && decision.tier ? (
-                            <Badge tone="info">{TIER_LABEL[decision.tier]} 결정</Badge>
-                          ) : (
-                            <Badge tone="neutral">관찰 유지</Badge>
-                          )
-                        ) : (
-                          "생성됨"
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <span className="inline-flex gap-1.5">
-                          <Button size="sm" onClick={() => router.push(paths.material(s.id))}>
-                            회의자료
-                          </Button>
-                          {tab === "upcoming" ? (
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              onClick={() => {
-                                start(s.id);
-                                router.push(paths.meeting(s.id));
-                              }}
-                            >
-                              회의 시작
-                            </Button>
-                          ) : null}
-                        </span>
+                      <td className="px-4 py-3 text-muted">{shortDate(m.created_at)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={paths.meeting(m.id)}
+                          className="inline-flex h-[34px] items-center rounded-[9px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
+                        >
+                          {m.state === "DRAFT" ? "회의 열기" : "자료 보기"}
+                        </Link>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                  ))}
+                </tbody>
+              </table>
+            )
+          ) : null}
+        </Card>
+
+        <Card>
+          <CardHeader title="새 사례회의" />
+          <form
+            noValidate
+            className="space-y-3.5 px-[18px] pb-[18px]"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setTouched(true);
+              if (invalid || s.creating) return;
+              const made = await s.create({
+                student: { grade: int(form.grade), class_no: int(form.class_no), student_no: int(form.student_no), name: form.name.trim() },
+                title: form.title.trim(),
+                reason: form.reason.trim(),
+              });
+              if (made) router.push(paths.meeting(made.id));
+            }}
+          >
+            <div className="grid grid-cols-3 gap-2">
+              <TextField id="m-grade" label="학년" inputMode="numeric" maxLength={2} {...field("grade")} />
+              <TextField id="m-class" label="반" inputMode="numeric" maxLength={2} {...field("class_no")} />
+              <TextField id="m-no" label="번호" inputMode="numeric" maxLength={2} {...field("student_no")} />
+            </div>
+            <TextField id="m-name" label="학생 이름" autoComplete="off" maxLength={30} {...field("name")} />
+            <TextField id="m-title" label="회의 제목" autoComplete="off" maxLength={120} {...field("title")} />
+            <div>
+              <label htmlFor="m-reason" className="mb-1.5 block text-[13px] font-semibold text-ink">회의 사유</label>
+              <textarea
+                id="m-reason"
+                rows={4}
+                maxLength={2000}
+                value={form.reason}
+                disabled={s.creating}
+                aria-invalid={touched && errors.reason ? true : undefined}
+                onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+                className={area}
+              />
+              {touched && errors.reason ? <p className="mt-1 text-xs text-danger">{errors.reason}</p> : null}
+            </div>
+            {s.createError ? <Notice tone="error" title={s.createError.title}>{s.createError.message}</Notice> : null}
+            <Button type="submit" variant="primary" className="w-full" disabled={s.creating}>
+              {s.creating ? "만드는 중…" : "회의 만들기"}
+            </Button>
+          </form>
+        </Card>
+      </div>
     </>
   );
 }

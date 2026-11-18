@@ -5,16 +5,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
-import { formatKst } from "@/lib/platform/format";
+import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DescribedError } from "@/lib/school/errors";
-import type { Role, StaffAccount, StaffStatus } from "@/lib/school/types";
+import type { Role, StaffAccount } from "@/lib/school/types";
 import { RoleCheckList } from "./RoleCheckList";
 import { RoleChips } from "./RoleChips";
-
-const STATUS: Record<StaffStatus, { label: string; tone: "warn" | "brand" }> = {
-  PENDING: { label: "활성화 대기", tone: "warn" },
-  ACTIVE: { label: "사용 중", tone: "brand" },
-};
 
 /** 교직원 계정 목록. "역할 변경"을 누르면 그 줄 아래에서 역할을 다시 체크한다. */
 export function StaffTable({
@@ -23,6 +18,9 @@ export function StaffTable({
   busy,
   error,
   onSetRoles,
+  onSuspend,
+  onResume,
+  onReissue,
 }: {
   staff: StaffAccount[];
   roles: Role[];
@@ -30,6 +28,9 @@ export function StaffTable({
   error: DescribedError | null;
   /** 저장에 성공하면 true */
   onSetRoles: (loginId: string, roleIds: string[]) => Promise<boolean>;
+  onSuspend: (userId: string) => void;
+  onResume: (userId: string) => void;
+  onReissue: (account: StaffAccount) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
@@ -52,7 +53,7 @@ export function StaffTable({
           <table className="w-full border-collapse text-[13px]">
             <thead className="sticky top-0 z-10">
               <tr className="bg-th text-xs font-semibold text-muted">
-                {["이름", "아이디", "역할", "상태", "발급 시각", ""].map((h, i) => (
+                {["이름", "아이디", "역할", "상태", ""].map((h, i) => (
                   <th key={i} scope="col" className="whitespace-nowrap px-4 py-2.5 text-left">
                     {h || <span className="sr-only">관리</span>}
                   </th>
@@ -63,33 +64,49 @@ export function StaffTable({
               {staff.map((a) => {
                 const isEditing = editing === a.login_id;
                 return (
-                  <Fragment key={a.login_id}>
+                  <Fragment key={a.user_id}>
                     <tr className={`border-t border-line-soft ${isEditing ? "bg-brand-row" : ""}`}>
                       <th scope="row" className="whitespace-nowrap px-4 py-3 text-left text-sm font-bold text-ink">
-                        {a.name}
+                        {a.name ?? "-"}
                       </th>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink">{a.login_id}</td>
                       <td className="px-4 py-3">
                         <RoleChips roleIds={a.role_ids} roles={roles} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                        <Badge tone={ACCOUNT_STATE[a.state].tone}>{ACCOUNT_STATE[a.state].label}</Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-muted">{formatKst(a.issued_at)}</td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          aria-expanded={isEditing}
-                          onClick={() => (isEditing ? setEditing(null) : open(a))}
-                        >
-                          {isEditing ? "닫기" : "역할 변경"}
-                        </Button>
+                        <div className="flex gap-1.5">
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            aria-expanded={isEditing}
+                            onClick={() => (isEditing ? setEditing(null) : open(a))}
+                          >
+                            {isEditing ? "닫기" : "역할 변경"}
+                          </Button>
+                          {a.state === "PENDING" ? (
+                            <Button size="sm" disabled={busy} onClick={() => onReissue(a)}>
+                              코드 재발급
+                            </Button>
+                          ) : null}
+                          {a.state === "ACTIVE" ? (
+                            <Button size="sm" disabled={busy} onClick={() => onSuspend(a.user_id)}>
+                              정지
+                            </Button>
+                          ) : null}
+                          {a.state === "SUSPENDED" ? (
+                            <Button size="sm" disabled={busy} onClick={() => onResume(a.user_id)}>
+                              재개
+                            </Button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                     {isEditing ? (
                       <tr className="bg-brand-row">
-                        <td colSpan={6} className="px-4 pb-4">
+                        <td colSpan={5} className="px-4 pb-4">
                           <div className="max-w-[560px] space-y-3">
                             <RoleCheckList
                               roles={roles}

@@ -1,0 +1,105 @@
+/** 클라우드 OpenAPI 스키마(필요한 것만). 필드 이름은 명세와 같다. */
+
+export type AccountState = "PENDING" | "ACTIVE" | "SUSPENDED" | "PENDING_APPROVAL" | "REJECTED";
+export type DutyCode = "HOMEROOM" | "COUNSELOR" | "OTHER_STAFF" | "SCHOOL_VIOLENCE" | "CHILD_ABUSE";
+
+export type StudentSummary = { id: string; reference: string; display_name: string };
+export type StudentRecord = StudentSummary & { support_note: string; version: number };
+
+export type LoginRequest = { login_id: string; password: string };
+export type Session = {
+  state: "PRIMARY_VERIFIED" | "ACTIVE" | "REAUTH_REQUIRED";
+  login_id: string;
+  next: "PASSKEY" | "REGISTER_DEVICE" | "REGISTER_APP_DEVICE" | "READY";
+};
+export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
+
+export type School = { school_id: string; name: string };
+export type Duty = { code: string; label: string };
+
+export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
+export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
+export type AccountContact = { login_id: string; name: string; email: string; phone: string };
+export type StudentListClass = { grade: number; class_no?: number | null };
+export type AccountIssueRequest = AccountContact & {
+  duty_codes?: DutyCode[];
+  grade?: number | null;
+  class_no?: number | null;
+  student_list_classes?: StudentListClass[] | null;
+};
+export type AccountIssued = {
+  state: "PENDING";
+  user_id: string;
+  login_id: string;
+  activation_code: string;
+  expires_in: number;
+  duty_codes: string[];
+};
+export type AccountCode = Omit<AccountIssued, "duty_codes">;
+export type IssuedSchoolAdmin = {
+  user_id: string;
+  school_id: string;
+  login_id: string;
+  state: string;
+  activation_code: string;
+  expires_in: number;
+};
+export type AccountStatus = { user_id: string; state: AccountState };
+
+export type SchoolOverview = {
+  login_id: string;
+  school: School;
+  accounts: Record<string, number>;
+  roster: { revision: string; row_count: number; uploaded_at: string };
+};
+export type StaffRoster = { revision: string; row_count: number; uploaded_at: string };
+
+export type ObservationCategory = "L" | "E" | "B" | "H" | "F" | "S";
+export type Observation = {
+  id: string;
+  student_id: string;
+  category: ObservationCategory;
+  content: string;
+  created_at: string;
+};
+export type ObservationPage = { observations: Observation[]; next_cursor: string | null };
+
+export type SupportLevel = "NONE" | "UNIVERSAL" | "MONITOR" | "TARGETED" | "INTENSIVE";
+export type MeetingState = "DRAFT" | "FINALIZED";
+export type MeetingSummary = {
+  id: string;
+  title: string;
+  academic_year: number;
+  state: MeetingState;
+  version: number;
+  support_level: SupportLevel | null;
+  retention_type: "GENERAL" | "RETAINED";
+  result: "SUPPORT_CONFIRMED" | "MONITORING_CONTINUED" | "NOT_CRITICAL" | null;
+  created_at: string;
+};
+export type Meeting = MeetingSummary & {
+  reason: string;
+  material: Record<string, unknown>;
+  notes: string;
+  conclusion: string;
+  support_plan: string;
+  updated_at: string;
+  finalized_at: string | null;
+};
+export type ObservationStudent = { grade: number; class_no: number; student_no: number; name: string };
+export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
+export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string };
+export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
+export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
+
+export type CrisisAlert = {
+  id: string;
+  student_id: string;
+  crisis_code: string;
+  content: string;
+  created_at: string;
+  acknowledged_at: string | null;
+};
+export type CrisisAlertPage = { alerts: CrisisAlert[]; next_cursor: string | null };
+export const STUDENT_LIST_LIMIT = 50;

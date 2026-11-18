@@ -1,0 +1,78 @@
+import { get, patch, post, put } from "./http";
+import type {
+  AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
+  Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
+  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StaffRoster, StudentRecord,
+  StudentSummary,
+} from "./types";
+
+/** 인증·세션 */
+export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
+export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
+export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
+export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
+
+/** 담당 학생 */
+export const getStudents = (signal?: AbortSignal) => get<StudentSummary[]>("/api/students", undefined, signal);
+export const getStudent = (id: string, signal?: AbortSignal) =>
+  get<StudentRecord>(`/api/students/${encodeURIComponent(id)}`, undefined, signal);
+
+/** 학교 관리자 */
+export const getOverview = (signal?: AbortSignal) => get<SchoolOverview>("/api/school-admin/overview", undefined, signal);
+export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", undefined, signal);
+export type AccountQuery = { after?: string | null; limit?: number; state?: AccountState | null; q?: string | null };
+export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
+  get<AccountPage>("/api/school-admin/accounts", query, signal);
+export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>("/api/school-admin/accounts", input);
+const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
+export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
+export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
+export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
+export const getStaffRoster = (signal?: AbortSignal) =>
+  get<{ roster: StaffRoster }>("/api/school-admin/staff-roster", undefined, signal);
+export const replaceStaffRoster = (fileBase64: string) =>
+  put<StaffRoster>("/api/school-admin/staff-roster", { file_base64: fileBase64 });
+
+/** 교육청 담당: 관할 학교와 학교 관리자 계정 */
+export const getManagedSchools = (signal?: AbortSignal) =>
+  get<{ schools: School[] }>("/api/education-admin/schools", undefined, signal);
+export const getSchoolAdmins = (schoolId: string, query: AccountQuery = {}, signal?: AbortSignal) =>
+  get<AccountPage>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, query, signal);
+export const issueSchoolAdmin = (schoolId: string, input: AccountContact) =>
+  post<IssuedSchoolAdmin>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, input);
+
+const eduAdmin = (schoolId: string, userId: string, action: string) =>
+  `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
+export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));
+export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "resume"));
+export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
+  post<AccountCode>(eduAdmin(schoolId, userId, "activation-code"));
+
+/** 관찰 기록 */
+export const getObservations = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
+  get<ObservationPage>("/api/observations", query, signal);
+
+/** 위기 알림 */
+export const getCrisisAlerts = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
+  get<CrisisAlertPage>("/api/me/crisis-alerts", query, signal);
+export const acknowledgeCrisisAlert = (id: string) =>
+  post<{ id?: string; acknowledged_at?: string }>(`/api/me/crisis-alerts/${encodeURIComponent(id)}/ack`);
+
+/** 사례회의 */
+export const getMeetings = (
+  query: { grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null } = {},
+  signal?: AbortSignal,
+) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
+export const getMeeting = (id: string, signal?: AbortSignal) =>
+  get<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, undefined, signal);
+export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meetings", input, { idempotent: true });
+export const editMeeting = (id: string, input: MeetingEdit) => patch<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, input);
+export const refreshMaterial = (id: string, version: number) =>
+  post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/material`, { version });
+export const finalizeMeeting = (id: string, input: MeetingFinalize) =>
+  post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/finalize`, input);
+export const exportMeeting = (id: string, input: MeetingExportInput) =>
+  post<unknown>(`/api/meetings/${encodeURIComponent(id)}/exports`, input);
+export const getMeetingExports = (id: string, signal?: AbortSignal) =>
+  get<{ exports: MeetingExport[] }>(`/api/meetings/${encodeURIComponent(id)}/exports`, undefined, signal);
+

@@ -1,26 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as api from "@/lib/school/client";
+import {
+  getAccounts, getDuties, getOverview, issueAccount, reissueActivationCode, resumeAccount, suspendAccount,
+} from "@/lib/api/endpoints";
+import { uniqueBy } from "@/lib/api/uniqueBy";
+import type { AccountIssueRequest, Duty } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
+import * as roleStore from "@/lib/school/roleStore";
 import type { IssuedStaff, Role, RoleInput, SchoolContext, StaffAccount } from "@/lib/school/types";
 
 type Status = "loading" | "ready" | "error";
 
 /**
- * 교직원 계정·역할 화면 공통 상태. 역할과 교직원은 학교 단위라서 한 번에 불러온다.
- * 변경(저장·삭제·발급)은 성공하면 true를 돌려주고, 목록은 서버 값으로 다시 맞춘다.
+ * 교직원 계정·역할 화면 공통 상태. 계정·학교는 클라우드 API(overview·accounts·duties)에서, 역할과 역할 지정은
+ * 명세에 없어서 브라우저 메모리(roleStore)에서 가져온다.
+ * 변경은 성공하면 true를 돌려주고, 목록은 서버 값으로 다시 맞춘다.
  * 발급 직후의 활성화 코드는 메모리(issued)에만 두고 닫으면 사라진다(storage·로그 금지).
  */
 export function useSchoolIam() {
   const [status, setStatus] = useState<Status>("loading");
   const [context, setContext] = useState<SchoolContext | null>(null);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [staff, setStaff] = useState<StaffAccount[]>([]);
+  const [accounts, setAccounts] = useState<Omit<StaffAccount, "role_ids">[]>([]);
+  const [duties, setDuties] = useState<Duty[]>([]);
   const [loadError, setLoadError] = useState<DescribedError | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedStaff | null>(null);
+  // 역할 목록·지정은 메모리 저장소가 바뀔 때마다 이 숫자를 올려 다시 읽는다.
+  const [rolesVersion, setRolesVersion] = useState(0);
   const seq = useRef(0);
 
   const load = useCallback(async (showLoading: boolean) => {
@@ -30,11 +38,11 @@ export function useSchoolIam() {
       setLoadError(null);
     }
     try {
-      const [ctx, r, s] = await Promise.all([api.getContext(), api.getRoles(), api.getStaff()]);
+      const [overview, page, duty] = await Promise.all([getOverview(), getAccounts({ limit: 100 }), getDuties()]);
       if (id !== seq.current) return;
-      setContext(ctx);
-      setRoles(r);
-      setStaff(s);
+      setContext({ school: overview.school, admin_login_id: overview.login_id });
+      setAccounts(uniqueBy(page.accounts, (a) => a.user_id).map((a) => ({ ...a })));
+      setDuties(uniqueBy(duty.duties, (d) => d.code));
       setStatus("ready");
     } catch (e) {
       if (id !== seq.current) return;
@@ -54,19 +62,25 @@ export function useSchoolIam() {
     };
   }, [load]);
 
-  /** 변경 요청을 한 번에 하나씩 실행하고, 실패해도 서버 상태로 다시 맞춘다. */
+  const loginIds = accounts.map((a) => a.login_id);
+  // rolesVersion은 roleStore가 바뀐 뒤 다시 읽게 하는 신호다.
+  const roles: Role[] = (void rolesVersion, roleStore.listRoles(loginIds));
+  const staff: StaffAccount[] = accounts.map((a) => ({ ...a, role_ids: roleStore.rolesOf(a.login_id) }));
+
+  /** 변경을 한 번에 하나씩 실행한다. `reload`가 true면 서버 목록도 다시 불러온다. */
   const mutate = useCallback(
-    async (action: () => Promise<unknown>): Promise<boolean> => {
+    async (action: () => Promise<unknown> | unknown, reload = true): Promise<boolean> => {
       if (busy) return false;
       setBusy(true);
       setError(null);
       try {
         await action();
-        await load(false);
+        setRolesVersion((v) => v + 1);
+        if (reload) await load(false);
         return true;
       } catch (e) {
         setError(describeError(e));
-        await load(false);
+        setRolesVersion((v) => v + 1);
         return false;
       } finally {
         setBusy(false);
@@ -75,11 +89,20 @@ export function useSchoolIam() {
     [busy, load],
   );
 
+  const roleMutation = async (make: () => Role): Promise<Role | null> => {
+    const made: { role: Role | null } = { role: null };
+    const ok = await mutate(() => {
+      made.role = make();
+    }, false);
+    return ok ? made.role : null;
+  };
+
   return {
     status,
     context,
     roles,
     staff,
+    duties,
     loadError,
     busy,
     error,
@@ -88,24 +111,25 @@ export function useSchoolIam() {
     clearError: useCallback(() => setError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
     /** 만든 역할을 돌려준다(실패하면 null). 화면이 새 역할을 바로 선택할 때 쓴다. */
-    createRole: async (input: RoleInput): Promise<Role | null> => {
-      const made: { role: Role | null } = { role: null };
-      const ok = await mutate(async () => {
-        made.role = await api.createRole(input);
-      });
-      return ok ? made.role : null;
-    },
-    addTemplateRole: async (key: string): Promise<Role | null> => {
-      const made: { role: Role | null } = { role: null };
-      const ok = await mutate(async () => {
-        made.role = await api.addTemplateRole(key);
-      });
-      return ok ? made.role : null;
-    },
-    updateRole: (id: string, input: RoleInput) => mutate(() => api.updateRole(id, input)),
-    deleteRole: (id: string) => mutate(() => api.deleteRole(id)),
-    setStaffRoles: (loginId: string, roleIds: string[]) => mutate(() => api.setStaffRoles(loginId, roleIds)),
-    issueStaff: (input: { name: string; role_ids: string[] }) =>
-      mutate(async () => setIssued(await api.issueStaff(input))),
+    createRole: (input: RoleInput) => roleMutation(() => roleStore.createRole(input, loginIds)),
+    addTemplateRole: (key: string) => roleMutation(() => roleStore.addTemplateRole(key, loginIds)),
+    updateRole: (id: string, input: RoleInput) => mutate(() => roleStore.updateRole(id, input, loginIds), false),
+    deleteRole: (id: string) => mutate(() => roleStore.deleteRole(id, loginIds), false),
+    setStaffRoles: (loginId: string, roleIds: string[]) => mutate(() => roleStore.assignRoles(loginId, roleIds), false),
+    /** 서버가 계정을 만들고, 지정한 역할은 화면 전용으로 이 브라우저에 기억한다. */
+    issueStaff: (input: AccountIssueRequest & { role_ids: string[] }) =>
+      mutate(async () => {
+        const { role_ids, ...request } = input;
+        const r = await issueAccount(request);
+        roleStore.assignRoles(r.login_id, role_ids);
+        setIssued({ login_id: r.login_id, name: input.name, activation_code: r.activation_code, expires_in: r.expires_in });
+      }),
+    suspend: (userId: string) => mutate(() => suspendAccount(userId)),
+    resume: (userId: string) => mutate(() => resumeAccount(userId)),
+    reissueCode: (a: { user_id: string; login_id: string; name: string | null }) =>
+      mutate(async () => {
+        const r = await reissueActivationCode(a.user_id);
+        setIssued({ login_id: a.login_id, name: a.name ?? "", activation_code: r.activation_code, expires_in: r.expires_in });
+      }),
   };
 }

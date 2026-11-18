@@ -1,94 +1,138 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAdminAccounts, getSchools, issueAdminAccount } from "@/lib/platform/client";
-import { describeError, type DescribedError } from "@/lib/platform/errors";
-import type { AdminAccount, IssuedAccount, School } from "@/lib/platform/types";
+import {
+  getManagedSchools, getSchoolAdmins, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
+} from "@/lib/api/endpoints";
+import { uniqueBy } from "@/lib/api/uniqueBy";
+import { describeError, type DescribedError } from "@/lib/api/errors";
+import type { AccountContact, DashboardAccount, School } from "@/lib/api/types";
 
 type Status = "loading" | "ready" | "error";
 
+/** 발급 직후 한 번만 보이는 활성화 코드. 이 훅의 메모리에만 두고 닫으면 사라진다(storage·로그 금지). */
+export type IssuedAdmin = { login_id: string; name: string; activation_code: string; expires_in: number; school: string };
+
 /**
- * 학교 관리자 계정 발급 화면 상태.
- * 발급 직후의 활성화 코드는 이 훅의 메모리(issued)에만 두고, 닫으면 사라진다(storage·로그 금지).
+ * 교육청 담당의 학교 관리자 계정 화면 상태. 관할 학교를 불러온 뒤, 고른 학교의 학교 관리자 계정을 보여 준다.
+ * 변경(발급·정지·재개·코드 재발급)이 끝나면 계정 목록을 조용히 다시 불러온다.
  */
 export function usePlatformAdmins() {
   const [status, setStatus] = useState<Status>("loading");
   const [schools, setSchools] = useState<School[]>([]);
-  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
+  const [schoolId, setSchoolId] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<DashboardAccount[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
   const [loadError, setLoadError] = useState<DescribedError | null>(null);
-  const [issuing, setIssuing] = useState(false);
-  const [issueError, setIssueError] = useState<DescribedError | null>(null);
-  const [issued, setIssued] = useState<IssuedAccount | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<DescribedError | null>(null);
+  const [issued, setIssued] = useState<IssuedAdmin | null>(null);
   const seq = useRef(0);
+  const accountSeq = useRef(0);
 
-  const load = useCallback(async (showLoading: boolean) => {
+  const loadSchools = useCallback(async () => {
     const id = ++seq.current;
-    if (showLoading) {
-      setStatus("loading");
-      setLoadError(null);
-    }
+    setStatus("loading");
+    setLoadError(null);
     try {
-      const [s, a] = await Promise.all([getSchools(), getAdminAccounts()]);
+      const { schools: list } = await getManagedSchools();
       if (id !== seq.current) return;
-      setSchools(s);
-      setAccounts(a);
+      setSchools(uniqueBy(list, (s) => s.school_id));
       setStatus("ready");
     } catch (e) {
       if (id !== seq.current) return;
-      if (showLoading) {
-        setStatus("error");
-        setLoadError(describeError(e));
-      }
+      setStatus("error");
+      setLoadError(describeError(e));
+    }
+  }, []);
+
+  const loadAccounts = useCallback(async (target: string | null) => {
+    const id = ++accountSeq.current;
+    if (!target) {
+      setAccounts([]);
+      setAccountsLoading(false);
+      return;
+    }
+    setAccountsLoading(true);
+    try {
+      const page = await getSchoolAdmins(target, { limit: 100 });
+      if (id !== accountSeq.current) return;
+      setAccounts(uniqueBy(page.accounts, (a) => a.user_id));
+    } catch (e) {
+      if (id !== accountSeq.current) return;
+      setAccounts([]);
+      setError(describeError(e));
+    } finally {
+      if (id === accountSeq.current) setAccountsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     // 마운트 직후 한 번 불러온다.
-    const t = setTimeout(() => load(true), 0);
+    const t = setTimeout(loadSchools, 0);
     return () => {
       clearTimeout(t);
       seq.current += 1;
+      accountSeq.current += 1;
     };
-  }, [load]);
+  }, [loadSchools]);
 
-  /** 발급에 성공하면 true. 다음 아이디가 바뀌므로 학교·내역을 조용히 다시 불러온다. */
-  const issue = useCallback(
-    async (schoolCode: string): Promise<boolean> => {
-      if (issuing) return false;
-      setIssuing(true);
-      setIssueError(null);
+  const selectSchool = useCallback(
+    (id: string | null) => {
+      setSchoolId(id);
+      setError(null);
       setIssued(null);
-      try {
-        const result = await issueAdminAccount(schoolCode);
-        setIssued(result);
-        await load(false);
-        return true;
-      } catch (e) {
-        setIssueError(describeError(e));
-        // 한도 도달·학교 없음처럼 목록이 달라졌을 수 있으니 다시 불러온다.
-        await load(false);
-        return false;
-      } finally {
-        setIssuing(false);
-      }
+      void loadAccounts(id);
     },
-    [issuing, load],
+    [loadAccounts],
   );
 
-  const dismissIssued = useCallback(() => setIssued(null), []);
-  const clearIssueError = useCallback(() => setIssueError(null), []);
+  const mutate = useCallback(
+    async (action: () => Promise<unknown>): Promise<boolean> => {
+      if (busy || !schoolId) return false;
+      setBusy(true);
+      setError(null);
+      try {
+        await action();
+        await loadAccounts(schoolId);
+        return true;
+      } catch (e) {
+        setError(describeError(e));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, schoolId, loadAccounts],
+  );
+
+  const schoolName = schools.find((s) => s.school_id === schoolId)?.name ?? "";
 
   return {
     status,
     schools,
+    schoolId,
     accounts,
+    accountsLoading,
     loadError,
-    issuing,
-    issueError,
+    busy,
+    error,
     issued,
-    reload: () => load(true),
-    issue,
-    dismissIssued,
-    clearIssueError,
+    reload: loadSchools,
+    selectSchool,
+    clearError: useCallback(() => setError(null), []),
+    dismissIssued: useCallback(() => setIssued(null), []),
+    issue: (input: AccountContact) =>
+      mutate(async () => {
+        const r = await issueSchoolAdmin(schoolId!, input);
+        setIssued({ login_id: r.login_id, name: input.name, activation_code: r.activation_code, expires_in: r.expires_in, school: schoolName });
+      }),
+    suspend: (userId: string) => mutate(() => suspendSchoolAdmin(schoolId!, userId)),
+    resume: (userId: string) => mutate(() => resumeSchoolAdmin(schoolId!, userId)),
+    reissueCode: (userId: string, login_id: string, name: string) =>
+      mutate(async () => {
+        const r = await reissueSchoolAdminCode(schoolId!, userId);
+        setIssued({ login_id, name, activation_code: r.activation_code, expires_in: r.expires_in, school: schoolName });
+      }),
   };
 }

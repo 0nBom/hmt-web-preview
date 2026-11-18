@@ -6,40 +6,57 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
+import type { AccountIssueRequest, Duty, DutyCode } from "@/lib/api/types";
 import type { DescribedError } from "@/lib/school/errors";
-import { nextStaffLoginId } from "@/lib/school/loginId";
-import type { Role, SchoolContext, StaffAccount } from "@/lib/school/types";
+import type { Role } from "@/lib/school/types";
 import { RoleCheckList } from "./RoleCheckList";
 
-/** 이름과 역할만 정하면 교직원 계정이 발급된다. 아이디(영문 코드-t+3자리)는 서버가 만든다. */
+const LOGIN_ID = /^[A-Za-z0-9._-]{3,64}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^[0-9+\-\s]{8,20}$/;
+const EMPTY = { login_id: "", name: "", email: "", phone: "" };
+
+/** 아이디·이름·이메일·연락처와 업무(서버), 역할(화면 전용)을 정하면 교직원 계정이 발급된다. */
 export function StaffIssueForm({
-  context,
   roles,
-  staff,
+  duties,
   busy,
   error,
   onIssue,
 }: {
-  context: SchoolContext | null;
   roles: Role[];
-  staff: StaffAccount[];
+  duties: Duty[];
   busy: boolean;
   error: DescribedError | null;
   /** 발급에 성공하면 true */
-  onIssue: (input: { name: string; role_ids: string[] }) => Promise<boolean>;
+  onIssue: (input: AccountIssueRequest & { role_ids: string[] }) => Promise<boolean>;
 }) {
-  const [name, setName] = useState("");
+  const [form, setForm] = useState(EMPTY);
+  const [dutyCodes, setDutyCodes] = useState<string[]>([]);
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [touched, setTouched] = useState(false);
 
-  const nameError = touched && name.trim().length < 2 ? "이름을 2자 이상 입력해 주세요." : undefined;
+  const errors = {
+    login_id: LOGIN_ID.test(form.login_id) ? undefined : "영문·숫자·._- 3~64자로 입력해 주세요.",
+    name: form.name.trim().length >= 2 ? undefined : "이름을 2자 이상 입력해 주세요.",
+    email: EMAIL.test(form.email) ? undefined : "이메일 형식을 확인해 주세요.",
+    phone: PHONE.test(form.phone) ? undefined : "연락처를 숫자로 입력해 주세요.",
+  };
   const roleError = touched && roleIds.length === 0 ? "역할을 하나 이상 골라 주세요." : undefined;
-  const expected = context ? nextStaffLoginId(context.school.code, staff.map((s) => s.login_id)) : null;
+  const invalid = Object.values(errors).some(Boolean) || roleIds.length === 0;
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+    error: touched ? errors[key] : undefined,
+    disabled: busy,
+  });
+  const toggleDuty = (code: string) =>
+    setDutyCodes((list) => (list.includes(code) ? list.filter((c) => c !== code) : [...list, code]));
 
   return (
     <Card className="p-[18px]">
       <h2 className="text-base font-bold text-ink">교직원 계정 발급</h2>
-      <p className="mt-0.5 text-xs text-muted">이름과 역할만 정하면 돼요. 아이디는 자동으로 만들어져요.</p>
+      <p className="mt-0.5 text-xs text-muted">받는 분의 정보를 입력하고 역할을 정해요.</p>
 
       {roles.length === 0 ? (
         <div className="mt-4">
@@ -58,32 +75,50 @@ export function StaffIssueForm({
           onSubmit={async (e) => {
             e.preventDefault();
             setTouched(true);
-            if (name.trim().length < 2 || roleIds.length === 0 || busy) return;
-            if (await onIssue({ name: name.trim(), role_ids: roleIds })) {
+            if (invalid || busy) return;
+            const ok = await onIssue({
+              ...form,
+              name: form.name.trim(),
+              ...(dutyCodes.length > 0 ? { duty_codes: dutyCodes as DutyCode[] } : {}),
+              role_ids: roleIds,
+            });
+            if (ok) {
               // 같은 교직원을 실수로 두 번 발급하지 않도록, 성공하면 입력을 비운다.
-              setName("");
+              setForm(EMPTY);
+              setDutyCodes([]);
               setRoleIds([]);
               setTouched(false);
             }
           }}
         >
-          <TextField
-            id="staff-name"
-            label="이름"
-            value={name}
-            maxLength={30}
-            onChange={(e) => setName(e.target.value)}
-            error={nameError}
-            disabled={busy}
-            autoComplete="off"
-            placeholder="교직원 이름"
-          />
-          <RoleCheckList roles={roles} value={roleIds} onChange={setRoleIds} disabled={busy} error={roleError} />
+          <TextField id="staff-login-id" label="아이디" autoComplete="off" maxLength={64} {...field("login_id")} />
+          <TextField id="staff-name" label="이름" autoComplete="off" maxLength={30} placeholder="교직원 이름" {...field("name")} />
+          <TextField id="staff-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
+          <TextField id="staff-phone" label="연락처" type="tel" autoComplete="off" maxLength={20} placeholder="010-0000-0000" {...field("phone")} />
 
-          <div className="rounded-[10px] bg-canvas px-3.5 py-3" aria-live="polite">
-            <p className="text-xs text-muted">발급될 아이디 (예상)</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold text-ink">{expected ?? "발급 한도에 도달했어요"}</p>
-          </div>
+          {duties.length > 0 ? (
+            <fieldset>
+              <legend className="mb-1.5 text-[13px] font-semibold text-ink">
+                담당 업무 <span className="font-normal text-muted">(선택)</span>
+              </legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {duties.map((d) => (
+                  <label key={d.code} className="flex items-center gap-1.5 text-[13px] text-ink-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-brand"
+                      checked={dutyCodes.includes(d.code)}
+                      disabled={busy}
+                      onChange={() => toggleDuty(d.code)}
+                    />
+                    {d.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+
+          <RoleCheckList roles={roles} value={roleIds} onChange={setRoleIds} disabled={busy} error={roleError} />
 
           {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
 

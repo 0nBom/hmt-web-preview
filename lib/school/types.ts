@@ -1,12 +1,14 @@
+import type { AccountState } from "@/lib/api/types";
 import type { PermissionId } from "./permissions";
 
-/** 학교 관리자가 지금 일하고 있는 학교. 역할·교직원은 관리자 계정이 아니라 이 학교에 속한다. */
+/** 학교 관리자가 지금 일하고 있는 학교(GET /api/school-admin/overview). */
 export type SchoolContext = {
-  school: { name: string; code: string };
+  school: { school_id: string; name: string };
   /** 지금 로그인한 학교 관리자 아이디 */
   admin_login_id: string;
 };
 
+/** 역할은 클라우드 명세에 없는 화면 전용 개념이라 브라우저 메모리에서만 다룬다(roleStore). */
 export type Role = {
   id: string;
   name: string;
@@ -24,23 +26,19 @@ export type RoleInput = {
   permissions: PermissionId[];
 };
 
-export type StaffStatus = "PENDING" | "ACTIVE";
-
+/** 교직원 계정: 서버(user_id·상태·이름) + 화면 전용 역할 지정(role_ids) */
 export type StaffAccount = {
+  user_id: string;
   login_id: string;
-  name: string;
+  name: string | null;
+  state: AccountState;
   role_ids: string[];
-  status: StaffStatus;
-  /** ISO 8601 (UTC) */
-  issued_at: string;
 };
 
-/** 발급 직후 한 번만 내려오는 응답. activation_code는 다시 조회할 수 없다. */
+/** 발급·재발급 직후 한 번만 보이는 활성화 코드. 다시 조회할 수 없다. */
 export type IssuedStaff = {
   login_id: string;
   name: string;
-  role_ids: string[];
-  school: { name: string; code: string };
   activation_code: string;
-  issued_at: string;
+  expires_in: number;
 };

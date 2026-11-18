@@ -13,13 +13,13 @@ import { StaffTable } from "./StaffTable";
 export function StaffView() {
   const s = useSchoolIam();
   const loading = s.status === "loading";
-  const pending = s.staff.filter((a) => a.status === "PENDING").length;
+  const pending = s.staff.filter((a) => a.state === "PENDING").length;
 
   return (
     <>
       <PageHeader
         title="교직원 계정"
-        description="교직원 계정을 직접 발급하고, 역할을 지정해 권한을 줘요."
+        description="교직원 계정을 직접 발급하고 관리해요. 역할을 지정해 권한을 줘요."
         aside={<SchoolBadge context={s.context} />}
       />
       <Notice>
@@ -50,9 +50,8 @@ export function StaffView() {
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <StaffIssueForm
-              context={s.context}
               roles={s.roles}
-              staff={s.staff}
+              duties={s.duties}
               busy={s.busy}
               error={s.issued ? null : s.error}
               onIssue={s.issueStaff}
@@ -60,12 +59,21 @@ export function StaffView() {
             {s.issued ? (
               <IssuedResult
                 issued={s.issued}
-                subtitle={`${s.issued.name} · ${s.issued.school.name}`}
+                subtitle={`${s.issued.name} · ${s.context?.school.name ?? ""}`}
                 onClose={s.dismissIssued}
               />
             ) : null}
           </div>
-          <StaffTable staff={s.staff} roles={s.roles} busy={s.busy} error={s.error} onSetRoles={s.setStaffRoles} />
+          <StaffTable
+            staff={s.staff}
+            roles={s.roles}
+            busy={s.busy}
+            error={s.error}
+            onSetRoles={s.setStaffRoles}
+            onSuspend={s.suspend}
+            onResume={s.resume}
+            onReissue={s.reissueCode}
+          />
         </div>
       ) : null}
     </>
