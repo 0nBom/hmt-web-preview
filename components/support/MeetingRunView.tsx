@@ -11,6 +11,7 @@ import { studentById } from "@/lib/support/students";
 import type { Decision } from "@/lib/support/types";
 import { DecisionForm } from "./DecisionForm";
 import { AfterSaveCard, MaterialDigestCard, RecordingCard } from "./MeetingSideCards";
+import { useSupportPaths } from "./useSupportPaths";
 
 /** 회의 시작 후 몇 분 지났는지. 시작 시각은 스토어에 있고, 30초마다 다시 계산한다. */
 function useElapsedMinutes(startedAt: number | null, running: boolean): number {
@@ -31,6 +32,7 @@ function useElapsedMinutes(startedAt: number | null, running: boolean): number {
 /** 회의 진행·결정 기록 화면. 저장하면 회의가 끝나고 학생 상태와 회의 목록에 반영된다. */
 export function MeetingRunView({ studentId }: { studentId: string }) {
   const router = useRouter();
+  const paths = useSupportPaths();
   const student = studentById(studentId);
   const meeting = useSupportStore((s) => s.meetings[studentId]);
   const start = useSupportStore((s) => s.start);
@@ -87,7 +89,7 @@ export function MeetingRunView({ studentId }: { studentId: string }) {
                 진행 중 · {minutes}분
               </span>
             )}
-            <Button onClick={() => router.push(`/support/meetings/${studentId}/material`)}>회의자료 보기</Button>
+            <Button onClick={() => router.push(paths.material(studentId))}>회의자료 보기</Button>
           </div>
         }
       />
@@ -117,10 +119,10 @@ export function MeetingRunView({ studentId }: { studentId: string }) {
           </Button>
           {saved ? (
             <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => router.push("/support/meetings")}>
+              <Button className="flex-1" onClick={() => router.push(paths.meetings)}>
                 회의 목록
               </Button>
-              <Button className="flex-1" onClick={() => router.push("/support/detections")}>
+              <Button className="flex-1" onClick={() => router.push(paths.detections)}>
                 감지 통계
               </Button>
             </div>

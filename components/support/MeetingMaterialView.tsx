@@ -12,10 +12,12 @@ import { MaterialDocument, type MaterialOptions } from "./MaterialDocument";
 import { MaterialOptionsCard } from "./MaterialOptionsCard";
 import { MeetingSettingsCard } from "./MeetingSettingsCard";
 import { tierText } from "./StatusBadge";
+import { useSupportPaths } from "./useSupportPaths";
 
 /** 회의자료 자동 생성 화면: 왼쪽은 자료 본문, 오른쪽은 회의 설정과 자료에 넣을 내용 */
 export function MeetingMaterialView({ studentId }: { studentId: string }) {
   const router = useRouter();
+  const paths = useSupportPaths();
   const student = studentById(studentId);
   const meeting = useSupportStore((s) => s.meetings[studentId]);
   const { start, confirm } = useSupportStore.getState();
@@ -81,7 +83,7 @@ export function MeetingMaterialView({ studentId }: { studentId: string }) {
               className="h-[50px] w-full !rounded-[12px] text-[15px]"
               onClick={() => {
                 start(studentId);
-                router.push(`/support/meetings/${studentId}`);
+                router.push(paths.meeting(studentId));
               }}
             >
               {meeting.phase === "inProgress" ? "회의 이어서 진행" : "회의 시작"}

@@ -8,10 +8,12 @@ import { statusOf } from "@/lib/support/meetings";
 import { useSupportStore } from "@/lib/support/store";
 import type { DetectedStudent } from "@/lib/support/types";
 import { statusText, tierText } from "./StatusBadge";
+import { useSupportPaths } from "./useSupportPaths";
 
 /** 목록에서 고른 학생의 요약. 기록자는 직무만 보이고 메모 원문은 없다. */
 export function StudentPanel({ student }: { student: DetectedStudent | null }) {
   const router = useRouter();
+  const paths = useSupportPaths();
   const meeting = useSupportStore((s) => (student ? s.meetings[student.id] : null));
   if (!student || !meeting) {
     return (
@@ -79,7 +81,7 @@ export function StudentPanel({ student }: { student: DetectedStudent | null }) {
       <Button
         variant="primary"
         className="mt-5 w-full"
-        onClick={() => router.push(`/support/meetings/${student.id}/material`)}
+        onClick={() => router.push(paths.material(student.id))}
       >
         사례회의 · 회의자료 만들기
       </Button>

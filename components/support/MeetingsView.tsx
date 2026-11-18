@@ -12,12 +12,14 @@ import { attendeeText, meetingKind, TIER_LABEL } from "@/lib/support/meetings";
 import { useSupportStore } from "@/lib/support/store";
 import { STUDENTS } from "@/lib/support/students";
 import { KindBadge } from "./StatusBadge";
+import { useSupportPaths } from "./useSupportPaths";
 
 type Tab = "upcoming" | "past";
 
 /** 학교 전체 사례회의 목록. 새 회의는 감지 통계에서 학생을 골라 연다. */
 export function MeetingsView() {
   const router = useRouter();
+  const paths = useSupportPaths();
   const meetings = useSupportStore((s) => s.meetings);
   const start = useSupportStore((s) => s.start);
   const [tab, setTab] = useState<Tab>("upcoming");
@@ -49,7 +51,7 @@ export function MeetingsView() {
       />
       <p className="-mt-3 text-sm text-muted">
         학교 전체 회의 목록이에요. 새 회의는{" "}
-        <Link href="/support/detections" className="text-brand underline-offset-2 hover:underline">
+        <Link href={paths.detections} className="text-brand underline-offset-2 hover:underline">
           감지 통계
         </Link>
         에서 학생을 골라 열어요.
@@ -127,7 +129,7 @@ export function MeetingsView() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <span className="inline-flex gap-1.5">
-                          <Button size="sm" onClick={() => router.push(`/support/meetings/${s.id}/material`)}>
+                          <Button size="sm" onClick={() => router.push(paths.material(s.id))}>
                             회의자료
                           </Button>
                           {tab === "upcoming" ? (
@@ -136,7 +138,7 @@ export function MeetingsView() {
                               variant="primary"
                               onClick={() => {
                                 start(s.id);
-                                router.push(`/support/meetings/${s.id}`);
+                                router.push(paths.meeting(s.id));
                               }}
                             >
                               회의 시작

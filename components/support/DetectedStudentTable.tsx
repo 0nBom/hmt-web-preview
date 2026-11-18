@@ -8,6 +8,7 @@ import { statusOf } from "@/lib/support/meetings";
 import { useSupportStore } from "@/lib/support/store";
 import type { DetectedStudent } from "@/lib/support/types";
 import { StatusBadge } from "./StatusBadge";
+import { useSupportPaths } from "./useSupportPaths";
 
 /**
  * 감지 학생 목록. 학생 한 명당 한 줄이고 교직원별 입력 건수는 집계하지 않는다.
@@ -23,6 +24,7 @@ export function DetectedStudentTable({
   onSelect: (id: string) => void;
 }) {
   const router = useRouter();
+  const paths = useSupportPaths();
   const meetings = useSupportStore((s) => s.meetings);
   const request = useSupportStore((s) => s.request);
 
@@ -50,7 +52,7 @@ export function DetectedStudentTable({
                 const meeting = meetings[s.id];
                 const status = statusOf(s, meeting);
                 const selected = s.id === selectedId;
-                const open = () => router.push(`/support/meetings/${s.id}/material`);
+                const open = () => router.push(paths.material(s.id));
                 return (
                   <tr
                     key={s.id}
