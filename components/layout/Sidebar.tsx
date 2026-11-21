@@ -19,6 +19,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { LogoutButton } from "./LogoutButton";
 
 export type SidebarVariant = "schoolAdmin" | "platformAdmin" | "caseManager";
 
@@ -122,7 +123,10 @@ export function Sidebar({
           );
         })}
       </nav>
-      <p className="mt-auto rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">
+      <div className="mt-auto print:hidden">
+        <LogoutButton />
+      </div>
+      <p className="mt-2 rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">
         {nav.footer}
       </p>
     </aside>

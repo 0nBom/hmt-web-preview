@@ -1,4 +1,5 @@
 import { get, patch, post, put } from "./http";
+import type { AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -9,6 +10,14 @@ import type {
 /** 인증·세션 */
 export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
+export const getPasskeyOptions = (approveTransfer = false) =>
+  post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
+export const verifyPasskey = (input: AssertionRequest) => post<{ state: "ACTIVE" }>("/api/auth/passkey/verify", input);
+/** 발급받은 계정의 활성화: 아이디·일회용 코드·정한 비밀번호로 패스키 등록 옵션을 받고, 등록 결과로 마친다. */
+export const getActivationOptions = (input: IssuedActivationRequest) =>
+  post<RegistrationOptions>("/api/auth/activation/issued/options", input);
+export const verifyActivation = (input: RegistrationRequest) =>
+  post<{ state: "ACCOUNT_ACTIVATED"; next: "PASSWORD_AND_PASSKEY_LOGIN" }>("/api/auth/activation/verify", input);
 export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
 export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
 

@@ -1,12 +1,8 @@
 /**
- * 클라우드 OpenAPI(학맞통 클라우드)를 부르는 유일한 HTTP 계층. 브라우저가 API 서버를 직접 호출한다
- * (Next Route Handler·로컬 서버를 거치지 않는다). 개발 중에는 Apidog mock을 기본값으로 쓰고,
- * 실제 서버로 바꿀 때는 NEXT_PUBLIC_API_BASE만 바꾼다.
+ * 클라우드 API를 부르는 유일한 HTTP 계층. 브라우저는 같은 출처의 상대 경로(`/api/...`)만 부르고,
+ * 개발 서버(dev.hmt.kro.kr)로의 전달은 Next 프록시(next.config.ts의 rewrites)가 맡는다.
+ * 세션·흐름 쿠키는 HttpOnly라서 JS가 읽지 않고, 브라우저가 같은 출처 요청에 알아서 붙인다.
  */
-export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_BASE ?? "https://mock.apidog.com/m1/1406992-1417011-default"
-).replace(/\/$/, "");
-
 export class ApiError extends Error {
   /** 0이면 네트워크 오류(응답을 받지 못함) */
   status: number;
@@ -41,28 +37,66 @@ function withQuery(path: string, query?: Query) {
   return text ? `${path}?${text}` : path;
 }
 
-export async function http<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+/** 상태를 바꾸는 요청에 붙이는 CSRF 토큰. GET /api/auth/bootstrap이 흐름 쿠키와 함께 내려 준다. 메모리에만 둔다. */
+let csrfToken: string | null = null;
+
+async function loadCsrf(signal?: AbortSignal): Promise<string> {
+  const response = await fetch("/api/auth/bootstrap", { cache: "no-store", credentials: "same-origin", signal });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || typeof payload?.csrf_token !== "string") throw new ApiError(response.status, payload?.code);
+  csrfToken = payload.csrf_token;
+  return payload.csrf_token;
+}
+
+/** 이미 로그인 화면이면 다시 보내지 않는다. 그 밖의 화면에서 세션이 없으면(401) 로그인 화면으로 보낸다. */
+function redirectToLogin() {
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  const next = `${window.location.pathname}${window.location.search}`;
+  // 훅 밖(HTTP 계층)에서 부르므로 router를 쓸 수 없어서, 전체 새로고침으로 로그인 화면에 간다.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+}
+
+async function send(method: string, path: string, options: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["content-type"] = "application/json";
   if (options.idempotent) headers["idempotency-key"] = crypto.randomUUID();
+  if (token) headers["x-csrf-token"] = token;
+  return fetch(withQuery(path, options.query), {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    cache: "no-store",
+    credentials: "same-origin",
+    signal: options.signal,
+  });
+}
 
+export async function http<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  const unsafe = method !== "GET" && method !== "HEAD";
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${withQuery(path, options.query)}`, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      cache: "no-store",
-      credentials: "include",
-      signal: options.signal,
-    });
+    let token = unsafe ? (csrfToken ?? (await loadCsrf(options.signal))) : null;
+    response = await send(method, path, options, token);
+    // 토큰이 오래됐을 수 있어 CSRF 거부면 한 번만 새로 받아 다시 보낸다.
+    if (unsafe && response.status === 403) {
+      const peek = await response.clone().json().catch(() => null);
+      if (peek?.code === "CSRF_REJECTED") {
+        token = await loadCsrf(options.signal);
+        response = await send(method, path, options, token);
+      }
+    }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof ApiError) throw error;
     throw new ApiError(0);
   }
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, payload?.code);
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/api/auth/")) redirectToLogin();
+    throw new ApiError(response.status, payload?.code);
+  }
   return payload as T;
 }
 

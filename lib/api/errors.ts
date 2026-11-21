@@ -9,6 +9,23 @@ export function describeError(error: unknown, extra: Record<string, DescribedErr
   }
   if (error.code && extra[error.code]) return extra[error.code];
   switch (error.code) {
+    case "INVALID_LOGIN":
+      return { title: "아이디나 비밀번호가 맞지 않아요", message: "다시 확인한 뒤 입력해 주세요." };
+    case "CSRF_REJECTED":
+      return { title: "요청이 거부됐어요", message: "화면을 새로고침한 뒤 다시 시도해 주세요. 주소는 반드시 http://localhost:3000이어야 해요." };
+    case "CAMPUS_NETWORK_REQUIRED":
+      return { title: "학교망에서만 쓸 수 있어요", message: "학교 네트워크에 연결한 뒤 다시 시도해 주세요." };
+    case "DEVICE_REGISTRATION_REQUIRED":
+      return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
+    case "INVALID_ACTIVATION":
+      return { title: "활성화 코드를 확인해 주세요", message: "아이디나 코드가 맞지 않거나 이미 쓴 코드예요. 학교 관리자에게 재발급을 요청해 주세요." };
+    case "PASSWORD_POLICY":
+      return { title: "비밀번호 규칙에 맞지 않아요", message: "더 길고 추측하기 어려운 비밀번호로 정해 주세요." };
+    case "INVALID_CEREMONY":
+    case "INVALID_CREDENTIAL":
+      return { title: "패스키 확인에 실패했어요", message: "처음부터 다시 시도해 주세요." };
+    case "SESSION_CHANGED":
+      return { title: "로그인 상태가 바뀌었어요", message: "처음부터 다시 로그인해 주세요." };
     case "AUTHENTICATION_REQUIRED":
       return { title: "로그인이 필요해요", message: "세션이 없거나 만료됐어요.", needsSession: true };
     case "PRIMARY_AUTH_REQUIRED":

@@ -8,7 +8,6 @@ import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import { useStudents } from "@/hooks/useStudents";
 import { STUDENT_LIST_LIMIT } from "@/lib/api/types";
-import { SessionPanel } from "./SessionPanel";
 import { StudentTable } from "./StudentTable";
 
 export function StudentsView() {
@@ -22,12 +21,9 @@ export function StudentsView() {
       aside={
         ready ? (
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={s.busy} onClick={s.reload}>
+            <Button size="sm" onClick={s.reload}>
               <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
               새로고침
-            </Button>
-            <Button size="sm" disabled={s.busy} onClick={s.logout}>
-              로그아웃
             </Button>
           </div>
         ) : null
@@ -40,7 +36,7 @@ export function StudentsView() {
       ) : null}
 
       {s.status === "unauthenticated" ? (
-        <SessionPanel busy={s.busy} error={s.error} onStart={s.signIn} />
+        <p role="status" className="py-16 text-center text-sm text-muted">로그인 화면으로 이동하는 중이에요…</p>
       ) : null}
 
       {s.status === "error" && s.error ? (

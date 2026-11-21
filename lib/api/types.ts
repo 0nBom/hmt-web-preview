@@ -103,3 +103,47 @@ export type CrisisAlert = {
 };
 export type CrisisAlertPage = { alerts: CrisisAlert[]; next_cursor: string | null };
 export const STUDENT_LIST_LIMIT = 50;
+
+/** WebAuthn 옵션·응답(명세의 AssertionOptionsResponse 등). 바이너리 값은 base64url 문자열이다. */
+type CredentialDescriptor = { id: string; type: "public-key"; transports?: string[] };
+export type AssertionOptions = {
+  ceremony_id: string;
+  publicKey: {
+    challenge: string;
+    timeout?: number;
+    rpId: string;
+    allowCredentials?: CredentialDescriptor[];
+    userVerification: "required";
+  };
+};
+export type RegistrationOptions = {
+  ceremony_id: string;
+  publicKey: {
+    rp: { name: string; id: string };
+    user: { id: string; name: string; displayName: string };
+    challenge: string;
+    pubKeyCredParams: Array<{ type: "public-key"; alg: number }>;
+    timeout?: number;
+    excludeCredentials?: CredentialDescriptor[];
+    authenticatorSelection: { residentKey: "required"; requireResidentKey: boolean; userVerification: "required" };
+    attestation: "none";
+  };
+};
+type CredentialCommon = {
+  id: string;
+  rawId: string;
+  type: "public-key";
+  authenticatorAttachment?: "platform" | "cross-platform" | null;
+  clientExtensionResults?: Record<string, unknown>;
+};
+export type AssertionRequest = {
+  ceremony_id: string;
+  credential: CredentialCommon & {
+    response: { clientDataJSON: string; authenticatorData: string; signature: string; userHandle?: string | null };
+  };
+};
+export type RegistrationRequest = {
+  ceremony_id: string;
+  credential: CredentialCommon & { response: { clientDataJSON: string; attestationObject: string; transports?: string[] } };
+};
+export type IssuedActivationRequest = { activation_code: string; password: string; login_id: string };
