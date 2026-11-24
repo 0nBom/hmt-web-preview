@@ -11,7 +11,7 @@ async function Meeting({ params }: { params: Promise<{ meetingId: string }> }) {
 
 export default function MeetingPage({ params }: { params: Promise<{ meetingId: string }> }) {
   return (
-    <AppShell variant="caseManager" active="사례회의">
+    <AppShell>
       <Suspense fallback={<p role="status" className="py-16 text-center text-sm text-muted">불러오는 중이에요…</p>}>
         <Meeting params={params} />
       </Suspense>

@@ -1,0 +1,23 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { loadAccess } from "@/lib/api/access";
+
+/** 로그인 뒤 처음 열리는 곳. 계정이 가진 권한에 맞는 첫 화면으로 보낸다. 확인하지 못하면 학생 명단으로 간다. */
+export function HomeRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    let alive = true;
+    loadAccess().then((a) => {
+      if (!alive) return;
+      router.replace(
+        a.schoolAdmin ? "/school/stats" : a.educationAdmin ? "/platform/admin-accounts" : "/students",
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
+  return <p role="status" className="py-24 text-center text-sm text-muted">화면을 불러오는 중이에요…</p>;
+}

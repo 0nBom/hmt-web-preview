@@ -5,7 +5,7 @@ export const metadata = { title: "학교 관리자 계정 · 학생맞춤통합�
 
 export default function AdminAccountsPage() {
   return (
-    <AppShell variant="platformAdmin" active="학교 관리자 계정">
+    <AppShell>
       <AdminAccountsView />
     </AppShell>
   );

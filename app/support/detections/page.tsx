@@ -5,7 +5,7 @@ export const metadata = { title: "감지 학생 통계 · 학생맞춤통합지�
 
 export default function DetectionsPage() {
   return (
-    <AppShell variant="caseManager" active="감지 통계">
+    <AppShell>
       <DetectionsView />
     </AppShell>
   );

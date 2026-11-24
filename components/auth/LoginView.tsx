@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
 import { useLogin } from "@/hooks/useLogin";
+import { resetAccess } from "@/lib/api/access";
 
 type Mode = "login" | "activate";
 
@@ -27,7 +28,10 @@ export function LoginView() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (s.step === "done") router.replace(next);
+    if (s.step === "done") {
+      resetAccess();
+      router.replace(next);
+    }
   }, [s.step, next, router]);
 
   async function submitLogin(e: React.FormEvent) {
