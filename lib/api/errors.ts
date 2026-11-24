@@ -9,12 +9,23 @@ export function describeError(error: unknown, extra: Record<string, DescribedErr
   }
   if (error.code && extra[error.code]) return extra[error.code];
   switch (error.code) {
+    case "FORBIDDEN":
+      return { title: "권한이 없어요", message: "이 작업을 할 수 있는 권한이 계정에 없어요. 학교 관리자에게 권한을 요청해 주세요." };
+    case "RECORD_CHANGED":
+      return { title: "다른 곳에서 먼저 바뀌었어요", message: "화면을 새로 불러온 뒤 다시 시도해 주세요." };
+    case "IDEMPOTENCY_CONFLICT":
+      return { title: "같은 요청이 이미 처리됐어요", message: "내용을 바꿨다면 화면을 새로 열어 다시 시도해 주세요." };
     case "INVALID_LOGIN":
       return { title: "아이디나 비밀번호가 맞지 않아요", message: "다시 확인한 뒤 입력해 주세요." };
     case "CSRF_REJECTED":
       return { title: "요청이 거부됐어요", message: "화면을 새로고침한 뒤 다시 시도해 주세요. 주소는 반드시 http://localhost:3000이어야 해요." };
     case "CAMPUS_NETWORK_REQUIRED":
       return { title: "학교망에서만 쓸 수 있어요", message: "학교 네트워크에 연결한 뒤 다시 시도해 주세요." };
+    case "APP_DEVICE_REQUIRED":
+      return {
+        title: "앱 기기 등록이 필요해요",
+        message: "이 계정은 모바일 앱에서 기기를 먼저 등록해야 데이터를 볼 수 있어요. 웹에서는 등록할 수 없어요. 앱에서 등록을 마친 뒤 다시 열어 주세요.",
+      };
     case "DEVICE_REGISTRATION_REQUIRED":
       return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
     case "INVALID_ACTIVATION":

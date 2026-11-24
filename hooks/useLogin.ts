@@ -49,6 +49,7 @@ export function useLogin() {
   /** 세션 상태의 next를 보고 다음 단계로 간다. */
   const advance = useCallback(async () => {
     const session = await getSession();
+    // ACTIVE여도 next가 REGISTER_APP_DEVICE면 앱 기기 등록 전이라 데이터 API가 막혀 있다. 안내하고 화면으로는 보낸다.
     if (session.state === "ACTIVE" || session.next === "READY") setStep("done");
     else if (session.next === "PASSKEY") setStep("passkey");
     else setStep("device");

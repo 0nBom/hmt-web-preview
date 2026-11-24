@@ -1,5 +1,6 @@
-import { get, patch, post, put } from "./http";
-import type { AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+import { get, patch, post, postForFile, put } from "./http";
+import type {
+  MeetingGrant, MeetingPolicy, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -80,8 +81,19 @@ export const refreshMaterial = (id: string, version: number) =>
   post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/material`, { version });
 export const finalizeMeeting = (id: string, input: MeetingFinalize) =>
   post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/finalize`, input);
+/** PDF를 받는다. 메모·사진은 기본으로 빼고, 넣으려면 같은 학교의 meeting.include_sensitive 권한이 더 필요하다. */
 export const exportMeeting = (id: string, input: MeetingExportInput) =>
-  post<unknown>(`/api/meetings/${encodeURIComponent(id)}/exports`, input);
+  postForFile(`/api/meetings/${encodeURIComponent(id)}/exports`, input);
+export const attachMeetingPhoto = (id: string, input: { version: number; mime: "image/png" | "image/jpeg"; content_base64: string; caption?: string }) =>
+  post<{ id: string; version: number }>(`/api/meetings/${encodeURIComponent(id)}/photos`, input);
 export const getMeetingExports = (id: string, signal?: AbortSignal) =>
   get<{ exports: MeetingExport[] }>(`/api/meetings/${encodeURIComponent(id)}/exports`, undefined, signal);
 
+
+/** 학교 관리자: 회의 정책·권한 위임 */
+export const getMeetingPolicy = (signal?: AbortSignal) => get<MeetingPolicy>("/api/school-admin/meeting-policy", undefined, signal);
+export const saveMeetingPolicy = (input: MeetingPolicy) => put<MeetingPolicy>("/api/school-admin/meeting-policy", input);
+export const getMeetingGrants = (signal?: AbortSignal) =>
+  get<{ grants: MeetingGrant[] }>("/api/school-admin/meeting-permissions", undefined, signal);
+export const saveMeetingGrants = (userId: string, permissions: string[]) =>
+  put<{ grants: MeetingGrant[] }>(`/api/school-admin/meeting-permissions/${encodeURIComponent(userId)}`, { permissions });

@@ -9,15 +9,61 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TextField } from "@/components/ui/TextField";
-import { useMeetingList } from "@/hooks/useMeetings";
+import { useMeetingList, type StudentFilter } from "@/hooks/useMeetings";
 import type { MeetingSummary } from "@/lib/api/types";
 import { SUPPORT_LEVEL_LABEL, shortDate } from "@/lib/support/derive";
 import { useMeetingDraft } from "@/lib/support/draft";
 import { useSupportPaths } from "./useSupportPaths";
 
 type Tab = "draft" | "done";
-const int = (v: string) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
+const int = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : NaN);
 const area = "w-full rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-sm leading-5 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
+
+/** 학생으로 찾기. 명세상 학년·반·번호·이름을 모두 함께 보내야 해서 네 칸을 다 채워야 적용돼요. */
+function StudentFilterBar({ onApply }: { onApply: (filter: StudentFilter | null) => void }) {
+  const [v, setV] = useState({ grade: "", class_no: "", student_no: "", name: "" });
+  const [active, setActive] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = "h-9 rounded-[9px] border border-line bg-surface px-2.5 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand";
+  return (
+    <form
+      noValidate
+      className="flex flex-wrap items-end gap-2 border-b border-line-soft px-3.5 py-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const g = int(v.grade), c = int(v.class_no), n = int(v.student_no);
+        if (!(g >= 1 && g <= 6) || !(c >= 1) || !(n >= 1) || !v.name.trim()) {
+          setError("학년(1~6)·반·번호·이름을 모두 입력해 주세요.");
+          return;
+        }
+        setError(null);
+        setActive(true);
+        onApply({ grade: g, class_no: c, student_no: n, name: v.name.trim() });
+      }}
+    >
+      <span className="text-[13px] font-semibold text-ink">학생으로 찾기</span>
+      <input aria-label="학년" inputMode="numeric" maxLength={1} placeholder="학년" className={`${input} w-14`} value={v.grade} onChange={(e) => setV({ ...v, grade: e.target.value })} />
+      <input aria-label="반" inputMode="numeric" maxLength={2} placeholder="반" className={`${input} w-14`} value={v.class_no} onChange={(e) => setV({ ...v, class_no: e.target.value })} />
+      <input aria-label="번호" inputMode="numeric" maxLength={3} placeholder="번호" className={`${input} w-16`} value={v.student_no} onChange={(e) => setV({ ...v, student_no: e.target.value })} />
+      <input aria-label="이름" maxLength={100} placeholder="이름" className={`${input} w-28`} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+      <Button size="sm" type="submit">찾기</Button>
+      {active ? (
+        <Button
+          size="sm"
+          onClick={() => {
+            setV({ grade: "", class_no: "", student_no: "", name: "" });
+            setActive(false);
+            setError(null);
+            onApply(null);
+          }}
+        >
+          전체 보기
+        </Button>
+      ) : null}
+      {error ? <p role="alert" className="w-full text-xs text-danger">{error}</p> : null}
+    </form>
+  );
+}
 
 export function MeetingsView() {
   const router = useRouter();
@@ -42,9 +88,9 @@ export function MeetingsView() {
   }, [clearDraft]);
 
   const errors = {
-    grade: int(form.grade) >= 1 && int(form.grade) <= 12 ? undefined : "1~12",
-    class_no: int(form.class_no) >= 1 ? undefined : "1 이상",
-    student_no: int(form.student_no) >= 1 ? undefined : "1 이상",
+    grade: int(form.grade) >= 1 && int(form.grade) <= 6 ? undefined : "1~6",
+    class_no: int(form.class_no) >= 1 ? undefined : "1~99",
+    student_no: int(form.student_no) >= 1 ? undefined : "1~999",
     name: form.name.trim() ? undefined : "이름을 입력해 주세요.",
     title: form.title.trim() ? undefined : "제목을 입력해 주세요.",
     reason: form.reason.trim() ? undefined : "회의가 필요한 이유를 적어 주세요.",
@@ -66,6 +112,7 @@ export function MeetingsView() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="overflow-hidden">
+          <StudentFilterBar onApply={s.applyFilter} />
           <div className="flex items-center gap-1 px-3.5 pt-3" role="tablist" aria-label="회의 구분">
             {([["draft", "진행 중", count("DRAFT")], ["done", "확정한 회의", count("FINALIZED")]] as const).map(([id, label, n]) => (
               <button
@@ -154,10 +201,10 @@ export function MeetingsView() {
             <div className="grid grid-cols-3 gap-2">
               <TextField id="m-grade" label="학년" inputMode="numeric" maxLength={2} {...field("grade")} />
               <TextField id="m-class" label="반" inputMode="numeric" maxLength={2} {...field("class_no")} />
-              <TextField id="m-no" label="번호" inputMode="numeric" maxLength={2} {...field("student_no")} />
+              <TextField id="m-no" label="번호" inputMode="numeric" maxLength={3} {...field("student_no")} />
             </div>
             <TextField id="m-name" label="학생 이름" autoComplete="off" maxLength={30} {...field("name")} />
-            <TextField id="m-title" label="회의 제목" autoComplete="off" maxLength={120} {...field("title")} />
+            <TextField id="m-title" label="회의 제목" autoComplete="off" maxLength={200} {...field("title")} />
             <div>
               <label htmlFor="m-reason" className="mb-1.5 block text-[13px] font-semibold text-ink">회의 사유</label>
               <textarea

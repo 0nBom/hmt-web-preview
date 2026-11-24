@@ -147,3 +147,25 @@ export type RegistrationRequest = {
   credential: CredentialCommon & { response: { clientDataJSON: string; attestationObject: string; transports?: string[] } };
 };
 export type IssuedActivationRequest = { activation_code: string; password: string; login_id: string };
+
+/** 학교 회의 정책(GET/PUT /api/school-admin/meeting-policy) */
+export type MeetingPolicy = {
+  year_start_month: number;
+  year_start_day: number;
+  graduation_month: number | null;
+  graduation_day: number | null;
+  watermark: string;
+  version: number;
+};
+export type MeetingPolicyInput = Omit<MeetingPolicy, "version"> & { version: number };
+
+/** 회의 권한 위임에 쓰는 권한 이름(명세의 meeting.* 설명에 나오는 5가지) */
+export const MEETING_PERMISSIONS = [
+  { id: "meeting.read", label: "회의 열람", help: "같은 학교의 회의 목록과 자료를 봐요." },
+  { id: "meeting.generate", label: "회의 자료 생성", help: "관찰 기록을 모아 회의 자료를 만들고 갱신해요." },
+  { id: "meeting.write", label: "의견 작성·확정", help: "의견을 쓰고 지원 수준을 확정하고 사진을 붙여요." },
+  { id: "meeting.export", label: "PDF·인쇄 발급", help: "회의자료를 PDF로 받거나 인쇄 요청을 남겨요." },
+  { id: "meeting.include_sensitive", label: "메모·사진 포함", help: "발급·첨부할 때 관찰 메모 원문과 사진을 넣어요." },
+] as const;
+export type MeetingPermissionId = (typeof MEETING_PERMISSIONS)[number]["id"];
+export type MeetingGrant = { user_id: string; permission: string };

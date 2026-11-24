@@ -59,10 +59,12 @@ function MeetingBody({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting
   const [conclusion, setConclusion] = useState(meeting.conclusion);
   const [plan, setPlan] = useState(meeting.support_plan);
   const [level, setLevel] = useState<SupportLevel | null>(meeting.support_level);
-  const [includeMemo, setIncludeMemo] = useState(true);
+  const [includeMemo, setIncludeMemo] = useState(false);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [needLevel, setNeedLevel] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [caption, setCaption] = useState("");
+  const [photoNote, setPhotoNote] = useState(false);
 
   const dirty = notes !== meeting.notes || conclusion !== meeting.conclusion || plan !== meeting.support_plan;
 
@@ -76,6 +78,7 @@ function MeetingBody({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting
             <Badge tone={done ? "brand" : "warn"}>{done ? "확정" : "진행 중"}</Badge>
             {meeting.support_level ? <Badge tone="info">{SUPPORT_LEVEL_LABEL[meeting.support_level]}</Badge> : null}
             {meeting.result ? <Badge tone="neutral">{RESULT[meeting.result]}</Badge> : null}
+            {done && meeting.retention_type === "RETAINED" ? <Badge tone="lime">보존 대상</Badge> : null}
           </div>
         }
       />
@@ -150,7 +153,7 @@ function MeetingBody({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting
           {!done ? (
             <Card className="p-[18px]">
               <h2 className="text-base font-semibold text-ink">지원 수준 확정</h2>
-              <p className="mt-0.5 text-xs text-muted">확정하면 이 회의는 수정할 수 없어요. 결론이 비어 있으면 확정할 수 없어요.</p>
+              <p className="mt-0.5 text-xs text-muted">확정하면 이 회의는 수정·자료 갱신·사진 추가를 할 수 없어요.</p>
               <fieldset className="mt-3">
                 <legend className="sr-only">지원 수준</legend>
                 <div className="flex flex-wrap gap-1.5">
@@ -177,7 +180,7 @@ function MeetingBody({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting
               <Button
                 variant="primary"
                 className="mt-3 w-full"
-                disabled={s.busy || conclusion.trim() === ""}
+                disabled={s.busy || conclusion.trim() === "" || (level !== null && level !== "NONE" && plan.trim() === "")}
                 onClick={() => {
                   if (!level) return setNeedLevel(true);
                   void s.finalize({ support_level: level, conclusion: conclusion.trim(), ...(plan.trim() ? { support_plan: plan.trim() } : {}) });
@@ -186,12 +189,56 @@ function MeetingBody({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting
                 {s.busy ? "확정하는 중…" : "지원 수준 확정"}
               </Button>
               {conclusion.trim() === "" ? <p className="mt-1.5 text-xs text-muted">왼쪽 ‘결론’을 먼저 적어 주세요.</p> : null}
+              {conclusion.trim() !== "" && level !== null && level !== "NONE" && plan.trim() === "" ? (
+                <p className="mt-1.5 text-xs text-muted">‘지원 없음’ 말고는 ‘지원 계획’도 꼭 적어야 해요.</p>
+              ) : null}
+              <p className="mt-2 text-xs leading-[18px] text-muted">
+                ‘지원 없음’은 일반 기록이고, 그 밖의 수준은 보존 대상 기록으로 남아요. 결과는 수준에 따라 서버가 정해요.
+              </p>
+            </Card>
+          ) : null}
+
+          {!done ? (
+            <Card className="p-[18px]">
+              <h2 className="text-base font-semibold text-ink">사진 첨부</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                PNG·JPEG. 서버 한도가 작아서 작은 썸네일로 줄여 올려요. 첨부하려면 ‘메모·사진 포함’ 권한이 필요해요.
+              </p>
+              <div className="mt-3 space-y-2">
+                <input
+                  aria-label="사진 설명"
+                  maxLength={200}
+                  placeholder="사진 설명 (선택)"
+                  value={caption}
+                  disabled={s.busy}
+                  onChange={(e) => setCaption(e.target.value)}
+                  className="h-9 w-full rounded-[9px] border border-line bg-surface px-2.5 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand"
+                />
+                <input
+                  aria-label="사진 파일"
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  disabled={s.busy}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (await s.attachPhoto(file, caption.trim())) {
+                      setCaption("");
+                      setPhotoNote(true);
+                    }
+                  }}
+                  className="block w-full text-[13px] text-ink-2 file:mr-3 file:h-9 file:rounded-[9px] file:border file:border-line file:bg-surface file:px-3.5 file:text-[13px] file:font-semibold file:text-ink"
+                />
+              </div>
+              <p className="mt-2 text-xs text-muted">사진을 붙이면 회의를 다시 불러와서, 저장하지 않은 의견은 지워져요.</p>
+              {photoNote ? <p role="status" className="mt-1 text-xs text-brand-dark">사진을 붙였어요.</p> : null}
             </Card>
           ) : null}
 
           <Card className="p-[18px]">
             <h2 className="text-base font-semibold text-ink">회의자료 내보내기</h2>
-            <p className="mt-0.5 text-xs text-muted">내보내기와 인쇄 요청은 모두 기록돼요.</p>
+            <p className="mt-0.5 text-xs text-muted">PDF를 받고, 발급과 인쇄 요청은 모두 기록돼요. 메모·사진은 기본으로 빠지고, 넣으려면 ‘메모·사진 포함’ 권한이 필요해요.</p>
             <ul className="mt-3 space-y-2.5 text-[13px] text-ink-2">
               <li className="flex items-center justify-between gap-3">
                 <span>관찰 메모 원문 포함</span>

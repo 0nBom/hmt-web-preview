@@ -17,7 +17,8 @@ async function allowed<T>(request: () => Promise<T>, test: (value: T) => boolean
   try {
     return test(await request());
   } catch (e) {
-    if (e instanceof ApiError && e.status !== 0 && e.status < 500) return false;
+    // 앱 기기 등록 전에는 모든 API가 막혀서 권한을 알 수 없다(unknown).
+    if (e instanceof ApiError && e.status !== 0 && e.status < 500 && e.code !== "APP_DEVICE_REQUIRED") return false;
     return null;
   }
 }

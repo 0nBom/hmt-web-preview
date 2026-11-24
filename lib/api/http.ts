@@ -100,6 +100,31 @@ export async function http<T>(method: string, path: string, options: RequestOpti
   return payload as T;
 }
 
+/**
+ * 파일(PDF 등)을 돌려주는 POST. 성공하면 바이너리와 서버가 정한 파일 이름·`X-Export-Id`를 돌려준다.
+ * 실패 응답은 JSON `{code}`라서 다른 요청과 같은 ApiError로 던진다.
+ */
+export async function postForFile(path: string, body: unknown): Promise<{ blob: Blob; exportId: string | null }> {
+  let response: Response;
+  try {
+    const token = csrfToken ?? (await loadCsrf());
+    response = await send("POST", path, { body }, token);
+    if (response.status === 403) {
+      const peek = await response.clone().json().catch(() => null);
+      if (peek?.code === "CSRF_REJECTED") response = await send("POST", path, { body }, await loadCsrf());
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    if (response.status === 401) redirectToLogin();
+    throw new ApiError(response.status, payload?.code);
+  }
+  return { blob: await response.blob(), exportId: response.headers.get("x-export-id") };
+}
+
 export const get = <T>(path: string, query?: Query, signal?: AbortSignal) => http<T>("GET", path, { query, signal });
 export const post = <T>(path: string, body?: unknown, options: Omit<RequestOptions, "body"> = {}) =>
   http<T>("POST", path, { ...options, body: body ?? {} });
