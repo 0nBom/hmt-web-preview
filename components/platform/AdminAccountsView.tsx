@@ -40,7 +40,7 @@ export function AdminAccountsView() {
               loading={loading}
               schoolId={s.schoolId}
               busy={s.busy}
-              error={s.issued ? null : s.error}
+              error={s.issued || s.needsReauth ? null : s.error}
               onSelect={s.selectSchool}
               onIssue={s.issue}
             />
@@ -53,6 +53,14 @@ export function AdminAccountsView() {
             ) : null}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
+            {s.needsReauth ? (
+              <Notice tone="warn" title="패스키로 다시 확인해 주세요">
+                <span className="block">중요한 작업이라 방금 전에 본인 확인을 한 번 더 해야 해요. 확인하면 멈춘 작업을 이어서 해요.</span>
+                <Button size="sm" className="mt-2" disabled={s.busy} onClick={() => void s.confirmReauth()}>
+                  패스키로 확인하고 이어서 하기
+                </Button>
+              </Notice>
+            ) : null}
             {s.schoolId && s.issued && s.error ? (
               <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
             ) : null}
@@ -64,6 +72,9 @@ export function AdminAccountsView() {
               onSuspend={s.suspend}
               onResume={s.resume}
               onReissue={(a) => s.reissueCode(a.user_id, a.login_id, a.name ?? "")}
+              filter={s.filter}
+              truncated={s.truncated}
+              onFilter={s.setFilter}
             />
           </div>
         </div>

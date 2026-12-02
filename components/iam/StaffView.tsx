@@ -73,6 +73,9 @@ export function StaffView() {
             onSuspend={s.suspend}
             onResume={s.resume}
             onReissue={s.reissueCode}
+            filter={s.filter}
+            truncated={s.truncated}
+            onFilter={s.setFilter}
           />
         </div>
       ) : null}

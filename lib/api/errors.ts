@@ -3,12 +3,24 @@ import { ApiError } from "./http";
 export type DescribedError = { title: string; message: string; needsSession?: boolean };
 
 /** 명세의 오류 코드·상태를 화면 문구로 바꾼다. 화면별 코드는 `extra`로 먼저 매칭한다. */
-export function describeError(error: unknown, extra: Record<string, DescribedError> = {}): DescribedError {
+function describeCore(error: unknown, extra: Record<string, DescribedError>): DescribedError {
   if (!(error instanceof ApiError)) {
     return { title: "요청에 실패했어요", message: "알 수 없는 오류예요. 다시 시도해 주세요." };
   }
   if (error.code && extra[error.code]) return extra[error.code];
   switch (error.code) {
+    case "FRESH_MFA_REQUIRED":
+      return { title: "패스키로 다시 확인해 주세요", message: "중요한 작업이라 방금 전에 본인 확인을 한 번 더 해야 해요." };
+    case "DEVICE_PROOF_REQUIRED":
+      return { title: "앱 기기 확인이 필요해요", message: "등록된 모바일 앱에서 기기 확인을 마친 로그인으로만 할 수 있는 작업이에요." };
+    case "LOGIN_ID_UNAVAILABLE":
+      return { title: "이미 쓰고 있는 아이디예요", message: "다른 아이디로 발급해 주세요." };
+    case "ROSTER_MATCH_REQUIRED":
+      return { title: "교직원 명단과 맞지 않아요", message: "이름·연락처가 올려 둔 교직원 명단과 일치해야 계정을 발급할 수 있어요. 명단을 먼저 확인해 주세요." };
+    case "IDENTITY_ALREADY_ASSIGNED":
+      return { title: "이미 계정이 있는 교직원이에요", message: "같은 교직원에게는 계정을 한 번만 발급할 수 있어요." };
+    case "CLASS_ALREADY_ASSIGNED":
+      return { title: "이미 담임이 정해진 학급이에요", message: "다른 학년·반을 고르거나 기존 담임을 먼저 정리해 주세요." };
     case "FORBIDDEN":
       return { title: "권한이 없어요", message: "이 작업을 할 수 있는 권한이 계정에 없어요. 학교 관리자에게 권한을 요청해 주세요." };
     case "RECORD_CHANGED":
@@ -55,24 +67,35 @@ export function describeError(error: unknown, extra: Record<string, DescribedErr
   }
   switch (error.status) {
     case 0:
-      return { title: "서버에 연결하지 못했어요", message: "네트워크를 확인한 뒤 다시 시도해 주세요." };
+      return { title: "서버에 연결하지 못했어요", message: error.serverMessage ?? "네트워크를 확인한 뒤 다시 시도해 주세요." };
     case 401:
-      return { title: "로그인이 필요해요", message: "세션이 없거나 만료됐어요.", needsSession: true };
+      return { title: "로그인이 필요해요", message: error.serverMessage ?? "세션이 없거나 만료됐어요.", needsSession: true };
     case 403:
-      return { title: "권한이 없어요", message: "이 작업을 할 수 있는 계정으로 로그인해 주세요." };
+      return { title: "권한이 없어요", message: error.serverMessage ?? "이 작업을 할 수 있는 계정으로 로그인해 주세요." };
     case 404:
-      return { title: "대상을 찾을 수 없어요", message: "목록을 새로 불러온 뒤 다시 시도해 주세요." };
+      return { title: "대상을 찾을 수 없어요", message: error.serverMessage ?? "목록을 새로 불러온 뒤 다시 시도해 주세요." };
     case 409:
-      return { title: "지금은 할 수 없어요", message: "상태가 바뀌었을 수 있어요. 새로고침한 뒤 다시 시도해 주세요." };
+      return { title: "지금은 할 수 없어요", message: error.serverMessage ?? "상태가 바뀌었을 수 있어요. 새로고침한 뒤 다시 시도해 주세요." };
     case 422:
-      return { title: "입력값을 확인해 주세요", message: "요청 형식이 올바르지 않아요." };
+      return { title: "입력값을 확인해 주세요", message: error.serverMessage ?? "요청 형식이 올바르지 않아요." };
     case 429:
-      return { title: "요청이 너무 많아요", message: "잠시 기다린 뒤 다시 시도해 주세요." };
+      return { title: "요청이 너무 많아요", message: error.serverMessage ?? "잠시 기다린 뒤 다시 시도해 주세요." };
   }
   if (error.status >= 500) {
-    return { title: "서버가 응답하지 않아요", message: "잠시 뒤 다시 시도해 주세요." };
+    return { title: "서버가 응답하지 않아요", message: error.serverMessage ?? "잠시 뒤 다시 시도해 주세요." };
   }
-  return { title: "요청에 실패했어요", message: `서버가 오류(${error.status})를 돌려줬어요.` };
+  return { title: "요청에 실패했어요", message: error.serverMessage ?? `서버가 오류(${error.status})를 돌려줬어요.` };
+}
+
+/**
+ * 오류를 화면 문구로 바꾼다. 우리가 문구를 정해 둔 코드는 그 문구를, 모르는 상태에서는 서버가 보낸 message를 쓰고,
+ * 입력 필드별 오류(errors)가 있으면 "필드: 이유" 줄로 덧붙인다.
+ */
+export function describeError(error: unknown, extra: Record<string, DescribedError> = {}): DescribedError {
+  const base = describeCore(error, extra);
+  if (!(error instanceof ApiError) || error.details.length === 0) return base;
+  const lines = error.details.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message));
+  return { ...base, message: `${base.message}\n${lines.join("\n")}` };
 }
 
 export const needsSession = (error: unknown) => error instanceof ApiError && describeError(error).needsSession === true;

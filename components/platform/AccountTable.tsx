@@ -1,3 +1,4 @@
+import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -13,6 +14,9 @@ export function AccountTable({
   onSuspend,
   onResume,
   onReissue,
+  filter,
+  truncated,
+  onFilter,
 }: {
   accounts: DashboardAccount[];
   loading: boolean;
@@ -21,10 +25,19 @@ export function AccountTable({
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
   onReissue: (account: DashboardAccount) => void;
+  filter: AccountFilterValue;
+  truncated: boolean;
+  onFilter: (next: AccountFilterValue) => void;
 }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader title="학교 관리자 계정" aside={schoolSelected ? `${accounts.length}개` : undefined} />
+      {schoolSelected ? <AccountFilterBar key={`${filter.q}|${filter.state}`} value={filter} disabled={busy} onApply={onFilter} /> : null}
+      {truncated ? (
+        <p role="status" className="border-t border-line-soft bg-warn-soft px-4 py-2 text-xs text-warn-ink">
+          계정이 너무 많아 일부만 보여요. 아이디 검색이나 상태로 좁혀 주세요.
+        </p>
+      ) : null}
       {!schoolSelected ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
           학교를 고르면 그 학교의 학교 관리자 계정이 보여요.
@@ -35,7 +48,7 @@ export function AccountTable({
         </p>
       ) : accounts.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
-          아직 발급한 계정이 없어요.
+          조건에 맞는 계정이 없어요.
         </p>
       ) : (
         <div className="max-h-[520px] overflow-auto">

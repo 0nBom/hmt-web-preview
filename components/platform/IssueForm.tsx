@@ -6,12 +6,10 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { TextField } from "@/components/ui/TextField";
+import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/api/errors";
 import type { AccountContact, School } from "@/lib/api/types";
 
-const LOGIN_ID = /^[A-Za-z0-9._-]{3,64}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^[0-9+\-\s]{8,20}$/;
 
 /** 관할 학교를 고르고 학교 관리자 계정(아이디·이름·이메일·연락처)을 발급한다. */
 export function IssueForm({
@@ -36,12 +34,8 @@ export function IssueForm({
   const [touched, setTouched] = useState(false);
   const options: SelectOption[] = schools.map((s) => ({ value: s.school_id, label: s.name, hint: `학교 ID ${s.school_id}` }));
 
-  const errors = {
-    login_id: LOGIN_ID.test(form.login_id) ? undefined : "영문·숫자·._- 3~64자로 입력해 주세요.",
-    name: form.name.trim().length >= 2 ? undefined : "이름을 2자 이상 입력해 주세요.",
-    email: EMAIL.test(form.email) ? undefined : "이메일 형식을 확인해 주세요.",
-    phone: PHONE.test(form.phone) ? undefined : "연락처를 숫자로 입력해 주세요.",
-  };
+  const errors = validateContact(form);
+
   const invalid = Object.values(errors).some(Boolean);
   const field = (key: keyof typeof form) => ({
     value: form[key],
@@ -62,7 +56,7 @@ export function IssueForm({
           e.preventDefault();
           setTouched(true);
           if (!schoolId || invalid || busy) return;
-          if (await onIssue({ ...form, name: form.name.trim() })) {
+          if (await onIssue({ ...form, name: form.name.trim(), phone: normalizePhone(form.phone) })) {
             setForm({ login_id: "", name: "", email: "", phone: "" });
             setTouched(false);
           }
@@ -78,9 +72,9 @@ export function IssueForm({
           placeholder="학교 이름으로 검색"
         />
         <TextField id="admin-login-id" label="아이디" autoComplete="off" maxLength={64} {...field("login_id")} />
-        <TextField id="admin-name" label="이름" autoComplete="off" maxLength={30} {...field("name")} />
+        <TextField id="admin-name" label="이름" autoComplete="off" maxLength={50} {...field("name")} />
         <TextField id="admin-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
-        <TextField id="admin-phone" label="연락처" type="tel" autoComplete="off" maxLength={20} placeholder="010-0000-0000" {...field("phone")} />
+        <TextField id="admin-phone" label="연락처" type="tel" autoComplete="off" maxLength={13} placeholder="01012345678" inputMode="numeric" {...field("phone")} />
 
         {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
 

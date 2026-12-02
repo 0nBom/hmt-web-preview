@@ -28,7 +28,7 @@ export function CrisisBanner({
         <TriangleAlert aria-hidden className="size-6 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-bold leading-[21px]">
-            위기 {alert.crisis_code} · {student.name}
+            위기 {alert.crisis_code} · {student.name}{alert.delivery_stage === "SECONDARY" ? " · 2차 전달" : ""}
           </p>
           <p className="truncate text-[13px] leading-[18px] text-danger-soft">
             {alert.content} · {longDate(alert.created_at)}

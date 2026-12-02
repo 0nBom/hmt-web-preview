@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  getManagedSchools, getSchoolAdmins, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
+  getManagedSchools, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
+import { ApiError } from "@/lib/api/http";
+import { authenticate, isCancelled, passkeySupported } from "@/lib/api/webauthn";
 import { describeError, type DescribedError } from "@/lib/api/errors";
-import type { AccountContact, DashboardAccount, School } from "@/lib/api/types";
+import type { AccountState, AccountContact, DashboardAccount, School } from "@/lib/api/types";
 
 type Status = "loading" | "ready" | "error";
 
@@ -27,8 +29,13 @@ export function usePlatformAdmins() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedAdmin | null>(null);
+  /** 방금 FRESH_MFA_REQUIRED로 멈춘 작업. 패스키로 다시 확인하면 이 작업을 그대로 다시 실행한다. */
+  const [pending, setPending] = useState<(() => Promise<unknown>) | null>(null);
   const seq = useRef(0);
   const accountSeq = useRef(0);
+  const [filter, setFilterState] = useState<{ state: AccountState | ""; q: string }>({ state: "", q: "" });
+  const [truncated, setTruncated] = useState(false);
+  const filterRef = useRef(filter);
 
   const loadSchools = useCallback(async () => {
     const id = ++seq.current;
@@ -55,9 +62,11 @@ export function usePlatformAdmins() {
     }
     setAccountsLoading(true);
     try {
-      const page = await getSchoolAdmins(target, { limit: 100 });
+      const f = filterRef.current;
+      const all = await listAllAccounts((after) => getSchoolAdmins(target, { after, limit: 100, state: f.state || null, q: f.q || null }));
       if (id !== accountSeq.current) return;
-      setAccounts(uniqueBy(page.accounts, (a) => a.user_id));
+      setTruncated(all.truncated);
+      setAccounts(uniqueBy(all.accounts, (a) => a.user_id));
     } catch (e) {
       if (id !== accountSeq.current) return;
       setAccounts([]);
@@ -79,6 +88,9 @@ export function usePlatformAdmins() {
 
   const selectSchool = useCallback(
     (id: string | null) => {
+      setPending(null);
+      filterRef.current = { state: "", q: "" };
+      setFilterState({ state: "", q: "" });
       setSchoolId(id);
       setError(null);
       setIssued(null);
@@ -97,6 +109,8 @@ export function usePlatformAdmins() {
         await loadAccounts(schoolId);
         return true;
       } catch (e) {
+        // 중요한 작업은 최근 패스키 재인증을 요구한다. 사용자가 확인하면 같은 작업을 다시 한다.
+        if (e instanceof ApiError && e.code === "FRESH_MFA_REQUIRED") setPending(() => action);
         setError(describeError(e));
         return false;
       } finally {
@@ -119,9 +133,39 @@ export function usePlatformAdmins() {
     error,
     issued,
     reload: loadSchools,
+    filter,
+    truncated,
+    setFilter: (next: { state: AccountState | ""; q: string }) => {
+      filterRef.current = next;
+      setFilterState(next);
+      void loadAccounts(schoolId);
+    },
     selectSchool,
     clearError: useCallback(() => setError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
+    /** 재인증이 필요해 멈춘 작업이 있는지 */
+    needsReauth: pending !== null,
+    /** 패스키로 다시 확인(로그인과 같은 절차)한 뒤 멈췄던 작업을 이어서 한다. */
+    confirmReauth: async () => {
+      if (!pending || busy) return;
+      if (!passkeySupported()) {
+        setError({ title: "이 브라우저에서는 패스키를 쓸 수 없어요", message: "주소가 http://localhost:3000인지 확인해 주세요." });
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        await verifyPasskey(await authenticate(await getPasskeyOptions()));
+      } catch (e) {
+        setError(isCancelled(e) ? { title: "패스키 확인을 취소했어요", message: "다시 시도해 주세요." } : describeError(e));
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+      const retry = pending;
+      setPending(null);
+      await mutate(retry);
+    },
     issue: (input: AccountContact) =>
       mutate(async () => {
         const r = await issueSchoolAdmin(schoolId!, input);

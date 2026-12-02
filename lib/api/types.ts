@@ -7,11 +7,15 @@ export type StudentSummary = { id: string; reference: string; display_name: stri
 export type StudentRecord = StudentSummary & { support_note: string; version: number };
 
 export type LoginRequest = { login_id: string; password: string };
+/** 로그인 뒤 다음에 해야 할 일. 기기 관련 값은 모바일 앱에서만 풀 수 있다. */
+export type SessionNext = "PASSKEY" | "REGISTER_DEVICE" | "REGISTER_APP_DEVICE" | "VERIFY_APP_DEVICE" | "READY";
 export type Session = {
   state: "PRIMARY_VERIFIED" | "ACTIVE" | "REAUTH_REQUIRED";
   login_id: string;
-  next: "PASSKEY" | "REGISTER_DEVICE" | "REGISTER_APP_DEVICE" | "READY";
+  next: SessionNext;
 };
+/** 패스키 검증 결과(PasskeyVerifiedResponse): 성공해도 앱 기기 확인이 더 필요할 수 있다. */
+export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: SessionNext };
 export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
 
 export type School = { school_id: string; name: string };
@@ -99,6 +103,8 @@ export type CrisisAlert = {
   crisis_code: string;
   content: string;
   created_at: string;
+  /** 1차(PRIMARY) 담당자에게 먼저 가고, 확인이 없으면 2차(SECONDARY)로 넘어간다 */
+  delivery_stage: "PRIMARY" | "SECONDARY";
   acknowledged_at: string | null;
 };
 export type CrisisAlertPage = { alerts: CrisisAlert[]; next_cursor: string | null };

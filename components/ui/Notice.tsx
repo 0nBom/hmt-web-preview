@@ -36,7 +36,7 @@ export function Notice({
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div>
         {title ? <p className="font-bold">{title}</p> : null}
-        {children ? <div>{children}</div> : null}
+        {children ? <div className="whitespace-pre-line">{children}</div> : null}
       </div>
     </div>
   );

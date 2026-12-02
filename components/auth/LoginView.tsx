@@ -11,6 +11,22 @@ import { resetAccess } from "@/lib/api/access";
 
 type Mode = "login" | "activate";
 
+/** 로그인은 통과했지만 모바일 앱에서 마쳐야 할 일이 남은 경우의 안내 */
+const DEVICE_TEXT: Record<string, { title: string; message: string }> = {
+  REGISTER_APP_DEVICE: {
+    title: "앱에서 기기를 등록해 주세요",
+    message: "이 계정은 모바일 앱에서 기기를 먼저 등록해야 데이터를 볼 수 있어요. 웹에서는 등록할 수 없어요.",
+  },
+  VERIFY_APP_DEVICE: {
+    title: "앱에서 기기 확인이 필요해요",
+    message: "이 로그인은 등록된 모바일 앱에서 기기 키 확인을 마쳐야 완료돼요. 앱에서 확인한 뒤 다시 열어 주세요.",
+  },
+  REGISTER_DEVICE: {
+    title: "기기를 등록해 주세요",
+    message: "이 계정은 기기 등록이 필요해요. 학교 관리자에게 문의해 주세요.",
+  },
+};
+
 /** 로그인 뒤 돌아갈 곳. 같은 사이트 안의 경로만 허용한다(열린 리다이렉트 방지). */
 function safeNext(value: string | null): string {
   return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
@@ -26,6 +42,12 @@ export function LoginView() {
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const resume = s.resume;
+  useEffect(() => {
+    // 새로고침해도 진행 중이던 로그인(패스키 단계 등)을 이어서 한다.
+    void resume();
+  }, [resume]);
 
   useEffect(() => {
     if (s.step === "done") {
@@ -123,11 +145,12 @@ export function LoginView() {
 
         {mode === "login" && s.step === "device" ? (
           <div className="mt-5 space-y-4">
-            <Notice tone="warn" title="기기 등록이 필요해요">
-              이 계정은 앱에서 기기를 먼저 등록해야 해요. 앱에서 등록을 마친 뒤 다시 로그인해 주세요.
+            <Notice tone="warn" title={DEVICE_TEXT[s.deviceNext ?? "REGISTER_APP_DEVICE"].title}>
+              {DEVICE_TEXT[s.deviceNext ?? "REGISTER_APP_DEVICE"].message}
             </Notice>
-            <Button className="w-full" onClick={s.reset}>
-              처음으로
+            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            <Button className="w-full" disabled={s.busy} onClick={() => void s.signOut()}>
+              로그아웃하고 처음으로
             </Button>
           </div>
         ) : null}

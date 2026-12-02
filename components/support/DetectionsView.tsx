@@ -49,6 +49,11 @@ export function DetectionsView() {
         }
       />
 
+      <Notice title="이 통계의 기준">
+        로그인한 계정이 직접 입력한 관찰 기록과 받은 위기 알림만으로 계산해요. 학교 전체 감지 통계는 서버가 아직 제공하지 않아서,
+        다른 교직원이 입력한 기록은 여기에 포함되지 않아요.
+      </Notice>
+
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

@@ -3,18 +3,36 @@
  * 개발 서버(dev.hmt.kro.kr)로의 전달은 Next 프록시(next.config.ts의 rewrites)가 맡는다.
  * 세션·흐름 쿠키는 HttpOnly라서 JS가 읽지 않고, 브라우저가 같은 출처 요청에 알아서 붙인다.
  */
+/** 명세의 ErrorDetail: 어느 입력(field)이 왜 틀렸는지 */
+export type ErrorDetail = { field: string; code: string; message: string };
+
 export class ApiError extends Error {
   /** 0이면 네트워크 오류(응답을 받지 못함) */
   status: number;
   /** 명세의 ErrorResponse.code (예: AUTHENTICATION_REQUIRED) */
   code: string | undefined;
+  /** 서버가 사용자에게 보여 주라고 보낸 한국어 설명(ErrorResponse.message) */
+  serverMessage: string | undefined;
+  /** 입력 필드별 오류(ErrorResponse.errors) */
+  details: ErrorDetail[];
 
-  constructor(status: number, code?: string) {
+  constructor(status: number, code?: string, serverMessage?: string, details: ErrorDetail[] = []) {
     super(code ?? `HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.serverMessage = serverMessage;
+    this.details = details;
   }
+}
+
+/** 오류 본문(`{code, message, errors}`)을 ApiError로. 형식이 다르면 있는 값만 쓴다. */
+function toApiError(status: number, payload: unknown): ApiError {
+  const p = (payload ?? {}) as { code?: unknown; message?: unknown; errors?: unknown };
+  const details = Array.isArray(p.errors)
+    ? p.errors.filter((e): e is ErrorDetail => typeof e?.message === "string").map((e) => ({ field: String(e.field ?? ""), code: String(e.code ?? ""), message: e.message }))
+    : [];
+  return new ApiError(status, typeof p.code === "string" ? p.code : undefined, typeof p.message === "string" ? p.message : undefined, details);
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -43,7 +61,7 @@ let csrfToken: string | null = null;
 async function loadCsrf(signal?: AbortSignal): Promise<string> {
   const response = await fetch("/api/auth/bootstrap", { cache: "no-store", credentials: "same-origin", signal });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || typeof payload?.csrf_token !== "string") throw new ApiError(response.status, payload?.code);
+  if (!response.ok || typeof payload?.csrf_token !== "string") throw toApiError(response.status, payload);
   csrfToken = payload.csrf_token;
   return payload.csrf_token;
 }
@@ -95,7 +113,7 @@ export async function http<T>(method: string, path: string, options: RequestOpti
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith("/api/auth/")) redirectToLogin();
-    throw new ApiError(response.status, payload?.code);
+    throw toApiError(response.status, payload);
   }
   return payload as T;
 }
@@ -120,7 +138,7 @@ export async function postForFile(path: string, body: unknown): Promise<{ blob: 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     if (response.status === 401) redirectToLogin();
-    throw new ApiError(response.status, payload?.code);
+    throw toApiError(response.status, payload);
   }
   return { blob: await response.blob(), exportId: response.headers.get("x-export-id") };
 }

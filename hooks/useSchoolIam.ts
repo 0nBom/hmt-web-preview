@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  getAccounts, getDuties, getOverview, issueAccount, reissueActivationCode, resumeAccount, suspendAccount,
+  getAccounts, getDuties, getOverview, issueAccount, listAllAccounts, reissueActivationCode, resumeAccount, suspendAccount,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
-import type { AccountIssueRequest, Duty } from "@/lib/api/types";
+import type { AccountIssueRequest, AccountState, Duty } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
 import * as roleStore from "@/lib/school/roleStore";
 import type { IssuedStaff, Role, RoleInput, SchoolContext, StaffAccount } from "@/lib/school/types";
@@ -18,6 +18,9 @@ type Status = "loading" | "ready" | "error";
  * 변경은 성공하면 true를 돌려주고, 목록은 서버 값으로 다시 맞춘다.
  * 발급 직후의 활성화 코드는 메모리(issued)에만 두고 닫으면 사라진다(storage·로그 금지).
  */
+/** 계정 목록 조건: 상태(빈 문자열이면 전체)와 아이디 검색어 */
+export type AccountFilter = { state: AccountState | ""; q: string };
+
 export function useSchoolIam() {
   const [status, setStatus] = useState<Status>("loading");
   const [context, setContext] = useState<SchoolContext | null>(null);
@@ -29,6 +32,9 @@ export function useSchoolIam() {
   const [issued, setIssued] = useState<IssuedStaff | null>(null);
   // 역할 목록·지정은 메모리 저장소가 바뀔 때마다 이 숫자를 올려 다시 읽는다.
   const [rolesVersion, setRolesVersion] = useState(0);
+  const [filter, setFilterState] = useState<AccountFilter>({ state: "", q: "" });
+  const [truncated, setTruncated] = useState(false);
+  const filterRef = useRef(filter);
   const seq = useRef(0);
 
   const load = useCallback(async (showLoading: boolean) => {
@@ -38,10 +44,16 @@ export function useSchoolIam() {
       setLoadError(null);
     }
     try {
-      const [overview, page, duty] = await Promise.all([getOverview(), getAccounts({ limit: 100 }), getDuties()]);
+      const f = filterRef.current;
+      const [overview, all, duty] = await Promise.all([
+        getOverview(),
+        listAllAccounts((after) => getAccounts({ after, limit: 100, state: f.state || null, q: f.q || null })),
+        getDuties(),
+      ]);
       if (id !== seq.current) return;
       setContext({ school: overview.school, admin_login_id: overview.login_id });
-      setAccounts(uniqueBy(page.accounts, (a) => a.user_id).map((a) => ({ ...a })));
+      setTruncated(all.truncated);
+      setAccounts(uniqueBy(all.accounts, (a) => a.user_id).map((a) => ({ ...a })));
       setDuties(uniqueBy(duty.duties, (d) => d.code));
       setStatus("ready");
     } catch (e) {
@@ -108,6 +120,15 @@ export function useSchoolIam() {
     error,
     issued,
     reload: () => load(true),
+    filter,
+    truncated,
+    /** 조건을 바꾸면 서버에서 그 조건으로 다시 받아 온다. */
+    setFilter: (next: AccountFilter) => {
+      filterRef.current = next;
+      setFilterState(next);
+      // 입력 중인 발급 폼이 사라지지 않게 화면 전체를 로딩으로 바꾸지 않고 조용히 다시 받는다.
+      void load(false);
+    },
     clearError: useCallback(() => setError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
     /** 만든 역할을 돌려준다(실패하면 null). 화면이 새 역할을 바로 선택할 때 쓴다. */

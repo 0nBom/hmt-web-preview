@@ -48,7 +48,7 @@ export function StudentPanel({ student }: { student: DetectedStudent | null }) {
           <ul className="mt-1.5 space-y-1.5">
             {student.alerts.map((a) => (
               <li key={a.id} className="rounded-[10px] bg-danger-soft px-3 py-2 text-[13px] text-danger">
-                <b className="font-mono">{a.crisis_code}</b> · {longDate(a.created_at)}
+                <b className="font-mono">{a.crisis_code}</b> · {longDate(a.created_at)} · {a.delivery_stage === "SECONDARY" ? "2차 전달" : "1차 전달"}
                 <p className="mt-0.5 text-ink-2">{a.content}</p>
                 <p className="mt-0.5 text-xs">{a.acknowledged_at ? `확인함 · ${longDate(a.acknowledged_at)}` : "아직 확인하지 않았어요"}</p>
               </li>

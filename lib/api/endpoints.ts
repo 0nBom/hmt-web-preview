@@ -1,6 +1,6 @@
 import { get, patch, post, postForFile, put } from "./http";
 import type {
-  MeetingGrant, MeetingPolicy, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -13,7 +13,7 @@ export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
-export const verifyPasskey = (input: AssertionRequest) => post<{ state: "ACTIVE" }>("/api/auth/passkey/verify", input);
+export const verifyPasskey = (input: AssertionRequest) => post<PasskeyVerified>("/api/auth/passkey/verify", input);
 /** 발급받은 계정의 활성화: 아이디·일회용 코드·정한 비밀번호로 패스키 등록 옵션을 받고, 등록 결과로 마친다. */
 export const getActivationOptions = (input: IssuedActivationRequest) =>
   post<RegistrationOptions>("/api/auth/activation/issued/options", input);
@@ -97,3 +97,22 @@ export const getMeetingGrants = (signal?: AbortSignal) =>
   get<{ grants: MeetingGrant[] }>("/api/school-admin/meeting-permissions", undefined, signal);
 export const saveMeetingGrants = (userId: string, permissions: string[]) =>
   put<{ grants: MeetingGrant[] }>(`/api/school-admin/meeting-permissions/${encodeURIComponent(userId)}`, { permissions });
+
+/**
+ * 계정 목록을 `next_after`가 없을 때까지 이어서 받는다(한 번에 최대 100개). 너무 많으면 maxPages에서 멈추고 truncated로 알린다.
+ * 같은 커서가 반복되거나 빈 페이지가 오면 멈춘다(무한 반복 방지).
+ */
+export async function listAllAccounts(
+  fetchPage: (after: string | null) => Promise<AccountPage>,
+  maxPages = 20,
+): Promise<{ accounts: AccountPage["accounts"]; truncated: boolean }> {
+  const accounts: AccountPage["accounts"] = [];
+  let after: string | null = null;
+  for (let i = 0; i < maxPages; i += 1) {
+    const page: AccountPage = await fetchPage(after);
+    accounts.push(...page.accounts);
+    if (!page.next_after || page.next_after === after || page.accounts.length === 0) return { accounts, truncated: false };
+    after = page.next_after;
+  }
+  return { accounts, truncated: true };
+}

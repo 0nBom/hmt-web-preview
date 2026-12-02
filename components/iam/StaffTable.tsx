@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { Notice } from "@/components/ui/Notice";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DescribedError } from "@/lib/school/errors";
@@ -21,6 +22,9 @@ export function StaffTable({
   onSuspend,
   onResume,
   onReissue,
+  filter,
+  truncated,
+  onFilter,
 }: {
   staff: StaffAccount[];
   roles: Role[];
@@ -31,6 +35,9 @@ export function StaffTable({
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
   onReissue: (account: StaffAccount) => void;
+  filter: AccountFilterValue;
+  truncated: boolean;
+  onFilter: (next: AccountFilterValue) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
@@ -44,9 +51,15 @@ export function StaffTable({
   return (
     <Card className="overflow-hidden">
       <CardHeader title="교직원 계정" aside={`${staff.length}개`} />
+      <AccountFilterBar value={filter} disabled={busy} onApply={onFilter} />
+      {truncated ? (
+        <p role="status" className="border-t border-line-soft bg-warn-soft px-4 py-2 text-xs text-warn-ink">
+          계정이 너무 많아 일부만 보여요. 아이디 검색이나 상태로 좁혀 주세요.
+        </p>
+      ) : null}
       {staff.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
-          아직 발급한 교직원 계정이 없어요.
+          조건에 맞는 교직원 계정이 없어요.
         </p>
       ) : (
         <div className="max-h-[640px] overflow-auto">
