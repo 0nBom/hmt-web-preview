@@ -54,6 +54,12 @@ export function DetectionsView() {
         다른 교직원이 입력한 기록은 여기에 포함되지 않아요.
       </Notice>
 
+      {ready && s.observationsUnavailable ? (
+        <Notice tone="warn" title="관찰 기록 목록을 불러오지 못했어요">
+          서버가 관찰 기록 조회를 아직 지원하지 않아서, 위기 알림과 사례회의만으로 보여 줘요. 관찰 기록에서 감지된 학생은 빠져 있어요.
+        </Notice>
+      ) : null}
+
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

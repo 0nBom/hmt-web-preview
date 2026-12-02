@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { acknowledgeCrisisAlert, getCrisisAlerts, getMeetings, getObservations, getStudents } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/http";
 import type { CrisisAlert, MeetingSummary, Observation, StudentSummary } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { detectStudents } from "@/lib/support/derive";
@@ -20,6 +21,8 @@ export function useSupportData() {
   const [alerts, setAlerts] = useState<CrisisAlert[]>([]);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [error, setError] = useState<DescribedError | null>(null);
+  // 서버가 관찰 기록 목록 조회(GET /api/observations)를 아직 열지 않은 경우(405).
+  const [observationsUnavailable, setObservationsUnavailable] = useState(false);
   const [ackError, setAckError] = useState<DescribedError | null>(null);
   const seq = useRef(0);
 
@@ -30,13 +33,21 @@ export function useSupportData() {
     try {
       const [s, o, a, m] = await Promise.all([
         getStudents(),
-        getObservations({ limit: 100 }),
+        // 이 목록만 서버가 지원하지 않아도(405) 나머지 데이터로 화면을 그린다.
+        getObservations({ limit: 100 }).then(
+          (page) => ({ page, unavailable: false }),
+          (e: unknown) => {
+            if (e instanceof ApiError && e.status === 405) return { page: { observations: [] as Observation[] }, unavailable: true };
+            throw e;
+          },
+        ),
         getCrisisAlerts({ limit: 100 }),
         getMeetings(),
       ]);
       if (id !== seq.current) return;
       setStudents(uniqueBy(s, (x) => x.id));
-      setObservations(uniqueBy(o.observations, (x) => x.id));
+      setObservations(uniqueBy(o.page.observations, (x) => x.id));
+      setObservationsUnavailable(o.unavailable);
       setAlerts(uniqueBy(a.alerts, (x) => x.id));
       setMeetings(uniqueBy(m.meetings, (x) => x.id));
       setStatus("ready");
@@ -70,5 +81,5 @@ export function useSupportData() {
     }
   }, []);
 
-  return { status, error, reload: load, students, observations, alerts, meetings, detected, acknowledge, ackError };
+  return { status, error, reload: load, observationsUnavailable, students, observations, alerts, meetings, detected, acknowledge, ackError };
 }
