@@ -5,7 +5,7 @@ import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StaffRoster, StudentRecord,
-  StudentSummary,
+  StudentRosterEntry, StudentSummary,
 } from "./types";
 
 /** 인증·세션 */
@@ -42,6 +42,10 @@ export const getStaffRoster = (signal?: AbortSignal) =>
   get<{ roster: StaffRoster }>("/api/school-admin/staff-roster", undefined, signal);
 export const replaceStaffRoster = (fileBase64: string) =>
   put<StaffRoster>("/api/school-admin/staff-roster", { file_base64: fileBase64 });
+
+/** 학생 명단 확정: 학년·반·번호별 학생을 학교에 등록한다. 서버가 학교 관리자에게 허용하는지는 호출해 봐야 안다. */
+export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
+  post<{ ids: string[] }>("/api/lifecycle/roster", { confirmed: true, entries });
 
 /** 교육청 담당: 관할 학교와 학교 관리자 계정 */
 export const getManagedSchools = (signal?: AbortSignal) =>

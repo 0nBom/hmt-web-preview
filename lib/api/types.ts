@@ -175,3 +175,16 @@ export const MEETING_PERMISSIONS = [
 ] as const;
 export type MeetingPermissionId = (typeof MEETING_PERMISSIONS)[number]["id"];
 export type MeetingGrant = { user_id: string; permission: string };
+
+/** 학생 명단 한 줄. 이름은 명단에 없고 학적(학년·반·번호)만 올린다. */
+export type StudentRosterEntry = {
+  student_id: string;
+  school_id: string;
+  academic_year: number;
+  grade: number;
+  class_no: number;
+  student_no: number;
+  valid_from: string;
+  previous_enrollment_id?: string | null;
+};
+export const STUDENT_ROSTER_MAX = 500;
