@@ -42,6 +42,8 @@ export type RequestOptions = {
   body?: unknown;
   /** 중복 제출을 막는 멱등 키가 필요한 요청(명세의 idempotency-key 헤더) */
   idempotent?: boolean;
+  /** 같은 요청을 다시 보낼 때 쓰는 멱등 키. 없으면 요청마다 새로 만든다. */
+  idempotencyKey?: string;
   signal?: AbortSignal;
 };
 
@@ -78,7 +80,7 @@ function redirectToLogin() {
 async function send(method: string, path: string, options: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["content-type"] = "application/json";
-  if (options.idempotent) headers["idempotency-key"] = crypto.randomUUID();
+  if (options.idempotent || options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey ?? crypto.randomUUID();
   if (token) headers["x-csrf-token"] = token;
   return fetch(withQuery(path, options.query), {
     method,
@@ -141,6 +143,22 @@ export async function postForFile(path: string, body: unknown): Promise<{ blob: 
     throw toApiError(response.status, payload);
   }
   return { blob: await response.blob(), exportId: response.headers.get("x-export-id") };
+}
+
+/** 파일(XLSX 양식 등)을 돌려주는 GET. 실패 응답은 JSON `{code}`라서 ApiError로 던진다. */
+export async function getForFile(path: string): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(path, { cache: "no-store", credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    if (response.status === 401) redirectToLogin();
+    throw toApiError(response.status, payload);
+  }
+  return response.blob();
 }
 
 export const get = <T>(path: string, query?: Query, signal?: AbortSignal) => http<T>("GET", path, { query, signal });

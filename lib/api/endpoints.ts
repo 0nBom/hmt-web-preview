@@ -1,11 +1,13 @@
-import { get, patch, post, postForFile, put } from "./http";
+import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
   MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
-  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StaffRoster, StudentRecord,
+  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   StudentRosterEntry, StudentSummary,
+  StaffAccess, StaffAccessUpdate, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffPermissionCatalog,
+  StaffProvisionInput, StaffRole, StaffRoleInput, StaffRoleUpdate,
 } from "./types";
 
 /** 인증·세션 */
@@ -38,10 +40,29 @@ const account = (userId: string, action: string) => `/api/school-admin/accounts/
 export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
 export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
 export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
-export const getStaffRoster = (signal?: AbortSignal) =>
-  get<{ roster: StaffRoster }>("/api/school-admin/staff-roster", undefined, signal);
-export const replaceStaffRoster = (fileBase64: string) =>
-  put<StaffRoster>("/api/school-admin/staff-roster", { file_base64: fileBase64 });
+
+/** 교직원 역할·권한(서버). 권한 목록은 서버가 정하고, 역할은 학교마다 만든다. */
+export const getStaffPermissions = (signal?: AbortSignal) =>
+  get<StaffPermissionCatalog>("/api/school-admin/staff-permissions", undefined, signal);
+export const getStaffRoles = (signal?: AbortSignal) =>
+  get<{ roles: StaffRole[] }>("/api/school-admin/staff-roles", undefined, signal);
+export const createStaffRole = (input: StaffRoleInput) => post<StaffRole>("/api/school-admin/staff-roles", input);
+export const updateStaffRole = (id: string, input: StaffRoleUpdate) =>
+  put<StaffRole>(`/api/school-admin/staff-roles/${encodeURIComponent(id)}`, input);
+export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
+  get<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, undefined, signal);
+export const saveStaffAccess = (userId: string, input: StaffAccessUpdate) =>
+  put<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, input);
+
+/** 교직원 계정 발급 ① 한 명: 명단 없이 이름·연락처·이메일과 역할로 만든다. */
+export const provisionStaff = (input: StaffProvisionInput) =>
+  post<StaffIssuedAccount>("/api/school-admin/accounts/provision", input);
+/** 교직원 계정 발급 ② 명렬(XLSX)로 미리보기 → 고른 줄을 한꺼번에 발급(최대 100명). 같은 키로 다시 보내면 중복 발급되지 않는다. */
+export const previewStaffImport = (fileBase64: string) =>
+  post<StaffImportPreview>("/api/school-admin/staff-imports/preview", { file_base64: fileBase64 });
+export const downloadStaffImportSample = () => getForFile("/api/school-admin/staff-imports/sample");
+export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =>
+  post<StaffBatchResult>("/api/school-admin/accounts/batch", { rows }, { idempotencyKey });
 
 /** 학생 명단 확정: 학년·반·번호별 학생을 학교에 등록한다. 서버가 학교 관리자에게 허용하는지는 호출해 봐야 안다. */
 export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>

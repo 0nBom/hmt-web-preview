@@ -1,22 +1,27 @@
 "use client";
 
 import { useId } from "react";
-import { PERMISSION_LABEL } from "@/lib/school/permissions";
-import type { Role } from "@/lib/school/types";
+import type { StaffRole } from "@/lib/api/types";
 
 /** 계정에 지정할 역할을 체크하는 목록. 고른 역할이 주는 권한은 합집합으로 아래에 보여 준다. */
 export function RoleCheckList({
   roles,
+  labels,
   value,
   onChange,
   disabled,
   error,
+  compact,
 }: {
-  roles: Role[];
+  roles: StaffRole[];
+  /** 권한 코드 → 보여 줄 이름(서버 권한 목록). 없으면 코드를 그대로 쓴다. */
+  labels: Record<string, string>;
   value: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
   error?: string;
+  /** 줄 안에서 쓸 때 권한 요약을 생략한다. */
+  compact?: boolean;
 }) {
   const id = useId();
   const chosen = roles.filter((r) => value.includes(r.id));
@@ -48,11 +53,8 @@ export function RoleCheckList({
                 onChange={(e) => onChange(e.target.checked ? [...value, r.id] : value.filter((v) => v !== r.id))}
                 className="mt-0.5 size-4 shrink-0 accent-brand"
               />
-              <span className="min-w-0">
-                <span className="block text-[13px] font-semibold text-ink">
-                  {r.name} <span className="font-normal text-muted">· 권한 {r.permissions.length}개</span>
-                </span>
-                {r.description ? <span className="block text-xs leading-[17px] text-muted">{r.description}</span> : null}
+              <span className="min-w-0 text-[13px] font-semibold text-ink">
+                {r.name} <span className="font-normal text-muted">· 권한 {r.permissions.length}개</span>
               </span>
             </label>
           </li>
@@ -63,13 +65,13 @@ export function RoleCheckList({
           {error}
         </p>
       ) : null}
-      {permissions.length > 0 ? (
+      {!compact && permissions.length > 0 ? (
         <div className="mt-2.5 rounded-[10px] bg-canvas px-3 py-2.5">
           <p className="text-xs font-semibold text-ink-2">이 계정이 갖게 되는 권한 {permissions.length}개</p>
           <ul className="mt-1.5 flex flex-wrap gap-1">
             {permissions.map((p) => (
               <li key={p} className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-ink-2">
-                {PERMISSION_LABEL[p]}
+                {labels[p] ?? p}
               </li>
             ))}
           </ul>

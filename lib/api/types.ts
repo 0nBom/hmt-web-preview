@@ -54,9 +54,7 @@ export type SchoolOverview = {
   login_id: string;
   school: School;
   accounts: Record<string, number>;
-  roster: { revision: string; row_count: number; uploaded_at: string };
 };
-export type StaffRoster = { revision: string; row_count: number; uploaded_at: string };
 
 export type ObservationCategory = "L" | "E" | "B" | "H" | "F" | "S";
 export type Observation = {
@@ -188,3 +186,71 @@ export type StudentRosterEntry = {
   previous_enrollment_id?: string | null;
 };
 export const STUDENT_ROSTER_MAX = 500;
+
+/** 교직원 역할·권한(서버). 역할은 권한 묶음과 학생 범위를 가지고, 계정에 지정한다. */
+export type StaffStudentScope = { academic_year: number; all_classes?: boolean; classes?: StudentListClass[] };
+export type StaffPermission = { permission: string; label: string; scope_type: "school" | "student_classes" };
+export type StaffPermissionCatalog = { enabled: boolean; academic_year: number; permissions: StaffPermission[] };
+export type StaffRole = {
+  id: string;
+  name: string;
+  permissions: string[];
+  scope: StaffStudentScope;
+  active: boolean;
+  version: number;
+  updated_at: string;
+  assigned_count: number | null;
+};
+export type StaffRoleInput = { name: string; permissions: string[]; scope?: StaffStudentScope; active?: boolean };
+export type StaffRoleUpdate = StaffRoleInput & { version: number };
+export type StaffPermissionOverride = { permission: string; effect: "ALLOW" | "DENY"; scope?: StaffStudentScope };
+/** 계정에 줄 역할. role_versions는 화면에서 본 역할 버전이라, 그 사이 역할이 바뀌면 서버가 거부한다. */
+export type StaffAccessSelection = {
+  role_ids?: string[];
+  role_versions?: Record<string, number> | null;
+  overrides?: StaffPermissionOverride[];
+};
+export type StaffAccess = {
+  user_id: string;
+  version: number;
+  role_ids: string[];
+  overrides: StaffPermissionOverride[];
+  roles: StaffRole[];
+};
+export type StaffAccessUpdate = StaffAccessSelection & { version: number };
+
+/** 명단 없이 한 명을 발급: 계정 정보 + 역할 */
+export type StaffProvisionInput = { account: AccountIssueRequest; access: StaffAccessSelection };
+export type StaffIssuedAccount = {
+  user_id: string;
+  login_id: string;
+  state: "PENDING";
+  activation_code: string;
+  expires_in: number;
+  duty_codes: string[];
+  access_version: number;
+};
+
+/** 명렬(XLSX) 미리보기: 계정은 만들지 않고, 줄마다 발급할 수 있는지와 추천 아이디를 알려 준다. */
+export type StaffImportError = { field: string; code: string; message: string };
+export type StaffImportRow = {
+  row_id: string;
+  row_number: number;
+  name: string;
+  email: string;
+  phone: string;
+  suggested_login_id: string;
+  selectable: boolean;
+  errors: StaffImportError[];
+};
+export type StaffImportPreview = { rows: StaffImportRow[]; row_count: number; selectable_count: number };
+export const STAFF_BATCH_MAX = 100;
+export type StaffBatchRow = { row_id: string; account: AccountIssueRequest; access: StaffAccessSelection };
+export type StaffBatchAccount = StaffIssuedAccount & { row_id: string };
+export type StaffBatchResult = {
+  batch_id: string;
+  state: "ISSUED";
+  issued_count: number;
+  accounts: StaffBatchAccount[];
+  result_expires_at: string;
+};
