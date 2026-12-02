@@ -1,0 +1,190 @@
+/** 클라우드 OpenAPI 스키마(필요한 것만). 필드 이름은 명세와 같다. */
+
+export type AccountState = "PENDING" | "ACTIVE" | "SUSPENDED" | "PENDING_APPROVAL" | "REJECTED";
+export type DutyCode = "HOMEROOM" | "COUNSELOR" | "OTHER_STAFF" | "SCHOOL_VIOLENCE" | "CHILD_ABUSE";
+
+export type StudentSummary = { id: string; reference: string; display_name: string };
+export type StudentRecord = StudentSummary & { support_note: string; version: number };
+
+export type LoginRequest = { login_id: string; password: string };
+/** 로그인 뒤 다음에 해야 할 일. 기기 관련 값은 모바일 앱에서만 풀 수 있다. */
+export type SessionNext = "PASSKEY" | "REGISTER_DEVICE" | "REGISTER_APP_DEVICE" | "VERIFY_APP_DEVICE" | "READY";
+export type Session = {
+  state: "PRIMARY_VERIFIED" | "ACTIVE" | "REAUTH_REQUIRED";
+  login_id: string;
+  next: SessionNext;
+};
+/** 패스키 검증 결과(PasskeyVerifiedResponse): 성공해도 앱 기기 확인이 더 필요할 수 있다. */
+export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: SessionNext };
+export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
+
+export type School = { school_id: string; name: string };
+export type Duty = { code: string; label: string };
+
+export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
+export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
+export type AccountContact = { login_id: string; name: string; email: string; phone: string };
+export type StudentListClass = { grade: number; class_no?: number | null };
+export type AccountIssueRequest = AccountContact & {
+  duty_codes?: DutyCode[];
+  grade?: number | null;
+  class_no?: number | null;
+  student_list_classes?: StudentListClass[] | null;
+};
+export type AccountIssued = {
+  state: "PENDING";
+  user_id: string;
+  login_id: string;
+  activation_code: string;
+  expires_in: number;
+  duty_codes: string[];
+};
+export type AccountCode = Omit<AccountIssued, "duty_codes">;
+export type IssuedSchoolAdmin = {
+  user_id: string;
+  school_id: string;
+  login_id: string;
+  state: string;
+  activation_code: string;
+  expires_in: number;
+};
+export type AccountStatus = { user_id: string; state: AccountState };
+
+export type SchoolOverview = {
+  login_id: string;
+  school: School;
+  accounts: Record<string, number>;
+  roster: { revision: string; row_count: number; uploaded_at: string };
+};
+export type StaffRoster = { revision: string; row_count: number; uploaded_at: string };
+
+export type ObservationCategory = "L" | "E" | "B" | "H" | "F" | "S";
+export type Observation = {
+  id: string;
+  student_id: string;
+  category: ObservationCategory;
+  content: string;
+  created_at: string;
+};
+export type ObservationPage = { observations: Observation[]; next_cursor: string | null };
+
+export type SupportLevel = "NONE" | "UNIVERSAL" | "MONITOR" | "TARGETED" | "INTENSIVE";
+export type MeetingState = "DRAFT" | "FINALIZED";
+export type MeetingSummary = {
+  id: string;
+  title: string;
+  academic_year: number;
+  state: MeetingState;
+  version: number;
+  support_level: SupportLevel | null;
+  retention_type: "GENERAL" | "RETAINED";
+  result: "SUPPORT_CONFIRMED" | "MONITORING_CONTINUED" | "NOT_CRITICAL" | null;
+  created_at: string;
+};
+export type Meeting = MeetingSummary & {
+  reason: string;
+  material: Record<string, unknown>;
+  notes: string;
+  conclusion: string;
+  support_plan: string;
+  updated_at: string;
+  finalized_at: string | null;
+};
+export type ObservationStudent = { grade: number; class_no: number; student_no: number; name: string };
+export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
+export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string };
+export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
+export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
+
+export type CrisisAlert = {
+  id: string;
+  student_id: string;
+  crisis_code: string;
+  content: string;
+  created_at: string;
+  /** 1차(PRIMARY) 담당자에게 먼저 가고, 확인이 없으면 2차(SECONDARY)로 넘어간다 */
+  delivery_stage: "PRIMARY" | "SECONDARY";
+  acknowledged_at: string | null;
+};
+export type CrisisAlertPage = { alerts: CrisisAlert[]; next_cursor: string | null };
+export const STUDENT_LIST_LIMIT = 50;
+
+/** WebAuthn 옵션·응답(명세의 AssertionOptionsResponse 등). 바이너리 값은 base64url 문자열이다. */
+type CredentialDescriptor = { id: string; type: "public-key"; transports?: string[] };
+export type AssertionOptions = {
+  ceremony_id: string;
+  publicKey: {
+    challenge: string;
+    timeout?: number;
+    rpId: string;
+    allowCredentials?: CredentialDescriptor[];
+    userVerification: "required";
+  };
+};
+export type RegistrationOptions = {
+  ceremony_id: string;
+  publicKey: {
+    rp: { name: string; id: string };
+    user: { id: string; name: string; displayName: string };
+    challenge: string;
+    pubKeyCredParams: Array<{ type: "public-key"; alg: number }>;
+    timeout?: number;
+    excludeCredentials?: CredentialDescriptor[];
+    authenticatorSelection: { residentKey: "required"; requireResidentKey: boolean; userVerification: "required" };
+    attestation: "none";
+  };
+};
+type CredentialCommon = {
+  id: string;
+  rawId: string;
+  type: "public-key";
+  authenticatorAttachment?: "platform" | "cross-platform" | null;
+  clientExtensionResults?: Record<string, unknown>;
+};
+export type AssertionRequest = {
+  ceremony_id: string;
+  credential: CredentialCommon & {
+    response: { clientDataJSON: string; authenticatorData: string; signature: string; userHandle?: string | null };
+  };
+};
+export type RegistrationRequest = {
+  ceremony_id: string;
+  credential: CredentialCommon & { response: { clientDataJSON: string; attestationObject: string; transports?: string[] } };
+};
+export type IssuedActivationRequest = { activation_code: string; password: string; login_id: string };
+
+/** 학교 회의 정책(GET/PUT /api/school-admin/meeting-policy) */
+export type MeetingPolicy = {
+  year_start_month: number;
+  year_start_day: number;
+  graduation_month: number | null;
+  graduation_day: number | null;
+  watermark: string;
+  version: number;
+};
+export type MeetingPolicyInput = Omit<MeetingPolicy, "version"> & { version: number };
+
+/** 회의 권한 위임에 쓰는 권한 이름(명세의 meeting.* 설명에 나오는 5가지) */
+export const MEETING_PERMISSIONS = [
+  { id: "meeting.read", label: "회의 열람", help: "같은 학교의 회의 목록과 자료를 봐요." },
+  { id: "meeting.generate", label: "회의 자료 생성", help: "관찰 기록을 모아 회의 자료를 만들고 갱신해요." },
+  { id: "meeting.write", label: "의견 작성·확정", help: "의견을 쓰고 지원 수준을 확정하고 사진을 붙여요." },
+  { id: "meeting.export", label: "PDF·인쇄 발급", help: "회의자료를 PDF로 받거나 인쇄 요청을 남겨요." },
+  { id: "meeting.include_sensitive", label: "메모·사진 포함", help: "발급·첨부할 때 관찰 메모 원문과 사진을 넣어요." },
+] as const;
+export type MeetingPermissionId = (typeof MEETING_PERMISSIONS)[number]["id"];
+export type MeetingGrant = { user_id: string; permission: string };
+
+/** 학생 명단 한 줄. 이름은 명단에 없고 학적(학년·반·번호)만 올린다. */
+export type StudentRosterEntry = {
+  student_id: string;
+  school_id: string;
+  academic_year: number;
+  grade: number;
+  class_no: number;
+  student_no: number;
+  valid_from: string;
+  previous_enrollment_id?: string | null;
+};
+export const STUDENT_ROSTER_MAX = 500;

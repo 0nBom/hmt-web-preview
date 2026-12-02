@@ -1,0 +1,122 @@
+import { get, patch, post, postForFile, put } from "./http";
+import type {
+  MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+import type {
+  AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
+  Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
+  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StaffRoster, StudentRecord,
+  StudentRosterEntry, StudentSummary,
+} from "./types";
+
+/** 인증·세션 */
+export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
+export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
+export const getPasskeyOptions = (approveTransfer = false) =>
+  post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
+export const verifyPasskey = (input: AssertionRequest) => post<PasskeyVerified>("/api/auth/passkey/verify", input);
+/** 발급받은 계정의 활성화: 아이디·일회용 코드·정한 비밀번호로 패스키 등록 옵션을 받고, 등록 결과로 마친다. */
+export const getActivationOptions = (input: IssuedActivationRequest) =>
+  post<RegistrationOptions>("/api/auth/activation/issued/options", input);
+export const verifyActivation = (input: RegistrationRequest) =>
+  post<{ state: "ACCOUNT_ACTIVATED"; next: "PASSWORD_AND_PASSKEY_LOGIN" }>("/api/auth/activation/verify", input);
+export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
+export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
+
+/** 담당 학생 */
+export const getStudents = (signal?: AbortSignal) => get<StudentSummary[]>("/api/students", undefined, signal);
+export const getStudent = (id: string, signal?: AbortSignal) =>
+  get<StudentRecord>(`/api/students/${encodeURIComponent(id)}`, undefined, signal);
+
+/** 학교 관리자 */
+export const getOverview = (signal?: AbortSignal) => get<SchoolOverview>("/api/school-admin/overview", undefined, signal);
+export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", undefined, signal);
+export type AccountQuery = { after?: string | null; limit?: number; state?: AccountState | null; q?: string | null };
+export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
+  get<AccountPage>("/api/school-admin/accounts", query, signal);
+export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>("/api/school-admin/accounts", input);
+const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
+export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
+export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
+export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
+export const getStaffRoster = (signal?: AbortSignal) =>
+  get<{ roster: StaffRoster }>("/api/school-admin/staff-roster", undefined, signal);
+export const replaceStaffRoster = (fileBase64: string) =>
+  put<StaffRoster>("/api/school-admin/staff-roster", { file_base64: fileBase64 });
+
+/** 학생 명단 확정: 학년·반·번호별 학생을 학교에 등록한다. 서버가 학교 관리자에게 허용하는지는 호출해 봐야 안다. */
+export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
+  post<{ ids: string[] }>("/api/lifecycle/roster", { confirmed: true, entries });
+
+/** 교육청 담당: 관할 학교와 학교 관리자 계정 */
+export const getManagedSchools = (signal?: AbortSignal) =>
+  get<{ schools: School[] }>("/api/education-admin/schools", undefined, signal);
+export const getSchoolAdmins = (schoolId: string, query: AccountQuery = {}, signal?: AbortSignal) =>
+  get<AccountPage>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, query, signal);
+export const issueSchoolAdmin = (schoolId: string, input: AccountContact) =>
+  post<IssuedSchoolAdmin>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, input);
+
+const eduAdmin = (schoolId: string, userId: string, action: string) =>
+  `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
+export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));
+export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "resume"));
+export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
+  post<AccountCode>(eduAdmin(schoolId, userId, "activation-code"));
+
+/** 관찰 기록 */
+export const getObservations = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
+  get<ObservationPage>("/api/observations", query, signal);
+
+/** 위기 알림 */
+export const getCrisisAlerts = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
+  get<CrisisAlertPage>("/api/me/crisis-alerts", query, signal);
+export const acknowledgeCrisisAlert = (id: string) =>
+  post<{ id?: string; acknowledged_at?: string }>(`/api/me/crisis-alerts/${encodeURIComponent(id)}/ack`);
+
+/** 사례회의 */
+export const getMeetings = (
+  query: { grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null } = {},
+  signal?: AbortSignal,
+) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
+export const getMeeting = (id: string, signal?: AbortSignal) =>
+  get<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, undefined, signal);
+export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meetings", input, { idempotent: true });
+export const editMeeting = (id: string, input: MeetingEdit) => patch<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, input);
+export const refreshMaterial = (id: string, version: number) =>
+  post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/material`, { version });
+export const finalizeMeeting = (id: string, input: MeetingFinalize) =>
+  post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/finalize`, input);
+/** PDF를 받는다. 메모·사진은 기본으로 빼고, 넣으려면 같은 학교의 meeting.include_sensitive 권한이 더 필요하다. */
+export const exportMeeting = (id: string, input: MeetingExportInput) =>
+  postForFile(`/api/meetings/${encodeURIComponent(id)}/exports`, input);
+export const attachMeetingPhoto = (id: string, input: { version: number; mime: "image/png" | "image/jpeg"; content_base64: string; caption?: string }) =>
+  post<{ id: string; version: number }>(`/api/meetings/${encodeURIComponent(id)}/photos`, input);
+export const getMeetingExports = (id: string, signal?: AbortSignal) =>
+  get<{ exports: MeetingExport[] }>(`/api/meetings/${encodeURIComponent(id)}/exports`, undefined, signal);
+
+
+/** 학교 관리자: 회의 정책·권한 위임 */
+export const getMeetingPolicy = (signal?: AbortSignal) => get<MeetingPolicy>("/api/school-admin/meeting-policy", undefined, signal);
+export const saveMeetingPolicy = (input: MeetingPolicy) => put<MeetingPolicy>("/api/school-admin/meeting-policy", input);
+export const getMeetingGrants = (signal?: AbortSignal) =>
+  get<{ grants: MeetingGrant[] }>("/api/school-admin/meeting-permissions", undefined, signal);
+export const saveMeetingGrants = (userId: string, permissions: string[]) =>
+  put<{ grants: MeetingGrant[] }>(`/api/school-admin/meeting-permissions/${encodeURIComponent(userId)}`, { permissions });
+
+/**
+ * 계정 목록을 `next_after`가 없을 때까지 이어서 받는다(한 번에 최대 100개). 너무 많으면 maxPages에서 멈추고 truncated로 알린다.
+ * 같은 커서가 반복되거나 빈 페이지가 오면 멈춘다(무한 반복 방지).
+ */
+export async function listAllAccounts(
+  fetchPage: (after: string | null) => Promise<AccountPage>,
+  maxPages = 20,
+): Promise<{ accounts: AccountPage["accounts"]; truncated: boolean }> {
+  const accounts: AccountPage["accounts"] = [];
+  let after: string | null = null;
+  for (let i = 0; i < maxPages; i += 1) {
+    const page: AccountPage = await fetchPage(after);
+    accounts.push(...page.accounts);
+    if (!page.next_after || page.next_after === after || page.accounts.length === 0) return { accounts, truncated: false };
+    after = page.next_after;
+  }
+  return { accounts, truncated: true };
+}

@@ -1,4 +1,4 @@
-type Tone = "neutral" | "warn" | "danger" | "brand" | "lime";
+type Tone = "neutral" | "warn" | "danger" | "brand" | "lime" | "info";
 
 const TONE: Record<Tone, string> = {
   neutral: "bg-chip text-ink-2",
@@ -6,6 +6,7 @@ const TONE: Record<Tone, string> = {
   danger: "bg-danger-soft text-danger",
   brand: "bg-brand-soft text-brand-dark",
   lime: "bg-lime-soft text-lime-deep",
+  info: "bg-info-soft text-info-ink",
 };
 
 export function Badge({

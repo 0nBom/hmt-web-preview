@@ -1,5 +1,10 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { HomeRedirect } from "@/components/auth/HomeRedirect";
 
 export default function Home() {
-  redirect("/roster");
+  return (
+    <Suspense fallback={null}>
+      <HomeRedirect />
+    </Suspense>
+  );
 }
