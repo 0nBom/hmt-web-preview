@@ -61,6 +61,15 @@ export function useLogin() {
     }
   }, []);
 
+  const resume = useCallback(async () => {
+    try {
+      const session = await getSession();
+      route(session.state, session.next);
+    } catch {
+      // 세션이 없거나 확인하지 못하면 비밀번호 단계에서 시작한다.
+    }
+  }, [route]);
+
   const goBack = useCallback(() => {
     setStep("password");
     setDeviceNext(null);
@@ -73,14 +82,7 @@ export function useLogin() {
     reset: goBack,
     clearError: () => setError(null),
     /** 이미 로그인 중인(새로고침한) 세션이면 처음부터 다시 묻지 않고 이어서 간다. 세션이 없으면 조용히 넘어간다. */
-    resume: async () => {
-      try {
-        const session = await getSession();
-        route(session.state, session.next);
-      } catch {
-        // 세션이 없거나 확인하지 못하면 비밀번호 단계에서 시작한다.
-      }
-    },
+    resume: resume,
     /** 서버 세션을 끝내고 처음으로 돌아간다. */
     signOut: () =>
       run(async () => {
