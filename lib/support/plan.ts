@@ -14,11 +14,32 @@ const ROW = "- ";
 
 export const filledRows = (rows: PlanRow[]) => rows.filter((r) => r.what.trim() || r.who.trim() || r.due.trim());
 
+/** 칸 안의 `|`·`\`는 앞에 `\`를 붙여 칸 구분과 헷갈리지 않게 한다. */
+const esc = (v: string) => v.replace(/[\\|]/g, (c) => `\\${c}`);
+
+/** 이스케이프를 지키며 `|`로 나눈다. `\|`와 `\\`는 글자로, 그 밖의 `\`는 그대로 둔다. */
+function splitCells(line: string): string[] {
+  const cells: string[] = [];
+  let cur = "";
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "\\" && (line[i + 1] === "|" || line[i + 1] === "\\")) {
+      cur += line[i + 1];
+      i += 1;
+    } else if (ch === "|") {
+      cells.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  cells.push(cur);
+  return cells;
+}
+
 export function serializePlan(d: Decision): string {
   const lines: string[] = [];
   if (d.owner.trim()) lines.push(`${OWNER} ${d.owner.trim()}`);
   if (d.nextCheck.trim()) lines.push(`${NEXT} ${d.nextCheck.trim()}`);
-  for (const r of filledRows(d.rows)) lines.push(`${ROW}${r.what.trim()} | ${r.who.trim()} | ${r.due.trim()}`);
+  for (const r of filledRows(d.rows)) lines.push(`${ROW}${esc(r.what.trim())} | ${esc(r.who.trim())} | ${esc(r.due.trim())}`);
   return lines.join("\n");
 }
 
@@ -33,7 +54,7 @@ export function parsePlan(text: string): Decision {
     if (line.startsWith(OWNER)) result.owner = line.slice(OWNER.length).trim();
     else if (line.startsWith(NEXT)) result.nextCheck = line.slice(NEXT.length).trim();
     else if (line.startsWith(ROW) && line.includes("|")) {
-      const [what = "", who = "", ...due] = line.slice(ROW.length).split("|");
+      const [what = "", who = "", ...due] = splitCells(line.slice(ROW.length));
       rows.push({ what: what.trim(), who: who.trim(), due: due.join("|").trim() });
     } else rest.push(line);
   }

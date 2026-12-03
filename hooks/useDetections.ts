@@ -21,6 +21,9 @@ export function useDetections() {
   const [error, setError] = useState<DescribedError | null>(null);
   const [candidates, setCandidates] = useState<MeetingCandidate[]>([]);
   const [stats, setStats] = useState<ObservationStats | null>(null);
+  /** 페이지 상한에 걸려 다 읽지 못했을 때 남은 쪽의 커서. null이면 끝까지 읽은 것. */
+  const [moreCursor, setMoreCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [statsError, setStatsError] = useState<DescribedError | null>(null);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [starting, setStarting] = useState<string | null>(null);
@@ -54,6 +57,7 @@ export function useDetections() {
       }
       if (n !== seq.current) return;
       setCandidates(uniqueBy(all, (c) => c.enrollment_id));
+      setMoreCursor(after);
       setStats(statsResult.value);
       setStatsError(statsResult.error);
       setMeetings(uniqueBy(meetingsResult, (m) => m.id));
@@ -73,6 +77,29 @@ export function useDetections() {
       seq.current += 1;
     };
   }, [load]);
+
+  /** 상한 때문에 남은 후보를 이어서 불러온다. */
+  const loadMore = useCallback(async () => {
+    if (!moreCursor || loadingMore) return;
+    const n = seq.current;
+    setLoadingMore(true);
+    try {
+      const more: MeetingCandidate[] = [];
+      let after: string | null = moreCursor;
+      for (let i = 0; after && i < MAX_PAGES; i += 1) {
+        const page = await getMeetingCandidates(after);
+        more.push(...page.students);
+        after = page.next_cursor === after ? null : page.next_cursor;
+      }
+      if (n !== seq.current) return;
+      setCandidates((prev) => uniqueBy([...prev, ...more], (c) => c.enrollment_id));
+      setMoreCursor(after);
+    } catch (e) {
+      if (n === seq.current) setStartError(describeError(e));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [moreCursor, loadingMore]);
 
   /** 감지 사유로 회의 초안을 만든다. 성공하면 만든 회의를 돌려준다. */
   const startMeeting = useCallback(
@@ -97,6 +124,6 @@ export function useDetections() {
 
   return {
     period, setPeriod, grade, setGrade, status, error, reload: load,
-    candidates, stats, statsError, meetings, starting, startError, startMeeting,
+    candidates, hasMore: moreCursor !== null, loadMore, loadingMore, stats, statsError, meetings, starting, startError, startMeeting,
   };
 }

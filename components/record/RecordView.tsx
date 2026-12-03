@@ -43,8 +43,8 @@ export function RecordView() {
   const [saved, setSaved] = useState<ObservationResult | null>(null);
   const [crisisResult, setCrisisResult] = useState<CrisisCreated | null>(null);
   // 같은 제출을 다시 보낼 때 같은 키를 쓰면 서버가 중복 기록을 만들지 않는다.
-  const keyRef = useRef<string | null>(null);
-  const crisisIdRef = useRef<string | null>(null);
+  const keyRef = useRef<{ key: string; body: string } | null>(null);
+  const crisisIdRef = useRef<{ id: string; body: string } | null>(null);
 
   const activeDomain = form?.domains.find((d) => d.code === (domain ?? form.domains[0]?.code));
   const whoOk = [num(who.grade) >= 1 && num(who.grade) <= 6, num(who.classNo) >= 1, num(who.studentNo) >= 1, who.name.trim().length > 0].every(Boolean);
@@ -77,19 +77,19 @@ export function RecordView() {
     if (!whoOk || !recordOk || busy) return;
     setBusy(true);
     setErr(null);
-    keyRef.current ??= crypto.randomUUID();
+    const body = {
+      student: { grade: num(who.grade), class_no: num(who.classNo), student_no: num(who.studentNo), name: who.name.trim() },
+      item_codes: items,
+      strength_codes: strengths,
+      intensity,
+      place,
+      memo: memo.trim(),
+    };
+    // 같은 내용을 다시 보낼 때만 같은 키를 쓴다. 내용을 고쳤다면 다른 기록이라 새 키를 쓴다.
+    const fingerprint = JSON.stringify(body);
+    if (keyRef.current?.body !== fingerprint) keyRef.current = { key: crypto.randomUUID(), body: fingerprint };
     try {
-      const result = await createObservation(
-        {
-          student: { grade: num(who.grade), class_no: num(who.classNo), student_no: num(who.studentNo), name: who.name.trim() },
-          item_codes: items,
-          strength_codes: strengths,
-          intensity,
-          place,
-          memo: memo.trim(),
-        },
-        keyRef.current,
-      );
+      const result = await createObservation(body, keyRef.current.key);
       setSaved(result);
       setStep("saved");
     } catch (e) {
@@ -103,9 +103,10 @@ export function RecordView() {
     if (!studentId || !crisisCode || !crisisText.trim() || busy) return;
     setBusy(true);
     setErr(null);
-    crisisIdRef.current ??= crypto.randomUUID();
+    const fingerprint = JSON.stringify([studentId, crisisCode, crisisText.trim()]);
+    if (crisisIdRef.current?.body !== fingerprint) crisisIdRef.current = { id: crypto.randomUUID(), body: fingerprint };
     try {
-      const result = await createCrisisAlert({ request_id: crisisIdRef.current, student_id: studentId, crisis_code: crisisCode, content: crisisText.trim() });
+      const result = await createCrisisAlert({ request_id: crisisIdRef.current.id, student_id: studentId, crisis_code: crisisCode, content: crisisText.trim() });
       setCrisisResult(result);
       setStep("crisisSent");
     } catch (e) {
@@ -119,7 +120,7 @@ export function RecordView() {
     <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-surface shadow-[0_0_0_1px_var(--color-line)]">
       <header className="flex items-center gap-2 border-b border-line-soft px-4 py-3">
         {step === "form" || step === "crisis" ? (
-          <button type="button" aria-label="이전으로" onClick={() => { setErr(null); setStep(step === "crisis" ? "form" : "student"); }} className="-ml-1 rounded-md p-1 text-ink-2">
+          <button type="button" aria-label="이전으로" disabled={busy} onClick={() => { setErr(null); setStep(step === "crisis" ? "form" : "student"); }} className="-ml-1 rounded-md p-1 text-ink-2">
             <ChevronLeft aria-hidden className="size-5" />
           </button>
         ) : null}
@@ -147,7 +148,7 @@ export function RecordView() {
               {([["grade", "학년"], ["classNo", "반"], ["studentNo", "번호"]] as const).map(([k, label]) => (
                 <label key={k} className="block text-[13px] font-semibold text-ink-2">
                   {label}
-                  <input inputMode="numeric" value={who[k]} onChange={(e) => setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+                  <input inputMode="numeric" value={who[k]} onChange={(e) => { setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) }); setStudentId(null); }} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
                 </label>
               ))}
             </div>

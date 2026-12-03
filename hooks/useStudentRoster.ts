@@ -131,7 +131,7 @@ export function useStudentRoster() {
     source, setSource: (s: Source) => { setSource(s); resetResult(); },
     file, choose, fileError, reading, ignoredColumns: fileParsed.ignoredColumns,
     text, setText: (v: string) => { setText(v); setDone(null); setSent(0); setConfirmed(false); },
-    year, setYear, yearError, hasYear: !Number.isNaN(yearNo),
+    year, setYear: (v: string) => { if (v !== year) { setSent(0); setConfirmed(false); setDone(null); } setYear(v); }, yearError, hasYear: !Number.isNaN(yearNo),
     confirmed, setConfirmed, active, classes, ready, busy, error, sent, done, submit,
   };
 }

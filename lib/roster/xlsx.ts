@@ -2,7 +2,11 @@
  * 브라우저에서 파일을 표(문자열 행렬)로 읽는다. 외부 라이브러리 없이 XLSX(압축 파일 안의 XML)와 CSV를 읽는다.
  * 파일 내용은 이 함수의 반환값으로만 넘기고 어디에도 저장하지 않는다.
  */
-const MAX_ROWS = 2000;
+import { STUDENT_UPLOAD_MAX } from "./students";
+
+/** 머리글·빈 줄 여유 100줄을 더한 행 상한. 넘으면 앞부분만 읽지 않고 오류로 알린다. */
+const MAX_ROWS = STUDENT_UPLOAD_MAX + 100;
+const TOO_MANY_ROWS = `행이 너무 많아요. 한 번에 ${STUDENT_UPLOAD_MAX.toLocaleString("ko-KR")}명까지 올릴 수 있어요.`;
 const MAX_INFLATED = 20 * 1024 * 1024;
 
 export class FileReadError extends Error {}
@@ -79,17 +83,38 @@ const xml = (data: Uint8Array) => new DOMParser().parseFromString(new TextDecode
 /** 네임스페이스와 상관없이 이름이 같은 요소를 모은다. */
 const all = (node: Document | Element, name: string) => Array.from(node.getElementsByTagNameNS("*", name));
 
+/** 통합 문서의 첫 탭이 가리키는 시트 파일. 파일 이름 순서는 탭 순서가 아니라서 workbook.xml과 관계 파일로 찾는다. */
+function firstSheetPath(files: Map<string, Uint8Array>): string | null {
+  const book = files.get("xl/workbook.xml");
+  const rels = files.get("xl/_rels/workbook.xml.rels");
+  if (!book || !rels) return null;
+  const sheet = all(xml(book), "sheet")[0];
+  const rid = sheet?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? sheet?.getAttribute("r:id");
+  if (!rid) return null;
+  const rel = all(xml(rels), "Relationship").find((r) => r.getAttribute("Id") === rid);
+  const target = rel?.getAttribute("Target");
+  if (!target) return null;
+  return target.startsWith("/") ? target.slice(1) : `xl/${target}`.replace(/^xl\/\.\.\//, "");
+}
+
 async function readXlsx(buffer: ArrayBuffer): Promise<string[][]> {
-  const files = await unzip(buffer, (n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
-  const sheetName = [...files.keys()].filter((n) => n.startsWith("xl/worksheets/")).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
-  if (!sheetName) throw new FileReadError("시트를 찾지 못했어요.");
+  const files = await unzip(
+    buffer,
+    (n) => n === "xl/sharedStrings.xml" || n === "xl/workbook.xml" || n === "xl/_rels/workbook.xml.rels" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n),
+  );
+  const sheetName = firstSheetPath(files) ?? [...files.keys()].filter((n) => n.startsWith("xl/worksheets/")).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
+  if (!sheetName || !files.has(sheetName)) throw new FileReadError("시트를 찾지 못했어요.");
   const shared = files.has("xl/sharedStrings.xml")
     ? all(xml(files.get("xl/sharedStrings.xml")!), "si").map((si) => all(si, "t").map((t) => t.textContent ?? "").join(""))
     : [];
   const rows: string[][] = [];
   for (const row of all(xml(files.get(sheetName)!), "row")) {
     const r = Number(row.getAttribute("r")) - 1;
-    if (!Number.isInteger(r) || r < 0 || r >= MAX_ROWS) continue;
+    if (!Number.isInteger(r) || r < 0) continue;
+    if (r >= MAX_ROWS) {
+      if (all(row, "v").some((v) => (v.textContent ?? "").trim() !== "") || all(row, "t").some((t) => (t.textContent ?? "").trim() !== "")) throw new FileReadError(TOO_MANY_ROWS);
+      continue;
+    }
     const cells: string[] = [];
     for (const c of all(row, "c")) {
       const at = colIndex(c.getAttribute("r") ?? "");
@@ -129,13 +154,14 @@ function parseCsv(text: string): string[][] {
       rows.push(row);
       row = [];
       cell = "";
-      if (rows.length >= MAX_ROWS) break;
+      if (rows.length > MAX_ROWS) throw new FileReadError(TOO_MANY_ROWS);
     } else cell += ch;
   }
   if (cell !== "" || row.length > 0) {
     row.push(cell);
     rows.push(row);
   }
+  if (rows.length > MAX_ROWS) throw new FileReadError(TOO_MANY_ROWS);
   return rows;
 }
 

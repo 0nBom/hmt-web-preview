@@ -80,9 +80,10 @@ export function StaffView() {
             ))}
           </div>
 
-          {mode === "bulk" ? (
+          {/* 요청이 진행 중일 때 모드를 바꿔도 결과(활성화 코드)를 잃지 않도록 계속 마운트해 두고 숨기기만 한다. */}
+          <div hidden={mode !== "bulk"}>
             <StaffBulkIssue roles={s.roles} labels={labels} onIssued={s.refresh} />
-          ) : null}
+          </div>
 
           <div className={`grid items-start gap-5 ${mode === "single" ? "xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" : ""}`}>
             {mode === "single" ? (

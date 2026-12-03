@@ -98,6 +98,14 @@ export function DetectionsView() {
               {s.statsError.message} 감지 학생 목록은 그대로 볼 수 있어요.
             </Notice>
           ) : null}
+          {s.hasMore ? (
+            <Notice tone="warn" title="감지 학생을 일부만 불러왔어요">
+              목록과 집계에 아직 빠진 학생이 있어요. 나머지를 모두 불러온 뒤에 확인해 주세요.
+              <Button size="sm" className="ml-3" disabled={s.loadingMore} onClick={() => void s.loadMore()}>
+                {s.loadingMore ? "불러오는 중…" : "나머지 불러오기"}
+              </Button>
+            </Notice>
+          ) : null}
           {crisisStudent && crisisReason ? (
             <CrisisBanner
               candidate={crisisStudent}
