@@ -12,5 +12,6 @@ export function useSupportPaths() {
     detections: base === "/school" ? "/school/stats" : "/support/detections",
     meetings: `${base}/meetings`,
     meeting: (id: string) => `${base}/meetings/${encodeURIComponent(id)}`,
+    session: (id: string) => `${base}/meetings/${encodeURIComponent(id)}/session`,
   };
 }

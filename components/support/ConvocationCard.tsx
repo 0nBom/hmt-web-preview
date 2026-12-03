@@ -1,0 +1,137 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { Notice } from "@/components/ui/Notice";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { useConvocation, useParticipantCandidates } from "@/hooks/useMeetings";
+import { useStaffNames } from "@/hooks/useStaffNames";
+import type { Convocation } from "@/lib/api/types";
+import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
+
+const DURATIONS = [30, 60, 90, 120];
+const field =
+  "h-10 w-full rounded-[9px] border border-line bg-surface px-2.5 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
+
+/**
+ * 회의 설정(일시·장소·참석자)과 소집 알림. 알림을 보내면 참석자에게 소집이 가고, 이미 소집한 회의는 변경 알림이 간다.
+ * 가운데 칸(middle)에는 자료에 넣을 내용 같은 다른 카드를 끼워 넣을 수 있다.
+ */
+export function ConvocationCard({ id, startHref, startLabel, middle }: { id: string; startHref: string; startLabel: string; middle?: ReactNode }) {
+  const c = useConvocation(id);
+  if (c.status === "loading") return <Card className="p-[18px]"><p role="status" className="text-[13px] text-muted">회의 설정을 불러오는 중이에요…</p></Card>;
+  if (c.status === "error" && c.error) return <Notice tone="error" title={c.error.title}>{c.error.message}</Notice>;
+  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} middle={middle} />;
+}
+
+function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; middle?: ReactNode }) {
+  const current = c.convocation;
+  const candidates = useParticipantCandidates();
+  const nameOf = useStaffNames();
+  const [startsAt, setStartsAt] = useState(current ? toLocalInput(current.starts_at) : "");
+  const [location, setLocation] = useState(current?.location ?? "");
+  const [minutes, setMinutes] = useState(() => (current ? Math.max(5, Math.round((Date.parse(current.ends_at) - Date.parse(current.starts_at)) / 60000)) : 60));
+  const [picked, setPicked] = useState<string[]>(current?.participant_ids ?? []);
+  const [touched, setTouched] = useState(false);
+
+  const people = [...new Set([...picked, ...candidates.ids])];
+  const startIso = fromLocalInput(startsAt);
+  const errors = {
+    startsAt: startIso ? undefined : "일시를 골라 주세요.",
+    location: location.trim() ? undefined : "장소를 적어 주세요.",
+  };
+  const cancelled = current?.state === "CANCELLED";
+
+  const send = async () => {
+    setTouched(true);
+    if (!startIso || errors.location) return;
+    await c.save({
+      starts_at: startIso,
+      ends_at: new Date(Date.parse(startIso) + minutes * 60_000).toISOString(),
+      location: location.trim(),
+      participant_ids: picked,
+    });
+  };
+
+  return (
+    <>
+      <Card className="p-[18px]">
+        <h2 className="text-base font-semibold text-ink">회의 설정</h2>
+        <div className="mt-3 space-y-3.5">
+          <div>
+            <label htmlFor="mc-when" className="mb-1.5 block text-[13px] text-ink-2">일시</label>
+            <input id="mc-when" type="datetime-local" className={field} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} aria-invalid={touched && errors.startsAt ? true : undefined} />
+            {touched && errors.startsAt ? <p className="mt-1 text-xs text-danger">{errors.startsAt}</p> : null}
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
+            <div>
+              <label htmlFor="mc-where" className="mb-1.5 block text-[13px] text-ink-2">장소</label>
+              <input id="mc-where" className={field} maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} aria-invalid={touched && errors.location ? true : undefined} />
+              {touched && errors.location ? <p className="mt-1 text-xs text-danger">{errors.location}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="mc-min" className="mb-1.5 block text-[13px] text-ink-2">시간</label>
+              <select id="mc-min" className={field} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+                {[...new Set([...DURATIONS, minutes])].sort((a, b) => a - b).map((m) => (
+                  <option key={m} value={m}>{m}분</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <fieldset>
+            <legend className="mb-1.5 text-[13px] text-ink-2">참석자</legend>
+            {candidates.status === "loading" ? <p role="status" className="text-xs text-muted">참석 후보를 불러오는 중이에요…</p> : null}
+            {candidates.status === "error" ? <p className="text-xs text-muted">참석 후보를 불러오지 못했어요.</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {people.map((p) => {
+                const on = picked.includes(p);
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPicked((list) => (on ? list.filter((x) => x !== p) : [...list, p]))}
+                    className={`h-[34px] rounded-full border px-3.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand ${
+                      on ? "border-2 border-brand bg-brand-soft" : "border-line bg-surface hover:bg-canvas"
+                    }`}
+                  >
+                    {nameOf(p)}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        </div>
+        {current ? (
+          <p className="mt-3 text-xs text-muted">
+            {cancelled ? "소집이 취소됐어요." : `소집함 · ${longDate(current.starts_at)} · 참석자 ${current.participant_ids.length}명`}
+          </p>
+        ) : null}
+      </Card>
+
+      {middle}
+
+      <Link
+        href={startHref}
+        className="flex h-[50px] items-center justify-center rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        {startLabel}
+      </Link>
+      <Button className="h-[46px] w-full rounded-xl" disabled={c.busy} onClick={() => void send()}>
+        {c.busy ? "보내는 중…" : current && !cancelled ? "참석자에게 변경 알림 보내기" : "참석자에게 회의 알림 보내기"}
+      </Button>
+      {current && !cancelled ? (
+        <Button className="w-full" disabled={c.busy} onClick={() => void c.cancel()}>소집 취소</Button>
+      ) : null}
+      {c.actionError ? <Notice tone="error" title={c.actionError.title}>{c.actionError.message}</Notice> : null}
+      {c.notice ? (
+        <Notice tone="success" title={c.notice.kind === "CANCELLED" ? "소집을 취소했어요" : c.notice.kind === "UPDATED" ? "변경 알림을 보냈어요" : "회의 알림을 보냈어요"}>
+          참석자 {c.notice.recipient_count}명에게 {c.notice.kind === "CANCELLED" ? "취소 안내가" : "알림이"} 갔어요.
+        </Notice>
+      ) : null}
+    </>
+  );
+}
+
+export type { Convocation };

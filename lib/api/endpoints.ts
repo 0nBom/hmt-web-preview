@@ -8,6 +8,8 @@ import type {
   StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccessUpdate, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffPermissionCatalog,
   StaffProvisionInput, StaffRole, StaffRoleInput, StaffRoleUpdate,
+  Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
+  ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
 
 /** 인증·세션 */
@@ -83,9 +85,33 @@ export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<Acco
 export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
   post<AccountCode>(eduAdmin(schoolId, userId, "activation-code"));
 
+/** 감지 통계·회의 후보(학교 관리자) */
+export const getSchoolObservationStats = (query: ObservationStatsQuery = {}, signal?: AbortSignal) =>
+  get<ObservationStats>("/api/school-admin/observations/stats", query, signal);
+export const getMeetingCandidates = (after?: string | null, signal?: AbortSignal) =>
+  get<MeetingCandidatePage>("/api/school-admin/meeting-candidates", { after }, signal);
+export const createMeetingFromDetection = (input: MeetingFromDetection, idempotencyKey: string) =>
+  post<Meeting>("/api/meetings/from-detection", input, { idempotencyKey });
+
+/** 회의 소집: 일정·장소·참석자를 저장하면 참석자에게 알림이 간다. 같은 키로 다시 보내면 알림을 다시 보내지 않는다. */
+export const getMeetingConvocation = (id: string, signal?: AbortSignal) =>
+  get<Convocation>(`/api/meetings/${encodeURIComponent(id)}/convocation`, undefined, signal);
+export const saveMeetingConvocation = (id: string, input: ConvocationInput, idempotencyKey: string) =>
+  put<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation`, input, { idempotencyKey });
+export const cancelMeetingConvocation = (id: string, version: number, idempotencyKey: string) =>
+  post<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation/cancel`, { version }, { idempotencyKey });
+export const getParticipantCandidates = (after?: string | null, signal?: AbortSignal) =>
+  get<ParticipantCandidatePage>("/api/meeting-participant-candidates", { after }, signal);
+
 /** 관찰 기록 */
 export const getObservations = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
   get<ObservationPage>("/api/observations", query, signal);
+
+/** 관찰 입력 */
+export const getObservationForm = (signal?: AbortSignal) => get<ObservationForm>("/api/observation-form", undefined, signal);
+export const createObservation = (input: ObservationRequest, idempotencyKey: string) =>
+  post<ObservationResult>("/api/observations", input, { idempotencyKey });
+export const createCrisisAlert = (input: CrisisAlertRequest) => post<CrisisCreated>("/api/me/crisis-alerts", input);
 
 /** 위기 알림 */
 export const getCrisisAlerts = (query: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>

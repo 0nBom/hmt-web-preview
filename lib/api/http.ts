@@ -164,6 +164,6 @@ export async function getForFile(path: string): Promise<Blob> {
 export const get = <T>(path: string, query?: Query, signal?: AbortSignal) => http<T>("GET", path, { query, signal });
 export const post = <T>(path: string, body?: unknown, options: Omit<RequestOptions, "body"> = {}) =>
   http<T>("POST", path, { ...options, body: body ?? {} });
-export const put = <T>(path: string, body: unknown) => http<T>("PUT", path, { body });
+export const put = <T>(path: string, body: unknown, options: Omit<RequestOptions, "body"> = {}) => http<T>("PUT", path, { ...options, body });
 export const patch = <T>(path: string, body: unknown) => http<T>("PATCH", path, { body });
 export const del = <T>(path: string) => http<T>("DELETE", path);

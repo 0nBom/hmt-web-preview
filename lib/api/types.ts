@@ -92,6 +92,66 @@ export type ObservationStudent = { grade: number; class_no: number; student_no: 
 export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
 export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string };
 export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+/** 감지 통계(GET /api/school-admin/observations/stats) */
+export type StatsCodeCount = { code: string; record_count?: number | null };
+export type ObservationStats = {
+  period: { from: string; to: string; bucket: "week" | "month" };
+  totals: { record_count?: number | null; student_count?: number | null };
+  series: { start: string; record_count?: number | null; student_count?: number | null }[];
+  domains: { code: string; record_count?: number | null; items: StatsCodeCount[] }[];
+  strengths: StatsCodeCount[];
+  groups: { record_count?: number | null; student_count?: number | null; school_id?: string | null; school_name?: string | null; grade?: number | null; class_no?: number | null }[];
+};
+export type ObservationStatsQuery = { from?: string | null; to?: string | null; bucket?: "week" | "month"; grade?: number | null; class_no?: number | null };
+
+/** 회의 후보(감지 학생): 학교 관리자가 학적별 감지 사유와 기존 회의를 본다 */
+export type CandidateReason = { source: "OBSERVATION_SIGNAL" | "CRISIS_ALERT"; id: string; label: string };
+export type MeetingCandidate = {
+  enrollment_id: string;
+  display_name: string;
+  grade: number;
+  class_no: number;
+  student_no: number;
+  reasons: CandidateReason[];
+  status: "WAITING" | "SCHEDULED" | "IN_SUPPORT";
+  meeting_id: string | null;
+  meeting_state: MeetingState | null;
+  strength_count: number;
+};
+export type MeetingCandidatePage = { students: MeetingCandidate[]; next_cursor: string | null };
+export type MeetingFromDetection = { source: CandidateReason["source"]; id: string };
+
+/** 회의 소집(일정·장소·참석자). 소집 version은 회의 자료 version과 별개다. */
+export type Convocation = {
+  meeting_id: string;
+  version: number;
+  state: "SCHEDULED" | "CANCELLED";
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  participant_ids: string[];
+  updated_at: string;
+};
+export type ConvocationInput = {
+  version: number;
+  review_signal_id?: string | null;
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  participant_ids: string[];
+};
+export type ConvocationNotice = {
+  id: string;
+  meeting_id: string;
+  version: number;
+  kind: "CONVOKED" | "UPDATED" | "CANCELLED";
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  recipient_count: number;
+};
+export type ParticipantCandidatePage = { candidates: { user_id: string }[]; next_cursor: string | null };
+
 export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
 export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
 
@@ -254,3 +314,39 @@ export type StaffBatchResult = {
   accounts: StaffBatchAccount[];
   result_expires_at: string;
 };
+
+/** 관찰 입력 양식(GET /api/observation-form) */
+export type ObservationItem = { code: string; label: string; example: string };
+export type ObservationDomain = { code: string; label: string; title: string; items: ObservationItem[] };
+export type FormOption = { code: string; label: string };
+export type ObservationForm = {
+  school_level: string;
+  domains: ObservationDomain[];
+  strengths: ObservationItem[];
+  intensities: FormOption[];
+  places: FormOption[];
+};
+export type ObservationIntensity = "LOW" | "MEDIUM" | "HIGH";
+export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "OTHER";
+export type ObservationRequest = {
+  student: ObservationStudent;
+  item_codes: string[];
+  strength_codes: string[];
+  intensity?: ObservationIntensity | null;
+  place?: ObservationPlace | null;
+  memo?: string;
+};
+export type ObservationResult = {
+  id: string;
+  item_codes: string[];
+  strength_codes: string[];
+  intensity: string | null;
+  place: string | null;
+  memo: string;
+  created_at: string;
+};
+
+/** 위기 알림(POST /api/me/crisis-alerts) */
+export type CrisisCode = "C01" | "C02" | "C03" | "C04" | "C05" | "C06" | "C07";
+export type CrisisAlertRequest = { request_id: string; student_id: string; crisis_code: CrisisCode; content: string };
+export type CrisisCreated = { id: string; state: "CREATED"; recipient_count?: number; routing_warning?: "NO_RECIPIENTS" | null };
