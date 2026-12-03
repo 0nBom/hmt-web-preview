@@ -247,6 +247,11 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             <p className="mt-3 text-[13px] leading-[21px] text-ink-2">
               필요할 때만 켜요. 참석자 구두 동의를 확인한 뒤 노트북에서 음성을 글로 바꾸고, 회의가 끝나면 AI가 결정 칸을 초안으로 채워요. 관리자가 확인해야 저장돼요. 음성과 녹취록은 요약 직후 삭제돼요.
             </p>
+            {/*
+              녹음 받아쓰기는 당분간 쓰지 않아서 버튼을 비활성으로 둔다.
+              다시 켜려면 아래 버튼 대신 <VoiceNote disabled={done || s.busy} onText={(t) => edited(() => setNotes((n) => (n ? `${n}\n${t}` : t)))()} />를 두고
+              파일 위쪽에서 `import { VoiceNote } from "./VoiceNote";`를 불러온다(components/support/VoiceNote.tsx).
+            */}
             <button type="button" disabled className="mt-3 h-10 w-full rounded-[10px] border border-line bg-canvas text-[13px] font-semibold text-placeholder">
               동의 확인 후 녹음 시작
             </button>
