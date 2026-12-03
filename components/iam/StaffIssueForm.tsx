@@ -6,23 +6,24 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
-import type { AccountIssueRequest, Duty, DutyCode, StudentListClass } from "@/lib/api/types";
+import type { AccountIssueRequest, Duty, DutyCode, StaffRole, StudentListClass } from "@/lib/api/types";
 import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/school/errors";
-import type { Role } from "@/lib/school/types";
 import { RoleCheckList } from "./RoleCheckList";
 
 const EMPTY = { login_id: "", name: "", email: "", phone: "" };
 
-/** 아이디·이름·이메일·연락처와 업무(서버), 역할(화면 전용)을 정하면 교직원 계정이 발급된다. */
+/** 교직원 한 명 발급: 아이디·이름·이메일·연락처와 역할을 정하면 명단 없이 계정이 만들어진다. */
 export function StaffIssueForm({
   roles,
+  labels,
   duties,
   busy,
   error,
   onIssue,
 }: {
-  roles: Role[];
+  roles: StaffRole[];
+  labels: Record<string, string>;
   duties: Duty[];
   busy: boolean;
   error: DescribedError | null;
@@ -57,8 +58,8 @@ export function StaffIssueForm({
 
   return (
     <Card className="p-[18px]">
-      <h2 className="text-base font-bold text-ink">교직원 계정 발급</h2>
-      <p className="mt-0.5 text-xs text-muted">받는 분의 정보를 입력하고 역할을 정해요.</p>
+      <h2 className="text-base font-bold text-ink">한 명 발급</h2>
+      <p className="mt-0.5 text-xs text-muted">이름·연락처·이메일을 입력하고 역할을 골라요. 교직원 명단은 필요 없어요.</p>
 
       {roles.length === 0 ? (
         <div className="mt-4">
@@ -67,7 +68,7 @@ export function StaffIssueForm({
             <Link href="/school/roles" className="font-semibold underline">
               역할·권한
             </Link>
-            에서 역할을 만들거나 기본 역할을 가져오세요.
+            에서 역할을 먼저 만들어 주세요.
           </Notice>
         </div>
       ) : (
@@ -109,6 +110,13 @@ export function StaffIssueForm({
           <TextField id="staff-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
           <TextField id="staff-phone" label="연락처" type="tel" autoComplete="off" maxLength={13} placeholder="01012345678" inputMode="numeric" {...field("phone")} />
 
+          <RoleCheckList roles={roles} labels={labels} value={roleIds} onChange={setRoleIds} disabled={busy} error={roleError} />
+
+          <details open={touched && ((isHomeroom && !(gradeOk && classOk)) || !scopeOk) ? true : undefined} className="rounded-[12px] border border-line px-3.5 py-2.5">
+            <summary className="cursor-pointer text-[13px] font-semibold text-ink">
+              담당 업무·학생 목록 범위 <span className="font-normal text-muted">(선택)</span>
+            </summary>
+            <div className="mt-3 space-y-4">
           {duties.length > 0 ? (
             <fieldset>
               <legend className="mb-1.5 text-[13px] font-semibold text-ink">
@@ -168,8 +176,8 @@ export function StaffIssueForm({
               범위 추가
             </Button>
           </fieldset>
-
-          <RoleCheckList roles={roles} value={roleIds} onChange={setRoleIds} disabled={busy} error={roleError} />
+            </div>
+          </details>
 
           {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
 

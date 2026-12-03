@@ -1,5 +1,6 @@
 import { Card, CardHeader } from "@/components/ui/Card";
-import { AREA_SHORT, SUPPORT_LEVEL_LABEL, type SummaryView } from "@/lib/support/derive";
+import type { SupportLevel } from "@/lib/api/types";
+import { AREA_SHORT, SUPPORT_LEVEL_LABEL, type Area } from "@/lib/support/derive";
 
 const SEGMENTS = [
   { level: "UNIVERSAL", color: "bg-sky" },
@@ -8,14 +9,14 @@ const SEGMENTS = [
   { level: "INTENSIVE", color: "bg-crimson" },
 ] as const;
 
-/** 영역별 관찰 건수와 확정된 회의의 지원 단계 분포(현재 기준) */
-export function AreaDetections({ areas, levels }: Pick<SummaryView, "areas" | "levels">) {
+/** 영역별 관찰 건수(서버 집계)와 확정된 회의의 지원 단계 분포(현재 기준) */
+export function AreaDetections({ areas, levels }: { areas: { code: Area; count: number }[]; levels: Record<SupportLevel, number> }) {
   const max = Math.max(1, ...areas.map((a) => a.count));
   const total = SEGMENTS.reduce((n, s) => n + levels[s.level], 0);
   const summary = SEGMENTS.map((s) => `${SUPPORT_LEVEL_LABEL[s.level]} ${levels[s.level]}건`).join(", ");
   return (
     <Card>
-      <CardHeader title="영역별 관찰" aside="기록 건수" />
+      <CardHeader title="영역별 감지" aside="기록 건수" />
       <ul className="flex flex-col gap-[10px] px-[18px]">
         {areas.map(({ code, count }) => (
           <li key={code} className="grid grid-cols-[66px_minmax(0,1fr)_28px] items-center gap-3 text-[13px]">

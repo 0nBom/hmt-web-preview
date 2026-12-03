@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  attachMeetingPhoto, createMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingExports, getMeetings, refreshMaterial,
+  attachMeetingPhoto, cancelMeetingConvocation, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
+  getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
 } from "@/lib/api/endpoints";
+import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
-  Meeting, MeetingCreate, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
+  Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
+  ParticipantCandidatePage,
 } from "@/lib/api/types";
 
 type Status = "loading" | "ready" | "error";
@@ -21,77 +24,171 @@ const describeError = (e: unknown) =>
     VERSION_CONFLICT: { title: "다른 곳에서 먼저 바뀌었어요", message: "회의를 새로 불러온 뒤 다시 시도해 주세요." },
   });
 
-/** 사례회의 목록 화면 상태. 만들기에 성공하면 만든 회의를 돌려준다. */
-export type StudentFilter = { grade: number; class_no: number; student_no: number; name: string };
+const POOL = 6;
 
+/**
+ * 사례회의 목록 화면 상태. 회의마다 소집(일시·장소·참석자)을 따로 읽어 오고,
+ * 소집이 없거나 못 읽는 회의는 null로 둔다. 새 회의는 감지 통계에서 학생을 골라 만든다.
+ */
 export function useMeetingList() {
   const [status, setStatus] = useState<Status>("loading");
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
+  const [convocations, setConvocations] = useState<Record<string, Convocation | null>>({});
   const [error, setError] = useState<DescribedError | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<DescribedError | null>(null);
   const seq = useRef(0);
 
-  /** 학생 필터는 명세상 grade·class_no·student_no·name을 모두 함께 보내야 한다. */
-  const filter = useRef<StudentFilter | null>(null);
-
-  const load = useCallback(async (showLoading: boolean) => {
+  const load = useCallback(async () => {
     const id = ++seq.current;
-    if (showLoading) {
-      setStatus("loading");
-      setError(null);
-    }
+    setStatus("loading");
+    setError(null);
     try {
-      const data = await getMeetings(filter.current ?? {});
+      const list = uniqueBy((await getMeetings()).meetings, (m) => m.id);
       if (id !== seq.current) return;
-      setMeetings(uniqueBy(data.meetings, (m) => m.id));
+      setMeetings(list);
+      setConvocations({});
       setStatus("ready");
+      // 소집은 목록을 먼저 보여 준 뒤 몇 개씩 나눠 읽는다.
+      let next = 0;
+      const worker = async () => {
+        while (next < list.length) {
+          const meeting = list[next++];
+          const found = await getMeetingConvocation(meeting.id).catch(() => null);
+          if (id !== seq.current) return;
+          setConvocations((c) => ({ ...c, [meeting.id]: found }));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(POOL, list.length) }, worker));
     } catch (e) {
       if (id !== seq.current) return;
-      if (showLoading) {
-        setStatus("error");
-        setError(describeError(e));
-      }
+      setStatus("error");
+      setError(describeError(e));
     }
   }, []);
 
   useEffect(() => {
     // 마운트 직후 한 번 불러온다.
-    const t = setTimeout(() => load(true), 0);
+    const t = setTimeout(load, 0);
     return () => {
       clearTimeout(t);
       seq.current += 1;
     };
   }, [load]);
 
-  const create = useCallback(
-    async (input: MeetingCreate): Promise<Meeting | null> => {
-      if (creating) return null;
-      setCreating(true);
-      setCreateError(null);
+  return { status, meetings, convocations, error, reload: load };
+}
+
+/**
+ * 회의 소집 한 건. 일정·장소·참석자를 저장하면 참석자에게 알림이 가고,
+ * 같은 내용을 다시 저장해도 같은 멱등 키를 써서 알림이 또 가지 않는다. 소집이 없으면 convocation은 null이다.
+ */
+export function useConvocation(id: string) {
+  const [status, setStatus] = useState<Status>("loading");
+  const [convocation, setConvocation] = useState<Convocation | null>(null);
+  const [error, setError] = useState<DescribedError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<DescribedError | null>(null);
+  const [notice, setNotice] = useState<ConvocationNotice | null>(null);
+  const keyed = useRef<{ body: string; key: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const t = setTimeout(() => {
+      getMeetingConvocation(id).then(
+        (c) => {
+          if (!alive) return;
+          setConvocation(c);
+          setStatus("ready");
+        },
+        (e: unknown) => {
+          if (!alive) return;
+          if (e instanceof ApiError && e.status === 404) {
+            setConvocation(null);
+            setStatus("ready");
+            return;
+          }
+          setStatus("error");
+          setError(describeError(e));
+        },
+      );
+    }, 0);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [id]);
+
+  const save = useCallback(
+    async (input: Omit<ConvocationInput, "version">): Promise<boolean> => {
+      if (busy) return false;
+      setBusy(true);
+      setActionError(null);
+      const body = JSON.stringify(input) + `@${convocation?.version ?? 0}`;
+      const key = keyed.current?.body === body ? keyed.current.key : crypto.randomUUID();
+      keyed.current = { body, key };
       try {
-        const made = await createMeeting(input);
-        await load(false);
-        return made;
+        const result = await saveMeetingConvocation(id, { version: convocation?.version ?? 0, ...input }, key);
+        setNotice(result);
+        // 저장 결과는 알림이라, 새 소집 version은 다시 읽어서 받는다.
+        setConvocation(await getMeetingConvocation(id));
+        return true;
       } catch (e) {
-        setCreateError(describeError(e));
-        return null;
+        setActionError(describeError(e));
+        return false;
       } finally {
-        setCreating(false);
+        setBusy(false);
       }
     },
-    [creating, load],
+    [busy, convocation, id],
   );
 
-  const applyFilter = useCallback(
-    (next: StudentFilter | null) => {
-      filter.current = next;
-      void load(true);
-    },
-    [load],
-  );
+  const cancel = useCallback(async (): Promise<boolean> => {
+    if (busy || !convocation) return false;
+    setBusy(true);
+    setActionError(null);
+    try {
+      setNotice(await cancelMeetingConvocation(id, convocation.version, crypto.randomUUID()));
+      setConvocation(await getMeetingConvocation(id));
+      return true;
+    } catch (e) {
+      setActionError(describeError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, convocation, id]);
 
-  return { status, meetings, error, reload: () => load(true), applyFilter, create, creating, createError, clearCreateError: () => setCreateError(null) };
+  return { status, convocation, error, busy, actionError, notice, save, cancel, clearNotice: () => setNotice(null) };
+}
+
+/** 회의에 부를 수 있는 교직원(같은 학교에서 회의 열람 권한이 있는 활성 계정). 100명씩 이어서 읽는다. */
+export function useParticipantCandidates() {
+  const [ids, setIds] = useState<string[]>([]);
+  const [status, setStatus] = useState<Status>("loading");
+  useEffect(() => {
+    let alive = true;
+    const t = setTimeout(async () => {
+      try {
+        const all: string[] = [];
+        let after: string | null = null;
+        for (let i = 0; i < 10; i += 1) {
+          const page: ParticipantCandidatePage = await getParticipantCandidates(after);
+          all.push(...page.candidates.map((c) => c.user_id));
+          if (!page.next_cursor || page.next_cursor === after) break;
+          after = page.next_cursor;
+        }
+        if (!alive) return;
+        setIds([...new Set(all)]);
+        setStatus("ready");
+      } catch {
+        if (alive) setStatus("error");
+      }
+    }, 0);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
+  return { ids, status };
 }
 
 /**
@@ -165,6 +262,18 @@ export function useMeeting(id: string) {
     edit: (input: { title?: string; notes: string; conclusion: string; support_plan: string }) =>
       run((version) => editMeeting(id, { version, ...input }), applyMeeting),
     refresh: () => run((version) => refreshMaterial(id, version), applyMeeting),
+    /** 결정 기록 저장: 의견을 먼저 저장하고(version이 바뀜), 바뀐 version으로 확정까지 한 번에 한다. */
+    decide: (input: { notes: string; conclusion: string; support_plan: string; support_level: MeetingFinalize["support_level"] }) =>
+      run(async (version) => {
+        const { support_level, ...opinion } = input;
+        const saved = await editMeeting(id, { version, ...opinion });
+        return finalizeMeeting(id, {
+          version: saved.version,
+          support_level,
+          conclusion: opinion.conclusion,
+          ...(opinion.support_plan ? { support_plan: opinion.support_plan } : {}),
+        });
+      }, applyMeeting),
     finalize: (input: Omit<MeetingFinalize, "version">) => run((version) => finalizeMeeting(id, { version, ...input }), applyMeeting),
     /** PDF를 받아 내려받게 하고, 발급 이력을 새로 읽는다. */
     exportMaterial: (input: Omit<MeetingExportInput, "version">) =>

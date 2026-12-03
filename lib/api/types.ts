@@ -54,9 +54,7 @@ export type SchoolOverview = {
   login_id: string;
   school: School;
   accounts: Record<string, number>;
-  roster: { revision: string; row_count: number; uploaded_at: string };
 };
-export type StaffRoster = { revision: string; row_count: number; uploaded_at: string };
 
 export type ObservationCategory = "L" | "E" | "B" | "H" | "F" | "S";
 export type Observation = {
@@ -94,6 +92,66 @@ export type ObservationStudent = { grade: number; class_no: number; student_no: 
 export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
 export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string };
 export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+/** 감지 통계(GET /api/school-admin/observations/stats) */
+export type StatsCodeCount = { code: string; record_count?: number | null };
+export type ObservationStats = {
+  period: { from: string; to: string; bucket: "week" | "month" };
+  totals: { record_count?: number | null; student_count?: number | null };
+  series: { start: string; record_count?: number | null; student_count?: number | null }[];
+  domains: { code: string; record_count?: number | null; items: StatsCodeCount[] }[];
+  strengths: StatsCodeCount[];
+  groups: { record_count?: number | null; student_count?: number | null; school_id?: string | null; school_name?: string | null; grade?: number | null; class_no?: number | null }[];
+};
+export type ObservationStatsQuery = { from?: string | null; to?: string | null; bucket?: "week" | "month"; grade?: number | null; class_no?: number | null };
+
+/** 회의 후보(감지 학생): 학교 관리자가 학적별 감지 사유와 기존 회의를 본다 */
+export type CandidateReason = { source: "OBSERVATION_SIGNAL" | "CRISIS_ALERT"; id: string; label: string };
+export type MeetingCandidate = {
+  enrollment_id: string;
+  display_name: string;
+  grade: number;
+  class_no: number;
+  student_no: number;
+  reasons: CandidateReason[];
+  status: "WAITING" | "SCHEDULED" | "IN_SUPPORT";
+  meeting_id: string | null;
+  meeting_state: MeetingState | null;
+  strength_count: number;
+};
+export type MeetingCandidatePage = { students: MeetingCandidate[]; next_cursor: string | null };
+export type MeetingFromDetection = { source: CandidateReason["source"]; id: string };
+
+/** 회의 소집(일정·장소·참석자). 소집 version은 회의 자료 version과 별개다. */
+export type Convocation = {
+  meeting_id: string;
+  version: number;
+  state: "SCHEDULED" | "CANCELLED";
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  participant_ids: string[];
+  updated_at: string;
+};
+export type ConvocationInput = {
+  version: number;
+  review_signal_id?: string | null;
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  participant_ids: string[];
+};
+export type ConvocationNotice = {
+  id: string;
+  meeting_id: string;
+  version: number;
+  kind: "CONVOKED" | "UPDATED" | "CANCELLED";
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  recipient_count: number;
+};
+export type ParticipantCandidatePage = { candidates: { user_id: string }[]; next_cursor: string | null };
+
 export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
 export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
 
@@ -188,3 +246,107 @@ export type StudentRosterEntry = {
   previous_enrollment_id?: string | null;
 };
 export const STUDENT_ROSTER_MAX = 500;
+
+/** 교직원 역할·권한(서버). 역할은 권한 묶음과 학생 범위를 가지고, 계정에 지정한다. */
+export type StaffStudentScope = { academic_year: number; all_classes?: boolean; classes?: StudentListClass[] };
+export type StaffPermission = { permission: string; label: string; scope_type: "school" | "student_classes" };
+export type StaffPermissionCatalog = { enabled: boolean; academic_year: number; permissions: StaffPermission[] };
+export type StaffRole = {
+  id: string;
+  name: string;
+  permissions: string[];
+  scope: StaffStudentScope;
+  active: boolean;
+  version: number;
+  updated_at: string;
+  assigned_count: number | null;
+};
+export type StaffRoleInput = { name: string; permissions: string[]; scope?: StaffStudentScope; active?: boolean };
+export type StaffRoleUpdate = StaffRoleInput & { version: number };
+export type StaffPermissionOverride = { permission: string; effect: "ALLOW" | "DENY"; scope?: StaffStudentScope };
+/** 계정에 줄 역할. role_versions는 화면에서 본 역할 버전이라, 그 사이 역할이 바뀌면 서버가 거부한다. */
+export type StaffAccessSelection = {
+  role_ids?: string[];
+  role_versions?: Record<string, number> | null;
+  overrides?: StaffPermissionOverride[];
+};
+export type StaffAccess = {
+  user_id: string;
+  version: number;
+  role_ids: string[];
+  overrides: StaffPermissionOverride[];
+  roles: StaffRole[];
+};
+export type StaffAccessUpdate = StaffAccessSelection & { version: number };
+
+/** 명단 없이 한 명을 발급: 계정 정보 + 역할 */
+export type StaffProvisionInput = { account: AccountIssueRequest; access: StaffAccessSelection };
+export type StaffIssuedAccount = {
+  user_id: string;
+  login_id: string;
+  state: "PENDING";
+  activation_code: string;
+  expires_in: number;
+  duty_codes: string[];
+  access_version: number;
+};
+
+/** 명렬(XLSX) 미리보기: 계정은 만들지 않고, 줄마다 발급할 수 있는지와 추천 아이디를 알려 준다. */
+export type StaffImportError = { field: string; code: string; message: string };
+export type StaffImportRow = {
+  row_id: string;
+  row_number: number;
+  name: string;
+  email: string;
+  phone: string;
+  suggested_login_id: string;
+  selectable: boolean;
+  errors: StaffImportError[];
+};
+export type StaffImportPreview = { rows: StaffImportRow[]; row_count: number; selectable_count: number };
+export const STAFF_BATCH_MAX = 100;
+export type StaffBatchRow = { row_id: string; account: AccountIssueRequest; access: StaffAccessSelection };
+export type StaffBatchAccount = StaffIssuedAccount & { row_id: string };
+export type StaffBatchResult = {
+  batch_id: string;
+  state: "ISSUED";
+  issued_count: number;
+  accounts: StaffBatchAccount[];
+  result_expires_at: string;
+};
+
+/** 관찰 입력 양식(GET /api/observation-form) */
+export type ObservationItem = { code: string; label: string; example: string };
+export type ObservationDomain = { code: string; label: string; title: string; items: ObservationItem[] };
+export type FormOption = { code: string; label: string };
+export type ObservationForm = {
+  school_level: string;
+  domains: ObservationDomain[];
+  strengths: ObservationItem[];
+  intensities: FormOption[];
+  places: FormOption[];
+};
+export type ObservationIntensity = "LOW" | "MEDIUM" | "HIGH";
+export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "OTHER";
+export type ObservationRequest = {
+  student: ObservationStudent;
+  item_codes: string[];
+  strength_codes: string[];
+  intensity?: ObservationIntensity | null;
+  place?: ObservationPlace | null;
+  memo?: string;
+};
+export type ObservationResult = {
+  id: string;
+  item_codes: string[];
+  strength_codes: string[];
+  intensity: string | null;
+  place: string | null;
+  memo: string;
+  created_at: string;
+};
+
+/** 위기 알림(POST /api/me/crisis-alerts) */
+export type CrisisCode = "C01" | "C02" | "C03" | "C04" | "C05" | "C06" | "C07";
+export type CrisisAlertRequest = { request_id: string; student_id: string; crisis_code: CrisisCode; content: string };
+export type CrisisCreated = { id: string; state: "CREATED"; recipient_count?: number; routing_warning?: "NO_RECIPIENTS" | null };

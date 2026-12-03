@@ -15,8 +15,6 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
       return { title: "앱 기기 확인이 필요해요", message: "등록된 모바일 앱에서 기기 확인을 마친 로그인으로만 할 수 있는 작업이에요." };
     case "LOGIN_ID_UNAVAILABLE":
       return { title: "이미 쓰고 있는 아이디예요", message: "다른 아이디로 발급해 주세요." };
-    case "ROSTER_MATCH_REQUIRED":
-      return { title: "교직원 명단과 맞지 않아요", message: "이름·연락처가 올려 둔 교직원 명단과 일치해야 계정을 발급할 수 있어요. 명단을 먼저 확인해 주세요." };
     case "IDENTITY_ALREADY_ASSIGNED":
       return { title: "이미 계정이 있는 교직원이에요", message: "같은 교직원에게는 계정을 한 번만 발급할 수 있어요." };
     case "CLASS_ALREADY_ASSIGNED":
