@@ -41,6 +41,9 @@ export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>(
 const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
 export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
 export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
+/** 교사의 앱 기기를 해제한다(세션·미사용 코드도 폐기). 해제 뒤 교사가 새 휴대폰에서 다시 등록해야 한다. */
+export const resetStaffDevice = (userId: string) =>
+  post<{ user_id: string; device_registered: boolean }>(`/api/school-admin/devices/${encodeURIComponent(userId)}/reset`);
 export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
 
 /** 교직원 역할·권한(서버). 권한 목록은 서버가 정하고, 역할은 학교마다 만든다. */

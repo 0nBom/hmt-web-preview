@@ -45,8 +45,9 @@ export function StaffIssueForm({
   const gradeOk = /^[1-6]$/.test(homeroom.grade);
   const classOk = /^\d{1,2}$/.test(homeroom.class_no) && Number(homeroom.class_no) >= 1 && Number(homeroom.class_no) <= 50;
   const scopeOk = scope.every((r) => /^[1-6]$/.test(r.grade) && (r.class_no === "" || (/^\d{1,2}$/.test(r.class_no) && Number(r.class_no) >= 1 && Number(r.class_no) <= 50)));
-  const roleError = touched && roleIds.length === 0 ? "역할을 하나 이상 골라 주세요." : undefined;
-  const invalid = Object.values(errors).some(Boolean) || roleIds.length === 0 || (isHomeroom && !(gradeOk && classOk)) || !scopeOk;
+  // 역할은 나중에 정해도 된다(서버는 빈 역할을 받는다).
+  const roleError = undefined;
+  const invalid = Object.values(errors).some(Boolean) || (isHomeroom && !(gradeOk && classOk)) || !scopeOk;
   const field = (key: keyof typeof form) => ({
     value: form[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
@@ -59,19 +60,14 @@ export function StaffIssueForm({
   return (
     <Card className="p-[18px]">
       <h2 className="text-base font-bold text-ink">한 명 발급</h2>
-      <p className="mt-0.5 text-xs text-muted">이름·연락처·이메일을 입력하고 역할을 골라요. 교직원 명단은 필요 없어요.</p>
+      <p className="mt-0.5 text-xs text-muted">이름·연락처·이메일을 입력해요. 역할은 지금 고르거나 나중에 계정 목록에서 정해도 돼요. 교직원 명단은 필요 없어요.</p>
 
       {roles.length === 0 ? (
-        <div className="mt-4">
-          <Notice tone="warn" title="지정할 역할이 없어요">
-            먼저{" "}
-            <Link href="/school/roles" className="font-semibold underline">
-              역할·권한
-            </Link>
-            에서 역할을 먼저 만들어 주세요.
-          </Notice>
-        </div>
-      ) : (
+        <p className="mt-3 text-xs text-muted">
+          아직 만든 역할이 없어요. 역할 없이 먼저 발급하고, <Link href="/school/roles" className="font-semibold underline">역할·권한</Link>에서 역할을 만든 뒤 지정할 수 있어요.
+        </p>
+      ) : null}
+      {(
         <form
           noValidate
           className="mt-4 space-y-4"

@@ -9,8 +9,10 @@ import { describeError, type DescribedError } from "@/lib/school/errors";
 import { accessOf } from "./useSchoolIam";
 
 /** 미리보기 줄마다 관리자가 정하는 값: 발급 여부, 아이디, 역할 */
-export type BulkRow = { checked: boolean; login_id: string; role_ids: string[] };
+export type BulkRow = { checked: boolean; login_id: string; role_ids: string[]; homeroom: boolean; grade: string; class_no: string };
 type Step = "upload" | "review" | "done";
+
+const homeroomOk = (v: BulkRow) => /^[1-6]$/.test(v.grade) && /^\d{1,2}$/.test(v.class_no) && Number(v.class_no) >= 1 && Number(v.class_no) <= 50;
 
 /** 서버의 row_id를 요청 규칙(영문·숫자·_-, 64자 이하)에 맞춘다. */
 const rowKey = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) || "row";
@@ -49,7 +51,7 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
       for (const r of data.rows) {
         const pick = r.selectable && count < STAFF_BATCH_MAX;
         if (pick) count += 1;
-        next[r.row_id] = { checked: pick, login_id: r.suggested_login_id, role_ids: [] };
+        next[r.row_id] = { checked: pick, login_id: r.suggested_login_id, role_ids: [], homeroom: false, grade: "", class_no: "" };
       }
       setPreview(data);
       setRows(next);
@@ -76,7 +78,8 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
     if (!v?.checked) return undefined;
     if (!LOGIN_ID.test(v.login_id)) return "아이디는 영문·숫자·._- 3~64자예요.";
     if ((idCounts.get(v.login_id) ?? 0) > 1) return "같은 아이디가 또 있어요.";
-    if (v.role_ids.length === 0) return "역할을 골라 주세요.";
+    // 역할은 나중에 정해도 된다(서버는 빈 역할을 받는다).
+    if (v.homeroom && !homeroomOk(v)) return "담임이면 학년(1~6)과 반(1~50)을 적어 주세요.";
     return undefined;
   };
   const invalid = selected.some((r) => problem(r.row_id));
@@ -115,6 +118,10 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
         name: r.name.trim(),
         email: r.email.trim(),
         phone: normalizePhone(r.phone),
+        // 공식 담임 직무와 반은 역할 이름과 별개로 저장된다.
+        ...(rows[r.row_id].homeroom
+          ? { duty_codes: ["HOMEROOM" as const], grade: Number(rows[r.row_id].grade), class_no: Number(rows[r.row_id].class_no) }
+          : {}),
       },
       access: accessOf(roles, rows[r.row_id].role_ids),
     }));

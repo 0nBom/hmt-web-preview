@@ -52,14 +52,6 @@ export function StaffBulkIssue({
     }
   }
 
-  if (roles.length === 0) {
-    return (
-      <Notice tone="warn" title="지정할 역할이 없어요">
-        일괄 발급은 줄마다 역할을 지정해야 해요. 먼저 <a href="/school/roles" className="font-semibold underline">역할·권한</a>에서 역할을 만들어 주세요.
-      </Notice>
-    );
-  }
-
   if (b.step === "done" && b.result) {
     const r = b.result;
     const all = r.accounts.map((a) => `${a.login_id}\t${a.activation_code}`).join("\n");
@@ -121,13 +113,13 @@ export function StaffBulkIssue({
         </div>
 
         <div className="max-h-[520px] overflow-auto">
-          <table className="w-full min-w-[860px] border-collapse text-[13px]">
+          <table className="w-full min-w-[980px] border-collapse text-[13px]">
             <thead className="sticky top-0 z-10">
               <tr className="bg-th text-xs font-semibold text-muted">
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <input type="checkbox" aria-label="발급할 수 있는 줄 모두 선택" className="size-4 accent-brand" checked={checkedAll} onChange={(e) => b.toggleAll(e.target.checked)} />
                 </th>
-                {["줄", "이름", "이메일", "연락처", "아이디", "역할"].map((h) => (
+                {["줄", "이름", "이메일", "연락처", "아이디", "역할", "담임 반"].map((h) => (
                   <th key={h} scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">{h}</th>
                 ))}
               </tr>
@@ -173,11 +165,32 @@ export function StaffBulkIssue({
                           <Badge tone="danger">발급 불가</Badge>
                         )}
                       </td>
+                      <td className="px-3 py-2.5">
+                        {r.selectable ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs">
+                            <input
+                              type="checkbox"
+                              aria-label={`${r.row_number}번째 줄 담임`}
+                              className="size-4 accent-brand"
+                              disabled={!v.checked}
+                              checked={v.homeroom}
+                              onChange={(e) => b.patch(r.row_id, { homeroom: e.target.checked })}
+                            />
+                            담임
+                            {v.homeroom ? (
+                              <>
+                                <input aria-label={`${r.row_number}번째 줄 학년`} inputMode="numeric" maxLength={1} placeholder="학년" value={v.grade} onChange={(e) => b.patch(r.row_id, { grade: e.target.value })} className="h-8 w-12 rounded-[8px] border border-line bg-surface px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+                                <input aria-label={`${r.row_number}번째 줄 반`} inputMode="numeric" maxLength={2} placeholder="반" value={v.class_no} onChange={(e) => b.patch(r.row_id, { class_no: e.target.value })} className="h-8 w-12 rounded-[8px] border border-line bg-surface px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+                              </>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </td>
                     </tr>
                     {!r.selectable && r.errors.length > 0 ? (
                       <tr className="bg-danger-row">
                         <td />
-                        <td colSpan={6} className="px-3 pb-2 text-xs text-danger">
+                        <td colSpan={7} className="px-3 pb-2 text-xs text-danger">
                           {r.errors.map((e) => e.message).join(" · ")}
                         </td>
                       </tr>
@@ -185,13 +198,13 @@ export function StaffBulkIssue({
                     {problem ? (
                       <tr>
                         <td />
-                        <td colSpan={6} role="alert" className="px-3 pb-2 text-xs text-danger">{problem}</td>
+                        <td colSpan={7} role="alert" className="px-3 pb-2 text-xs text-danger">{problem}</td>
                       </tr>
                     ) : null}
                     {open === r.row_id && r.selectable ? (
                       <tr className="bg-brand-row">
                         <td />
-                        <td colSpan={6} className="px-3 pb-3">
+                        <td colSpan={7} className="px-3 pb-3">
                           <div className="max-w-[520px]">
                             <RoleCheckList roles={roles} labels={labels} value={v.role_ids} onChange={(ids) => b.patch(r.row_id, { role_ids: ids })} compact />
                           </div>

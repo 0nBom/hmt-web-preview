@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getAccounts, getDuties, getOverview, getStaffAccess, getStaffPermissions, getStaffRoles, listAllAccounts,
-  provisionStaff, reissueActivationCode, resumeAccount, saveStaffAccess, suspendAccount,
+  provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, saveStaffAccess, suspendAccount,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
-  AccountIssueRequest, AccountState, Duty, StaffAccess, StaffPermission, StaffRole,
+  AccountIssueRequest, AccountState, Duty, StaffAccess, StaffPermission, StaffPermissionOverride, StaffRole,
 } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
 import type { IssuedStaff, SchoolContext, StaffAccount } from "@/lib/school/types";
@@ -38,6 +38,7 @@ export function useSchoolIam() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedStaff | null>(null);
+  const [deviceReset, setDeviceReset] = useState<{ login_id: string; name: string } | null>(null);
   const [filter, setFilterState] = useState<AccountFilter>({ state: "", q: "" });
   const [truncated, setTruncated] = useState(false);
   const filterRef = useRef(filter);
@@ -144,6 +145,14 @@ export function useSchoolIam() {
         setIssued({ login_id: r.login_id, name: input.name, activation_code: r.activation_code, expires_in: r.expires_in });
       }),
     suspend: (userId: string) => mutate(() => suspendAccount(userId)),
+    /** 휴대폰을 바꾼 교사의 기기를 해제한다. 성공하면 안내용으로 계정을 기억한다. */
+    resetDevice: (a: { user_id: string; login_id: string; name: string | null }) =>
+      mutate(async () => {
+        await resetStaffDevice(a.user_id);
+        setDeviceReset({ login_id: a.login_id, name: a.name ?? "" });
+      }),
+    deviceReset,
+    dismissDeviceReset: useCallback(() => setDeviceReset(null), []),
     resume: (userId: string) => mutate(() => resumeAccount(userId)),
     reissueCode: (a: { user_id: string; login_id: string; name: string | null }) =>
       mutate(async () => {
@@ -152,8 +161,8 @@ export function useSchoolIam() {
       }),
     /** 계정의 현재 역할·개별 권한을 불러온다(역할 변경 창을 열 때). */
     loadAccess,
-    /** 역할만 바꾼다. 개별 권한(overrides)은 불러온 그대로 유지한다. */
-    saveAccess: (access: StaffAccess, roleIds: string[]) =>
-      mutate(() => saveStaffAccess(access.user_id, { ...accessOf(roles, roleIds), overrides: access.overrides, version: access.version })),
+    /** 역할과 개별 권한(overrides)을 함께 저장한다. */
+    saveAccess: (access: StaffAccess, roleIds: string[], overrides: StaffPermissionOverride[]) =>
+      mutate(() => saveStaffAccess(access.user_id, { ...accessOf(roles, roleIds), overrides, version: access.version })),
   };
 }

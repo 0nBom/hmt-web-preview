@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/Notice";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DescribedError } from "@/lib/school/errors";
 import { describeError } from "@/lib/school/errors";
-import type { StaffAccess, StaffRole } from "@/lib/api/types";
+import type { StaffAccess, StaffPermission, StaffPermissionOverride, StaffRole } from "@/lib/api/types";
 import type { StaffAccount } from "@/lib/school/types";
 import { RoleCheckList } from "./RoleCheckList";
 
@@ -19,6 +19,7 @@ export function StaffTable({
   roles,
   allRoles,
   labels,
+  permissions,
   busy,
   error,
   onLoadAccess,
@@ -26,6 +27,7 @@ export function StaffTable({
   onSuspend,
   onResume,
   onReissue,
+  onResetDevice,
   filter,
   truncated,
   onFilter,
@@ -36,14 +38,18 @@ export function StaffTable({
   /** 비활성 역할까지 모두(계정이 가진 역할 이름을 찾을 때) */
   allRoles: StaffRole[];
   labels: Record<string, string>;
+  /** 서버 권한 목록(개별 권한을 추가할 때 고른다) */
+  permissions: StaffPermission[];
   busy: boolean;
   error: DescribedError | null;
   onLoadAccess: (userId: string) => Promise<StaffAccess>;
   /** 저장에 성공하면 true */
-  onSaveAccess: (access: StaffAccess, roleIds: string[]) => Promise<boolean>;
+  onSaveAccess: (access: StaffAccess, roleIds: string[], overrides: StaffPermissionOverride[]) => Promise<boolean>;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
   onReissue: (account: StaffAccount) => void;
+  /** 휴대폰을 바꾼 교사의 기기를 해제한다 */
+  onResetDevice: (account: StaffAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
@@ -108,6 +114,17 @@ export function StaffTable({
                               정지
                             </Button>
                           ) : null}
+                          {a.state === "ACTIVE" ? (
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => {
+                                if (window.confirm(`${a.name ?? a.login_id} 선생님의 등록된 기기를 해제할까요?\n로그인이 풀리고, 새 휴대폰에서 다시 등록해야 해요.`)) onResetDevice(a);
+                              }}
+                            >
+                              기기 초기화
+                            </Button>
+                          ) : null}
                           {a.state === "SUSPENDED" ? (
                             <Button size="sm" disabled={busy} onClick={() => onResume(a.user_id)}>
                               재개
@@ -124,6 +141,7 @@ export function StaffTable({
                             roles={roles}
                             allRoles={allRoles}
                             labels={labels}
+                            permissions={permissions}
                             busy={busy}
                             error={error}
                             onLoad={onLoadAccess}
@@ -150,6 +168,7 @@ function AccessEditor({
   roles,
   allRoles,
   labels,
+  permissions,
   busy,
   error,
   onLoad,
@@ -160,15 +179,18 @@ function AccessEditor({
   roles: StaffRole[];
   allRoles: StaffRole[];
   labels: Record<string, string>;
+  permissions: StaffPermission[];
   busy: boolean;
   error: DescribedError | null;
   onLoad: (userId: string) => Promise<StaffAccess>;
-  onSave: (access: StaffAccess, roleIds: string[]) => Promise<boolean>;
+  onSave: (access: StaffAccess, roleIds: string[], overrides: StaffPermissionOverride[]) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [access, setAccess] = useState<StaffAccess | null>(null);
   const [loadError, setLoadError] = useState<DescribedError | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
+  const [overrides, setOverrides] = useState<StaffPermissionOverride[]>([]);
+  const [adding, setAdding] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -177,6 +199,7 @@ function AccessEditor({
         if (!alive) return;
         setAccess(a);
         setDraft(a.role_ids);
+        setOverrides(a.overrides);
       },
       (e) => alive && setLoadError(describeError(e)),
     );
@@ -191,25 +214,67 @@ function AccessEditor({
   // 지금 지정돼 있지만 비활성인 역할도 목록에 보여, 실수로 빠지지 않게 한다.
   const inactive = allRoles.filter((r) => !r.active && access.role_ids.includes(r.id));
   const options = [...roles, ...inactive];
-  const dirty = draft.length !== access.role_ids.length || draft.some((id) => !access.role_ids.includes(id));
+  const sameOverrides = JSON.stringify(overrides) === JSON.stringify(access.overrides);
+  const dirty = draft.length !== access.role_ids.length || draft.some((id) => !access.role_ids.includes(id)) || !sameOverrides;
+  const scopeText = (o: StaffPermissionOverride) =>
+    o.scope?.all_classes ? "전체 학급" : o.scope?.classes?.length ? o.scope.classes.map((c) => `${c.grade}학년${c.class_no ? ` ${c.class_no}반` : " 전체"}`).join(", ") : "학교 전체";
+  // 학급 범위가 필요한 권한은 여기서 새로 추가하지 않는다(이미 있는 것은 허용·거부 전환과 삭제만).
+  const addable = permissions.filter((p) => p.scope_type === "school" && !overrides.some((o) => o.permission === p.permission));
 
   return (
     <div className="max-w-[560px] space-y-3">
       <RoleCheckList roles={options} labels={labels} value={draft} onChange={setDraft} disabled={busy} />
       {inactive.length > 0 ? <p className="text-xs text-muted">비활성 역할: {inactive.map((r) => r.name).join(", ")}</p> : null}
-      {access.overrides.length > 0 ? (
-        <p className="text-xs text-muted">이 계정에는 역할과 별개로 지정된 개별 권한 {access.overrides.length}개가 있어요. 그대로 유지돼요.</p>
-      ) : null}
+      <div className="space-y-2 rounded-[12px] border border-line bg-surface px-3.5 py-3">
+        <p className="text-[13px] font-semibold text-ink">개별 권한 <span className="font-normal text-muted">(역할과 별개로 이 계정만 허용·거부)</span></p>
+        {overrides.length === 0 ? <p className="text-xs text-muted">지정된 개별 권한이 없어요.</p> : null}
+        <ul className="space-y-1.5">
+          {overrides.map((o) => (
+            <li key={o.permission} className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge tone={o.effect === "ALLOW" ? "lime" : "danger"}>{o.effect === "ALLOW" ? "허용" : "거부"}</Badge>
+              <span className="font-semibold text-ink">{labels[o.permission] ?? o.permission}</span>
+              <span className="text-muted">{scopeText(o)}</span>
+              <Button size="sm" disabled={busy} onClick={() => setOverrides((all) => all.map((x) => (x.permission === o.permission ? { ...x, effect: x.effect === "ALLOW" ? "DENY" : "ALLOW" } : x)))}>
+                {o.effect === "ALLOW" ? "거부로 바꾸기" : "허용으로 바꾸기"}
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => setOverrides((all) => all.filter((x) => x.permission !== o.permission))}>삭제</Button>
+            </li>
+          ))}
+        </ul>
+        {addable.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="추가할 개별 권한" value={adding} disabled={busy} onChange={(e) => setAdding(e.target.value)} className="h-9 rounded-[9px] border border-line bg-surface px-2 text-xs text-ink">
+              <option value="">권한 고르기</option>
+              {addable.map((p) => (
+                <option key={p.permission} value={p.permission}>{p.label}</option>
+              ))}
+            </select>
+            {(["ALLOW", "DENY"] as const).map((effect) => (
+              <Button key={effect} size="sm" disabled={busy || !adding} onClick={() => { setOverrides((all) => [...all, { permission: adding, effect }]); setAdding(""); }}>
+                {effect === "ALLOW" ? "허용 추가" : "거부 추가"}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
       <div className="flex gap-2">
         <Button
           variant="primary"
           disabled={busy || !dirty}
           onClick={async () => {
-            if (await onSave(access, draft)) onClose();
+            if (await onSave(access, draft, overrides)) {
+              // 저장된 결과를 서버에서 다시 읽어 화면에 반영한다.
+              const fresh = await onLoad(account.user_id).catch(() => null);
+              if (fresh) {
+                setAccess(fresh);
+                setDraft(fresh.role_ids);
+                setOverrides(fresh.overrides);
+              } else onClose();
+            }
           }}
         >
-          {busy ? "저장하는 중…" : "역할 저장"}
+          {busy ? "저장하는 중…" : "저장"}
         </Button>
         <Button disabled={busy} onClick={onClose}>취소</Button>
       </div>

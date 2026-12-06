@@ -111,11 +111,18 @@ export function StaffView() {
                 onClose={s.dismissIssued}
               />
             ) : null}
+            {s.deviceReset ? (
+              <Notice tone="success" title="기기를 해제했어요">
+                {`${s.deviceReset.name || s.deviceReset.login_id} 선생님의 로그인이 풀렸어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요. 등록 코드가 필요하면 '코드 재발급'을 쓰세요.`}
+                <button type="button" onClick={s.dismissDeviceReset} className="ml-2 font-semibold underline">닫기</button>
+              </Notice>
+            ) : null}
             <StaffTable
               staff={s.staff}
               roles={s.roles}
               allRoles={s.allRoles}
               labels={labels}
+              permissions={s.permissions}
               busy={s.busy}
               error={s.error}
               onLoadAccess={s.loadAccess}
@@ -123,6 +130,7 @@ export function StaffView() {
               onSuspend={s.suspend}
               onResume={s.resume}
               onReissue={s.reissueCode}
+              onResetDevice={s.resetDevice}
               filter={s.filter}
               truncated={s.truncated}
               onFilter={s.setFilter}
