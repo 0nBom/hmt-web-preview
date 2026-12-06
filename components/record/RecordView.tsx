@@ -49,15 +49,21 @@ export function RecordView() {
   const activeDomain = form?.domains.find((d) => d.code === (domain ?? form.domains[0]?.code));
   const whoOk = [num(who.grade) >= 1 && num(who.grade) <= 6, num(who.classNo) >= 1, num(who.studentNo) >= 1, who.name.trim().length > 0].every(Boolean);
   const recordOk = items.length + strengths.length > 0;
+  const noRecipients = crisisResult?.routing_warning === "NO_RECIPIENTS" || crisisResult?.recipient_count === 0;
   const picks = useMemo(() => (students.status === "ready" ? students.students : []), [students]);
 
   const toggle = (list: string[], set: (v: string[]) => void, code: string) =>
     set(list.includes(code) ? list.filter((c) => c !== code) : [...list, code]);
 
+  // 서버 학생 목록에는 학년·반·번호가 없어서(StudentSummary: id·reference·이름), 한 번 입력한 번호를 학생별로 기억해 다시 고를 때 채운다.
+  const known = useRef(new Map<string, Pick<Who, "grade" | "classNo" | "studentNo">>());
+
   const pickStudent = (id: string) => {
     const s = picks.find((p) => p.id === id);
     setStudentId(s?.id ?? null);
-    if (s) setWho((w) => ({ ...w, name: s.display_name }));
+    if (!s) return;
+    const saved = known.current.get(s.id);
+    setWho((w) => ({ ...w, name: s.display_name, ...(saved ?? {}) }));
   };
 
   const reset = () => {
@@ -148,16 +154,16 @@ export function RecordView() {
               {([["grade", "학년"], ["classNo", "반"], ["studentNo", "번호"]] as const).map(([k, label]) => (
                 <label key={k} className="block text-[13px] font-semibold text-ink-2">
                   {label}
-                  <input inputMode="numeric" value={who[k]} onChange={(e) => { setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) }); setStudentId(null); }} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+                  <input inputMode="numeric" value={who[k]} onChange={(e) => setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
                 </label>
               ))}
             </div>
             <label className="block text-[13px] font-semibold text-ink-2">
               이름
-              <input value={who.name} maxLength={100} onChange={(e) => { setWho({ ...who, name: e.target.value }); setStudentId(null); }} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+              <input value={who.name} maxLength={100} readOnly={studentId !== null} onChange={(e) => setWho({ ...who, name: e.target.value })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
             </label>
             <Notice>관찰 기록은 평가·징계·성적에 쓰이지 않고, 입력 건수는 업무평가에 쓰이지 않아요.</Notice>
-            <Button variant="primary" disabled={!whoOk || !form} onClick={() => { reset(); setStep("form"); }}>
+            <Button variant="primary" disabled={!whoOk || !form} onClick={() => { if (studentId) known.current.set(studentId, { grade: who.grade, classNo: who.classNo, studentNo: who.studentNo }); reset(); setStep("form"); }}>
               {form ? "다음" : "양식을 불러오는 중…"}
             </Button>
             {formError ? (
@@ -253,6 +259,9 @@ export function RecordView() {
             )}
 
             {err ? <Notice tone="error" title={err.title}>{err.message}</Notice> : null}
+            {items.length + strengths.length > 0 || memo ? (
+              <button type="button" onClick={() => { reset(); }} className="text-xs font-semibold text-muted underline">작성 중인 내용 지우기</button>
+            ) : null}
           </>
         ) : null}
 
@@ -296,13 +305,20 @@ export function RecordView() {
         {step === "crisisSent" ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger"><Check aria-hidden className="size-7" /></span>
-            <h1 className="text-xl font-bold text-ink">담당 교직원에게 알렸어요</h1>
-            {crisisResult?.routing_warning === "NO_RECIPIENTS" ? (
-              <Notice tone="error" title="받을 담당자가 없어요">이 위기 유형에 지정된 담당 직무가 없어요. 학교 관리자나 관리자에게 직접 알려 주세요.</Notice>
+            {noRecipients ? (
+              <>
+                <h1 className="text-xl font-bold text-ink">신고를 접수했어요</h1>
+                <Notice tone="error" title="알림을 받을 담당자가 없어요">이 위기 유형에 지정된 담당 직무가 없어서 아무에게도 알림이 가지 않았어요. 학교 관리자나 담당 교직원에게 직접 알려 주세요.</Notice>
+              </>
             ) : (
-              <p className="text-[13px] text-muted">{crisisResult?.recipient_count ?? 0}명에게 전달됐어요. 학생 곁에서 안전을 먼저 확인해 주세요.</p>
+              <>
+                <h1 className="text-xl font-bold text-ink">신고를 접수했어요</h1>
+                <p className="text-[13px] leading-5 text-muted">
+                  알림 대상은 {crisisResult?.recipient_count ?? 0}명이에요. 담당자가 확인했는지는 이 화면에서 알 수 없어요. 학생 곁에서 안전을 먼저 확인해 주세요.
+                </p>
+              </>
             )}
-            <Button className="mt-4 w-full" onClick={() => { reset(); setStep("form"); }}>기록으로 돌아가기</Button>
+            <Button className="mt-4 w-full" onClick={() => { setCrisisCode(null); setCrisisText(""); setCrisisResult(null); setErr(null); crisisIdRef.current = null; setStep("form"); }}>기록으로 돌아가기</Button>
           </div>
         ) : null}
       </main>
