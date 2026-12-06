@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudentRoster, getOverview } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { STUDENT_ROSTER_MAX, type StudentRosterEntry } from "@/lib/api/types";
@@ -9,8 +9,8 @@ import { FileReadError, readTable } from "@/lib/roster/xlsx";
 import { parseStudents, parseTable, type ParseResult } from "@/lib/roster/students";
 
 export type Source = "file" | "text";
-type FileParsed = ParseResult & { ignoredColumns: number };
-const EMPTY: FileParsed = { students: [], errors: [], ignoredColumns: 0 };
+type FileParsed = ParseResult & { ignoredColumns: number; used: string[] };
+const EMPTY: FileParsed = { students: [], errors: [], ignoredColumns: 0, used: [] };
 
 /** 한국 학년도는 3월에 시작한다(1·2월은 전 학년도). 날짜는 렌더가 아니라 이벤트·효과 안에서만 읽는다. */
 export const currentSchoolYear = () => {
@@ -35,8 +35,11 @@ export function useStudentRoster() {
   const [error, setError] = useState<DescribedError | null>(null);
   const [sent, setSent] = useState(0);
   const [done, setDone] = useState<number | null>(null);
-  // 같은 학생에게는 다시 보내도 같은 student_id를 쓴다(재시도해도 중복 등록되지 않게).
+  // 같은 학생에게는 다시 보내도 같은 student_id·valid_from을 쓴다(재시도해도 중복 등록되지 않게).
+  // 파일을 다시 고르거나 입력을 고쳐도 비우지 않고, 등록이 끝났을 때만 비운다.
   const ids = useRef(new Map<string, string>());
+  const validFromRef = useRef<string | null>(null);
+  const yearRef = useRef("");
   const seq = useRef(0);
 
   const textParsed = useMemo(() => parseStudents(text), [text]);
@@ -50,8 +53,29 @@ export function useStudentRoster() {
     setError(null);
     setSent(0);
     setConfirmed(false);
-    ids.current = new Map();
   };
+
+  // 학년도 기본값은 올해(3월 시작). 날짜는 렌더가 아니라 마운트 뒤에 한 번만 정한다.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (yearRef.current === "") {
+        yearRef.current = String(currentSchoolYear());
+        setYear(yearRef.current);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  /** 학년도를 바꾸면 이어 올리던 진행 상태를 처음부터 다시 시작한다. 함수 모양은 렌더마다 같다. */
+  const changeYear = useCallback((v: string) => {
+    if (v !== yearRef.current) {
+      setSent(0);
+      setConfirmed(false);
+      setDone(null);
+    }
+    yearRef.current = v;
+    setYear(v);
+  }, []);
 
   const choose = useCallback(async (next: File | null) => {
     const id = ++seq.current;
@@ -62,7 +86,6 @@ export function useStudentRoster() {
     setError(null);
     setSent(0);
     setConfirmed(false);
-    ids.current = new Map();
     if (!next) return;
     if (next.size > MAX_ROSTER_BYTES) {
       setFileError("파일은 1 MiB 이하여야 해요.");
@@ -89,7 +112,7 @@ export function useStudentRoster() {
     setDone(null);
     try {
       const { school } = await getOverview();
-      const validFrom = new Date().toISOString();
+      const validFrom = (validFromRef.current ??= new Date().toISOString());
       const entries: StudentRosterEntry[] = active.students.map((s) => {
         const key = `${yearNo}-${s.grade}-${s.class_no}-${s.student_no}`;
         let studentId = ids.current.get(key);
@@ -97,7 +120,7 @@ export function useStudentRoster() {
           studentId = crypto.randomUUID();
           ids.current.set(key, studentId);
         }
-        return { student_id: studentId, school_id: school.school_id, academic_year: yearNo, grade: s.grade, class_no: s.class_no, student_no: s.student_no, valid_from: validFrom };
+        return { student_id: studentId, school_id: school.school_id, academic_year: yearNo, grade: s.grade, class_no: s.class_no, student_no: s.student_no, ...(s.name ? { name: s.name } : {}), valid_from: validFrom };
       });
       for (let at = sent; at < entries.length; at += STUDENT_ROSTER_MAX) {
         const chunk = entries.slice(at, at + STUDENT_ROSTER_MAX);
@@ -111,6 +134,7 @@ export function useStudentRoster() {
       setFile(null);
       setFileParsed(EMPTY);
       ids.current = new Map();
+      validFromRef.current = null;
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -129,9 +153,9 @@ export function useStudentRoster() {
 
   return {
     source, setSource: (s: Source) => { setSource(s); resetResult(); },
-    file, choose, fileError, reading, ignoredColumns: fileParsed.ignoredColumns,
+    file, choose, fileError, reading, ignoredColumns: fileParsed.ignoredColumns, usedColumns: fileParsed.used,
     text, setText: (v: string) => { setText(v); setDone(null); setSent(0); setConfirmed(false); },
-    year, setYear: (v: string) => { if (v !== year) { setSent(0); setConfirmed(false); setDone(null); } setYear(v); }, yearError, hasYear: !Number.isNaN(yearNo),
+    year, setYear: changeYear, yearError, hasYear: !Number.isNaN(yearNo),
     confirmed, setConfirmed, active, classes, ready, busy, error, sent, done, submit,
   };
 }

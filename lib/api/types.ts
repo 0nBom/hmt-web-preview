@@ -242,6 +242,8 @@ export type StudentRosterEntry = {
   grade: number;
   class_no: number;
   student_no: number;
+  /** 선택. 보내면 서버가 같은 학생 재전송 때 이름이 다른지 검사한다(다르면 409). */
+  name?: string;
   valid_from: string;
   previous_enrollment_id?: string | null;
 };
