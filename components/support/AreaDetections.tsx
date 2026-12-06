@@ -10,7 +10,7 @@ const SEGMENTS = [
 ] as const;
 
 /** 영역별 관찰 건수(서버 집계)와 확정된 회의의 지원 단계 분포(현재 기준) */
-export function AreaDetections({ areas, levels }: { areas: { code: Area; count: number }[]; levels: Record<SupportLevel, number> }) {
+export function AreaDetections({ areas, levels, levelsUnavailable = false }: { areas: { code: Area; count: number }[]; levels: Record<SupportLevel, number>; levelsUnavailable?: boolean }) {
   const max = Math.max(1, ...areas.map((a) => a.count));
   const total = SEGMENTS.reduce((n, s) => n + levels[s.level], 0);
   const summary = SEGMENTS.map((s) => `${SUPPORT_LEVEL_LABEL[s.level]} ${levels[s.level]}건`).join(", ");
@@ -30,18 +30,24 @@ export function AreaDetections({ areas, levels }: { areas: { code: Area; count: 
       </ul>
       <div className="mx-[18px] mt-4 border-t border-line-soft pb-4 pt-2">
         <p className="text-[13px] text-ink-2">지원 단계 분포 (확정된 회의)</p>
-        <div role="img" aria-label={summary} className="mt-2 flex h-3.5 overflow-hidden rounded-full bg-chip">
-          {SEGMENTS.map((s) => (
-            <div key={s.level} className={s.color} style={{ width: `${total ? (levels[s.level] / total) * 100 : 0}%` }} />
-          ))}
-        </div>
-        <p className="mt-1.5 flex flex-wrap gap-x-4 text-xs text-muted">
-          {SEGMENTS.map((s) => (
-            <span key={s.level}>
-              {SUPPORT_LEVEL_LABEL[s.level]} {levels[s.level]}
-            </span>
-          ))}
-        </p>
+        {levelsUnavailable ? (
+          <p className="mt-2 text-xs text-muted">회의 목록을 불러오지 못해 표시할 수 없어요.</p>
+        ) : (
+          <>
+            <div role="img" aria-label={summary} className="mt-2 flex h-3.5 overflow-hidden rounded-full bg-chip">
+              {SEGMENTS.map((s) => (
+                <div key={s.level} className={s.color} style={{ width: `${total ? (levels[s.level] / total) * 100 : 0}%` }} />
+              ))}
+            </div>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 text-xs text-muted">
+              {SEGMENTS.map((s) => (
+                <span key={s.level}>
+                  {SUPPORT_LEVEL_LABEL[s.level]} {levels[s.level]}
+                </span>
+              ))}
+            </p>
+          </>
+        )}
       </div>
     </Card>
   );

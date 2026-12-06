@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAccounts, getMe, getMeetingGrants, getMeetingPolicy, saveMeetingGrants, saveMeetingPolicy } from "@/lib/api/endpoints";
+import { getAccounts, getMe, listAllAccounts, getMeetingGrants, getMeetingPolicy, saveMeetingGrants, saveMeetingPolicy } from "@/lib/api/endpoints";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import type { MeetingPolicy } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
@@ -32,7 +32,7 @@ export function useMeetingSettings() {
     setStatus("loading");
     setLoadError(null);
     try {
-      const [p, g, accounts, me] = await Promise.all([getMeetingPolicy(), getMeetingGrants(), getAccounts({ limit: 100 }), getMe()]);
+      const [p, g, accounts, me] = await Promise.all([getMeetingPolicy(), getMeetingGrants(), listAllAccounts((after) => getAccounts({ after, limit: 100 })), getMe()]);
       if (id !== seq.current) return;
       const byUser: Record<string, string[]> = {};
       for (const grant of g.grants) (byUser[grant.user_id] ??= []).push(grant.permission);

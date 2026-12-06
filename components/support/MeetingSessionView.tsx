@@ -123,7 +123,12 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
         </div>
       </div>
 
-      {s.actionError ? <Notice tone="error" title={s.actionError.title}>{s.actionError.message}</Notice> : null}
+      {s.actionError ? (
+        <Notice tone="error" title={s.actionError.title}>
+          {s.actionError.message}
+          {s.opinionSaved ? "\n의견은 이미 저장됐어요(새 버전 반영). 다시 누르면 확정만 이어서 해요." : ""}
+        </Notice>
+      ) : null}
       {done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">

@@ -26,6 +26,8 @@ const heading = "text-[15px] font-bold leading-[21px] text-brand-dark";
 
 /** 회의자료·회의 설정 화면: 자동으로 모은 자료를 고치기 전에 확인하고, 일정과 참석자를 정해 소집한다. */
 export function MeetingDetailView({ id }: { id: string }) {
+  // 사진을 붙이면 회의 version이 바뀌어 Body가 새로 그려지므로, 안내 문구는 그 바깥에서 들고 있는다.
+  const [photoNote, setPhotoNote] = useState(false);
   const s = useMeeting(id);
   const paths = useSupportPaths();
   return (
@@ -40,18 +42,17 @@ export function MeetingDetailView({ id }: { id: string }) {
           <Button onClick={s.reload}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" && s.meeting ? <Body key={`${s.meeting.id}-${s.meeting.version}`} s={s} meeting={s.meeting} /> : null}
+      {s.status === "ready" && s.meeting ? <Body key={`${s.meeting.id}-${s.meeting.version}`} s={s} meeting={s.meeting} photoNote={photoNote} setPhotoNote={setPhotoNote} /> : null}
     </>
   );
 }
 
-function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeting }) {
+function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof useMeeting>; meeting: Meeting; photoNote: boolean; setPhotoNote: (v: boolean) => void }) {
   const paths = useSupportPaths();
   const done = meeting.state === "FINALIZED";
   const [includeMemo, setIncludeMemo] = useState(false);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [caption, setCaption] = useState("");
-  const [photoNote, setPhotoNote] = useState(false);
   const out = (kind: "PDF" | "PRINT") => void s.exportMaterial({ kind, include_memo: includeMemo, include_photos: includePhotos });
   const hasDecision = meeting.conclusion.trim() !== "" || meeting.support_plan.trim() !== "";
 
@@ -67,7 +68,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
         </div>
         <div className="flex gap-2">
           <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => out("PDF")}>PDF로 저장</Button>
-          <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => out("PRINT")}>인쇄</Button>
+          <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => out("PRINT")}>인쇄용 PDF 받기</Button>
           {!done ? (
             <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => void s.refresh()}>다시 생성</Button>
           ) : null}

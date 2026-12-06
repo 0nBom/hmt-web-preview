@@ -27,18 +27,22 @@ export function DetectionsView() {
 
   const ready = s.status === "ready";
   const dash = (text: string) => (ready ? text : "-");
-  const selected = s.candidates.find((c) => c.enrollment_id === picked) ?? s.candidates[0] ?? null;
+  // 학년을 고르면 통계뿐 아니라 인원 카드와 학생 목록에도 같은 학년만 보인다. 위기 알림은 학년과 상관없이 위에 보인다.
+  const list = useMemo(() => (s.grade === null ? s.candidates : s.candidates.filter((c) => c.grade === s.grade)), [s.candidates, s.grade]);
+  // 통계 API는 1~6학년을 받는다. 학교급을 알 수 없으므로 1~6학년과 실제 학생이 있는 학년을 보여 준다.
+  const gradeOptions = useMemo(() => [...new Set([1, 2, 3, 4, 5, 6, ...s.candidates.map((c) => c.grade)])].sort((a, b) => a - b), [s.candidates]);
+  const selected = list.find((c) => c.enrollment_id === picked) ?? list[0] ?? null;
   const isCrisis = (r: CandidateReason) => r.source === "CRISIS_ALERT";
   const crisisStudent = s.candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
   const crisisReason = crisisStudent?.reasons.find(isCrisis) ?? null;
 
   const counts = useMemo(
     () => ({
-      waiting: s.candidates.filter((c) => c.status === "WAITING").length,
-      support: s.candidates.filter((c) => c.status === "IN_SUPPORT").length,
-      crisis: s.candidates.filter((c) => c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
+      waiting: list.filter((c) => c.status === "WAITING").length,
+      support: list.filter((c) => c.status === "IN_SUPPORT").length,
+      crisis: list.filter((c) => c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
     }),
-    [s.candidates],
+    [list],
   );
   const areas = useMemo(
     () => AREAS.map((code) => ({ code, count: s.stats?.domains.find((d) => d.code === code)?.record_count ?? 0 })),
@@ -72,7 +76,7 @@ export function DetectionsView() {
             <label htmlFor="grade" className="ml-2">학년</label>
             <select id="grade" className={selectClass} value={s.grade ?? ""} onChange={(e) => s.setGrade(e.target.value ? Number(e.target.value) : null)}>
               <option value="">전체</option>
-              {[1, 2, 3].map((g) => (
+              {gradeOptions.map((g) => (
                 <option key={g} value={g}>{g}학년</option>
               ))}
             </select>
@@ -93,6 +97,11 @@ export function DetectionsView() {
 
       {ready ? (
         <>
+          {s.meetingsFailed ? (
+            <Notice tone="warn" title="회의 목록을 불러오지 못했어요">
+              지원 단계 분포는 회의 목록이 있어야 셀 수 있어서 표시하지 않았어요. 화면을 새로 고쳐 다시 시도해 주세요.
+            </Notice>
+          ) : null}
           {s.statsError ? (
             <Notice tone="warn" title="기간별 관찰 통계를 불러오지 못했어요">
               {s.statsError.message} 감지 학생 목록은 그대로 볼 수 있어요.
@@ -116,20 +125,20 @@ export function DetectionsView() {
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="감지 학생" value={dash(`${s.candidates.length}명`)} />
+            <StatCard label="검토 후보 학생" value={dash(`${list.length}명`)} />
             <StatCard label="회의 대기" value={dash(`${counts.waiting}명`)} tone="danger" />
             <StatCard label="지원 중 (선별·집중)" value={dash(`${counts.support}명`)} tone="warn" />
             <StatCard label="위기 알림 학생" value={dash(`${counts.crisis}명`)} tone="danger" />
           </div>
 
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
-            <MonthlyDetections stats={s.stats} />
-            <AreaDetections areas={areas} levels={levels} />
+            <MonthlyDetections stats={s.stats} failed={Boolean(s.statsError)} />
+            <AreaDetections areas={areas} levels={levels} levelsUnavailable={s.meetingsFailed} />
           </div>
 
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_425px]">
             <DetectedStudentTable
-              students={s.candidates}
+              students={list}
               selectedId={selected?.enrollment_id ?? null}
               onSelect={setPicked}
               startingKey={startingKey}

@@ -27,7 +27,9 @@ export function MeetingsView() {
   const shown = useMemo(() => {
     const q = query.trim();
     const start = (m: MeetingSummary) => s.convocations[m.id]?.starts_at ?? "";
-    const list = s.meetings.filter((m) => (tab === "upcoming" ? m.state === "DRAFT" : m.state === "FINALIZED") && (!q || m.title.includes(q)));
+    // 확정됐거나 소집이 취소된 회의는 "지난 회의"에 둔다. 아직 읽지 못한 소집은 예정으로 본다.
+    const done = (m: MeetingSummary) => m.state === "FINALIZED" || s.convocations[m.id]?.state === "CANCELLED";
+    const list = s.meetings.filter((m) => (tab === "upcoming" ? !done(m) : done(m)) && (!q || m.title.includes(q)));
     // 예정은 가까운 일정부터(일정 없는 회의는 맨 뒤), 지난 회의는 최근에 만든 순.
     return tab === "upcoming"
       ? list.sort((a, b) => (start(a) || "9").localeCompare(start(b) || "9"))
@@ -107,10 +109,14 @@ export function MeetingsView() {
               <tbody>
                 {shown.map((m) => {
                   const c = s.convocations[m.id];
+                  const failedConv = Boolean(s.failed[m.id]);
                   return (
                     <tr key={m.id} className="border-t border-line-soft">
                       <th scope="row" className="px-4 py-3 text-left align-middle">
-                        <span className="block text-sm font-semibold text-ink">{c ? whenLabel(c.starts_at) : c === undefined ? "…" : "일정 미정"}</span>
+                        <span className="block text-sm font-semibold text-ink">{c ? whenLabel(c.starts_at) : failedConv ? "일정을 못 읽었어요" : c === undefined ? "…" : "일정 미정"}</span>
+                        {failedConv ? (
+                          <button type="button" onClick={() => void s.retryConvocation(m.id)} className="text-xs font-semibold text-brand underline-offset-2 hover:underline">다시 읽기</button>
+                        ) : null}
                         <span className="block text-xs font-normal text-muted">{c?.location ?? ""}</span>
                       </th>
                       <td className="px-3 py-3 align-middle">
@@ -123,7 +129,7 @@ export function MeetingsView() {
                         ) : c?.state === "CANCELLED" ? (
                           <Badge tone="danger">소집 취소</Badge>
                         ) : (
-                          <Badge tone="info">{c ? "예정" : "초안"}</Badge>
+                          <Badge tone="info">{c ? "예정" : failedConv ? "확인 필요" : "초안"}</Badge>
                         )}
                       </td>
                       <td className="px-3 py-3 align-middle text-ink-2">{attendees(c)}</td>
