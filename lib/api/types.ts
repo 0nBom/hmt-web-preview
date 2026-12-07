@@ -362,3 +362,11 @@ export type ObservationResult = {
 export type CrisisCode = "C01" | "C02" | "C03" | "C04" | "C05" | "C06" | "C07";
 export type CrisisAlertRequest = { request_id: string; student_id: string; crisis_code: CrisisCode; content: string };
 export type CrisisCreated = { id: string; state: "CREATED"; recipient_count?: number; routing_warning?: "NO_RECIPIENTS" | null };
+
+/** 학교의 사례회의 후보 감지 기준(GET/PUT /api/school-admin/meeting-candidates/criteria) */
+export type MeetingCandidateCriteria = {
+  match_by: "DOMAIN" | "ITEM";
+  min_authors: number;
+  window_days: number;
+  crisis_immediate: boolean;
+};

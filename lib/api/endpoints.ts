@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -174,3 +174,9 @@ export async function listAllAccounts(
   }
   return { accounts, truncated: true };
 }
+
+/** 사례회의 후보 감지 기준 */
+export const getCandidateCriteria = (signal?: AbortSignal) =>
+  get<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", undefined, signal);
+export const saveCandidateCriteria = (input: MeetingCandidateCriteria) =>
+  put<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", input);

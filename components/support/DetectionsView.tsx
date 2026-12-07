@@ -10,6 +10,7 @@ import { useDetections } from "@/hooks/useDetections";
 import type { CandidateReason, SupportLevel } from "@/lib/api/types";
 import { AREAS, PERIODS, type PeriodId } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
+import { CriteriaCard } from "./CriteriaCard";
 import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
@@ -130,6 +131,8 @@ export function DetectionsView() {
             <StatCard label="지원 중 (선별·집중)" value={dash(`${counts.support}명`)} tone="warn" />
             <StatCard label="위기 알림 학생" value={dash(`${counts.crisis}명`)} tone="danger" />
           </div>
+
+          {paths.detections === "/school/stats" ? <CriteriaCard /> : null}
 
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
             <MonthlyDetections stats={s.stats} failed={Boolean(s.statsError)} />
