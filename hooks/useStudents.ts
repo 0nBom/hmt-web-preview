@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getStudents } from "@/lib/api/endpoints";
 import { describeError, needsSession, type DescribedError } from "@/lib/api/errors";
-import type { StudentSummary } from "@/lib/api/types";
+import type { StudentListScope, StudentSummary } from "@/lib/api/types";
 
 /** loading → ready | unauthenticated(세션 필요) | error */
 type Status = "loading" | "ready" | "unauthenticated" | "error";
@@ -12,7 +12,7 @@ type Status = "loading" | "ready" | "unauthenticated" | "error";
  * 담당 학생 목록 화면 상태. 응답은 요청 번호가 현재와 같을 때만 반영하고,
  * 학생 이름·참조 번호는 이 훅의 메모리에만 둔다(storage·분석 금지).
  */
-export function useStudents() {
+export function useStudents(scope: StudentListScope = "records") {
   const [status, setStatus] = useState<Status>("loading");
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [error, setError] = useState<DescribedError | null>(null);
@@ -23,7 +23,7 @@ export function useStudents() {
     setStatus("loading");
     setError(null);
     try {
-      const data = await getStudents();
+      const data = await getStudents(scope);
       if (id !== seq.current) return;
       setStudents(data);
       setStatus("ready");
@@ -38,7 +38,7 @@ export function useStudents() {
         setError(describeError(e));
       }
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     // 마운트 직후 한 번 불러온다.

@@ -1,13 +1,13 @@
 "use client";
 
 import { Download, FileSpreadsheet } from "lucide-react";
-import { useEffect } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TextField } from "@/components/ui/TextField";
-import { currentSchoolYear, useStudentRoster, type Source } from "@/hooks/useStudentRoster";
+import { useStudentRoster, type Source } from "@/hooks/useStudentRoster";
 import { STUDENT_ROSTER_MAX } from "@/lib/api/types";
 import { STUDENT_UPLOAD_MAX } from "@/lib/roster/students";
 import { FileCard } from "./FileCard";
@@ -16,7 +16,8 @@ const SOURCES: { id: Source; label: string }[] = [
   { id: "file", label: "파일 올리기" },
   { id: "text", label: "직접 입력" },
 ];
-const TEMPLATE = "학년,반,번호\n1,1,1\n1,1,2\n1,1,3\n";
+const TEMPLATE = "학년,반,번호,이름\n1,1,1,홍길동\n1,1,2,김민수\n1,1,3,이서연\n";
+const PAGE = 100;
 
 function downloadTemplate() {
   // 엑셀에서 한글이 깨지지 않게 BOM을 붙인다.
@@ -31,16 +32,19 @@ function downloadTemplate() {
 /** 학교 관리자가 학생 명단(학년·반·번호)을 올려 학교의 학생으로 확정하는 화면. */
 export function StudentRosterView() {
   const s = useStudentRoster();
-  const { setYear } = s;
-
-  // 학년도 기본값은 올해(3월 시작). 날짜는 렌더가 아니라 마운트 뒤에 정한다.
-  useEffect(() => {
-    const t = setTimeout(() => setYear(String(currentSchoolYear())), 0);
-    return () => clearTimeout(t);
-  }, [setYear]);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
 
   const total = s.active.students.length;
-  const shown = s.active.students.slice(0, 100);
+  // 미리보기는 전체 명단에서 줄·학년·반·번호·이름으로 찾고 100명씩 나눠 보여 준다.
+  const matched = useMemo(() => {
+    const q = query.trim();
+    if (!q) return s.active.students;
+    return s.active.students.filter((r) => [r.line, `${r.grade}학년`, `${r.class_no}반`, `${r.student_no}번`, r.name ?? ""].some((v) => String(v).includes(q)) || `${r.grade}-${r.class_no}-${r.student_no}` === q);
+  }, [s.active.students, query]);
+  const pages = Math.max(1, Math.ceil(matched.length / PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = matched.slice(at * PAGE, at * PAGE + PAGE);
 
   return (
     <>
@@ -48,8 +52,8 @@ export function StudentRosterView() {
         title="학생 명단"
         description="학년·반·번호별 학생을 이 학교에 등록해요. 등록한 학생이 담임교사의 담당 학생과 사례회의 대상이 돼요."
       />
-      <Notice title="이름은 올리지 않아요">
-        서버의 학생 명단에는 학년·반·번호만 들어가요. 파일에 이름 열이 있어도 읽지 않고, 파일과 명단은 이 브라우저에 저장하지 않아요.
+      <Notice title="이름은 선택이에요">
+        학년·반·번호는 꼭 필요하고, 이름은 있으면 함께 보내서 같은 학생을 다시 올릴 때 이름이 다른지 확인해요. 파일과 명단은 이 브라우저에 저장하지 않아요.
       </Notice>
       {s.done !== null ? (
         <Notice tone="success" title={`${s.done.toLocaleString("ko-KR")}명을 등록했어요`}>
@@ -93,7 +97,7 @@ export function StudentRosterView() {
               <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-canvas px-3.5 py-3">
                 <FileSpreadsheet aria-hidden className="size-4 shrink-0 text-brand" />
                 <p className="min-w-0 flex-1 text-xs leading-[18px] text-ink-2">
-                  첫 시트(또는 CSV)에 <b>학년·반·번호</b> 열이 있어야 해요. 머리글이 없으면 앞의 세 열을 학년·반·번호로 읽어요.
+                  첫 시트(또는 CSV)에 <b>학년·반·번호</b> 열이 있어야 해요. <b>이름</b> 열은 있으면 함께 읽어요. 머리글이 없으면 앞의 세 열을 학년·반·번호로 읽어요.
                 </p>
                 <Button size="sm" onClick={downloadTemplate}>
                   <Download aria-hidden className="mr-1 size-3.5" />양식 받기
@@ -110,21 +114,21 @@ export function StudentRosterView() {
                 onChange={(f) => void s.choose(f)}
               />
               {s.reading ? <p role="status" className="text-xs text-muted">파일을 읽는 중이에요…</p> : null}
-              {s.ignoredColumns > 0 ? <p className="text-xs text-muted">학년·반·번호 밖의 열 {s.ignoredColumns}개는 읽지 않았어요.</p> : null}
+              {s.usedColumns.length > 0 ? <p className="text-xs text-muted">읽은 열: {s.usedColumns.join(" · ")}{s.ignoredColumns > 0 ? ` (그 밖의 열 ${s.ignoredColumns}개는 읽지 않았어요)` : ""}</p> : null}
             </div>
           ) : (
             <div>
-              <label htmlFor="students" className="mb-1.5 block text-[13px] font-semibold text-ink">학생 (한 줄에 한 명, 학년 반 번호)</label>
+              <label htmlFor="students" className="mb-1.5 block text-[13px] font-semibold text-ink">학생 (한 줄에 한 명, 학년 반 번호 [이름])</label>
               <textarea
                 id="students"
                 rows={8}
                 disabled={s.busy}
                 className="w-full rounded-[10px] border border-line bg-surface px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand"
-                placeholder={"1 1 1\n1 1 2\n1 1 3"}
+                placeholder={"1 1 1 홍길동\n1 1 2 김민수\n1 1 3"}
                 value={s.text}
                 onChange={(e) => s.setText(e.target.value)}
               />
-              <p className="mt-1 text-xs text-muted">공백·쉼표·하이픈으로 나눠요.</p>
+              <p className="mt-1 text-xs text-muted">공백·쉼표로 나눠요. 이름은 뒤에 붙이고, `1-1-1`처럼 하이픈만 쓴 형식도 읽어요.</p>
             </div>
           )}
 
@@ -152,24 +156,42 @@ export function StudentRosterView() {
                 <table className="w-full border-collapse text-[13px]">
                   <thead className="sticky top-0">
                     <tr className="bg-th text-xs font-semibold text-muted">
-                      {["줄", "학년", "반", "번호"].map((h) => (
+                      {["줄", "학년", "반", "번호", "이름"].map((h) => (
                         <th key={h} scope="col" className="px-3.5 py-2 text-left">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {shown.map((r) => (
-                      <tr key={`${r.grade}-${r.class_no}-${r.student_no}`} className="border-t border-line-soft">
+                      <tr key={r.line} className="border-t border-line-soft">
                         <td className="px-3.5 py-1.5 text-xs text-muted">{r.line}</td>
                         <td className="px-3.5 py-1.5">{r.grade}</td>
                         <td className="px-3.5 py-1.5">{r.class_no}</td>
                         <td className="px-3.5 py-1.5">{r.student_no}</td>
+                        <td className="px-3.5 py-1.5 text-ink-2">{r.name ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {total > shown.length ? <p className="border-t border-line-soft px-3.5 py-2 text-xs text-muted">앞의 {shown.length}명만 보여요. 전체 {total.toLocaleString("ko-KR")}명을 올려요.</p> : null}
+              <div className="flex flex-wrap items-center gap-2 border-t border-line-soft px-3.5 py-2 text-xs text-muted">
+                <input
+                  type="search"
+                  aria-label="미리보기 검색"
+                  placeholder="줄·학년·반·번호·이름 검색"
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+                  className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                />
+                <span>{query.trim() ? `검색 ${matched.length.toLocaleString("ko-KR")}명 / ` : ""}전체 {total.toLocaleString("ko-KR")}명을 올려요</span>
+                {pages > 1 ? (
+                  <span className="flex items-center gap-1">
+                    <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} className="rounded border border-line px-2 py-0.5 disabled:opacity-40">이전</button>
+                    <span>{at + 1}/{pages}</span>
+                    <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} className="rounded border border-line px-2 py-0.5 disabled:opacity-40">다음</button>
+                  </span>
+                ) : null}
+              </div>
             </div>
           ) : null}
 

@@ -4,44 +4,53 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, PenLine, GraduationCap, KeyRound, MessageSquare, ShieldCheck, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
-import { loadAccess, type Access } from "@/lib/api/access";
+import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
-type Item = { label: string; icon: LucideIcon; href: string };
-type Group = { key: keyof Omit<Access, "unknown">; title: string; footer: string; items: Item[] };
+type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean };
+type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; footer: string; visible: (a: Access) => boolean; items: Item[] };
 
-/** 권한별 메뉴 묶음. 계정이 가진 권한의 묶음만 보이고, 확인하지 못했거나 어느 권한도 없으면 모두 보인다. */
+const canWrite = (a: Access) => a.canWriteObservations;
+const canSeeStudents = (a: Access) => a.recordScope !== "NONE";
+
+/** 권한별 메뉴 묶음. 계정이 가진 권한의 묶음만 보이고, 확인하지 못했거나 어느 권한도 없으면 기기 등록 전에만 모두 보인다. */
 const GROUPS: Group[] = [
   {
     key: "schoolAdmin",
     title: "학교 관리자",
     footer: "학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.",
+    visible: (a) => a.schoolAdmin,
     items: [
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
       { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
-      { label: "학생 명단", icon: GraduationCap, href: "/school/student-roster" },
+      { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
-      { label: "역할·권한", icon: ShieldCheck, href: "/school/roles" },
     ],
   },
   {
-    key: "teacher",
-    title: "교사",
-    footer: "사례 열람과 회의자료 출력은 모두 기록돼요.",
+    key: "staff",
+    title: "교직원",
+    footer: "학생 기록은 담당 범위만 열려요. 열람은 모두 기록돼요.",
+    visible: (a) => a.role !== null && !a.schoolAdmin,
     items: [
-      { label: "관찰 기록하기", icon: PenLine, href: "/record" },
-      { label: "학생 명단", icon: Users, href: "/students" },
-      { label: "감지 통계", icon: ChartColumn, href: "/support/detections" },
-      { label: "사례회의", icon: MessageSquare, href: "/support/meetings" },
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
+      { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
   },
   {
     key: "educationAdmin",
     title: "교육청 담당",
     footer: "교육청 담당은 학생 정보를 볼 수 없어요. 관할 학교의 학교 관리자 계정만 관리해요.",
-    items: [{ label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" }],
+    visible: (a) => a.educationAdmin,
+    items: [
+      { label: "관찰 통계", icon: ChartColumn, href: "/platform/stats" },
+      { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
+    ],
   },
 ];
 
@@ -50,16 +59,29 @@ export function Sidebar() {
   // 확인 전에는 null이라 메뉴 영역을 비워 두고, 확인이 끝나면 채운다.
   const [access, setAccess] = useState<Access | null>(null);
 
+  const [tries, setTries] = useState(0);
+
   useEffect(() => {
     let alive = true;
-    loadAccess().then((a) => alive && setAccess(a));
+    loadAccess().then((a) => {
+      if (!alive) return;
+      setAccess(a);
+      // 확인에 실패했으면 잠시 뒤 두 번까지 자동으로 다시 확인한다.
+      if (a.unknown && tries < 2) setTimeout(() => alive && setTries((n) => n + 1), 3000);
+    });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tries]);
 
-  const matched = access ? GROUPS.filter((g) => access[g.key]) : [];
-  const groups = access ? (access.unknown || matched.length === 0 ? GROUPS : matched) : [];
+  // 확인된 권한의 메뉴만 보인다. 기기 등록 전(권한을 알 수 없음)에만 모든 메뉴를 보여 준다.
+  const matched = access ? GROUPS.filter((g) => g.visible(access)) : [];
+  const shown = access && matched.length === 0 && access.deviceRequired ? GROUPS : matched;
+  // 묶음 안에서도 권한이 없는 메뉴는 숨긴다(기기 등록 전에는 모두 보인다).
+  const groups = shown
+    .map((g) => ({ ...g, items: g.items.filter((i) => !access || !i.show || matched.length === 0 || i.show(access)) }))
+    .filter((g) => g.items.length > 0);
+  const failed = access?.unknown === true && !access.deviceRequired;
   const showTitles = groups.length > 1;
 
   return (
@@ -78,6 +100,12 @@ export function Sidebar() {
       <nav aria-label="주 메뉴" className="mt-[18px] flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         {access === null ? (
           <p role="status" className="px-3 text-xs text-muted">메뉴를 불러오는 중…</p>
+        ) : null}
+        {failed ? (
+          <div role="alert" className="space-y-1.5 px-3 text-xs text-muted">
+            <p>{matched.length > 0 ? "일부 메뉴를 확인하지 못했어요." : "메뉴를 확인하지 못했어요."}</p>
+            <button type="button" onClick={() => { resetAccess(); setTries(0); }} className="font-semibold text-brand underline-offset-2 hover:underline">다시 확인</button>
+          </div>
         ) : null}
         {groups.map((group) => (
           <div key={group.key} className="flex flex-col gap-1">

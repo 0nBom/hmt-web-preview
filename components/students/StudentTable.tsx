@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import type { StudentSummary } from "@/lib/api/types";
+import { StudentPhoto } from "./StudentPhoto";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
 export function StudentTable({ students }: { students: StudentSummary[] }) {
@@ -46,15 +47,20 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
           <thead>
             <tr className="bg-th text-xs font-semibold text-muted">
               <th scope="col" className="px-4 py-3 text-left">이름</th>
+              <th scope="col" className="px-4 py-3 text-left">학년·반·번호</th>
               <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((s, i) => (
               <tr key={`${s.id}-${i}`} className="border-t border-line-soft">
-                <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-ink">
-                  {s.display_name}
+                <th scope="row" className="px-4 py-2.5 text-left text-sm font-semibold text-ink">
+                  <span className="flex items-center gap-3">
+                    <StudentPhoto studentId={s.id} photoId={s.photo_id} name={s.display_name} size="sm" />
+                    {s.display_name}
+                  </span>
                 </th>
+                <td className="px-4 py-3 text-ink-2">{s.grade ? `${s.grade}학년 ${s.class_no}반 ${s.student_no}번` : "-"}</td>
                 <td className="px-4 py-3 font-mono text-xs text-ink-2">{s.reference}</td>
               </tr>
             ))}

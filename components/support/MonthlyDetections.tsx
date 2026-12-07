@@ -9,14 +9,14 @@ const label = (start: string, bucket: "week" | "month") => {
 };
 
 /** 기간별 관찰 기록이 있는 학생 수(서버 집계). 마지막 막대를 짙은 초록으로 강조한다. */
-export function MonthlyDetections({ stats }: { stats: ObservationStats | null }) {
+export function MonthlyDetections({ stats, failed = false }: { stats: ObservationStats | null; failed?: boolean }) {
   const points = (stats?.series ?? []).map((p) => ({ key: p.start, label: label(p.start, stats?.period.bucket ?? "month"), value: p.student_count ?? 0 }));
   const max = Math.max(1, ...points.map((p) => p.value));
   return (
     <Card>
-      <CardHeader title="월별 감지 학생" aside="관찰 기록이 있는 학생 수" />
+      <CardHeader title="월별 관찰 기록이 있는 학생" aside="관찰 기록이 한 건이라도 있는 학생 수 · 검토 후보와 다를 수 있어요" />
       {points.length === 0 ? (
-        <p className="px-[18px] pb-6 pt-3 text-[13px] text-muted">이 기간에 집계할 관찰 기록이 없어요.</p>
+        <p className="px-[18px] pb-6 pt-3 text-[13px] text-muted">{failed ? "관찰 통계를 불러오지 못해 표시할 수 없어요." : "이 기간에 집계할 관찰 기록이 없어요."}</p>
       ) : (
         <div className="px-[18px] pb-5 pt-2">
           <div aria-hidden className="flex items-end justify-around gap-3" style={{ height: CHART_HEIGHT + 20 }}>

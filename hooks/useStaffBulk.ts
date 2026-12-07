@@ -2,24 +2,25 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { issueStaffBatch, previewStaffImport } from "@/lib/api/endpoints";
-import { STAFF_BATCH_MAX, type StaffBatchResult, type StaffBatchRow, type StaffImportPreview, type StaffRole } from "@/lib/api/types";
+import { STAFF_BATCH_MAX, type StaffBatchResult, type StaffBatchRow, type StaffImportPreview } from "@/lib/api/types";
 import { LOGIN_ID, normalizePhone } from "@/lib/api/validate";
 import { MAX_ROSTER_BYTES, toBase64 } from "@/lib/roster/format";
 import { describeError, type DescribedError } from "@/lib/school/errors";
-import { accessOf } from "./useSchoolIam";
 
-/** 미리보기 줄마다 관리자가 정하는 값: 발급 여부, 아이디, 역할 */
-export type BulkRow = { checked: boolean; login_id: string; role_ids: string[] };
+/** 미리보기 줄마다 관리자가 정하는 값: 발급 여부, 아이디, 담임 반 */
+export type BulkRow = { checked: boolean; login_id: string; homeroom: boolean; grade: string; class_no: string };
 type Step = "upload" | "review" | "done";
+
+const homeroomOk = (v: BulkRow) => /^[1-6]$/.test(v.grade) && /^\d{1,2}$/.test(v.class_no) && Number(v.class_no) >= 1 && Number(v.class_no) <= 50;
 
 /** 서버의 row_id를 요청 규칙(영문·숫자·_-, 64자 이하)에 맞춘다. */
 const rowKey = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) || "row";
 
 /**
- * 명렬(XLSX)로 교직원 계정을 일괄 발급하는 흐름: 파일 → 미리보기(계정 생성 없음) → 줄마다 역할 지정 → 발급(최대 100명).
+ * 명렬(XLSX)로 교직원 계정을 일괄 발급하는 흐름: 파일 → 미리보기(계정 생성 없음) → 줄마다 아이디·담임 반 → 발급(최대 100명).
  * 파일·명단·활성화 코드는 이 훅의 메모리에만 두고 storage·로그에 남기지 않는다.
  */
-export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
+export function useStaffBulk(onIssued: () => void) {
   const [step, setStep] = useState<Step>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | undefined>();
@@ -49,7 +50,7 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
       for (const r of data.rows) {
         const pick = r.selectable && count < STAFF_BATCH_MAX;
         if (pick) count += 1;
-        next[r.row_id] = { checked: pick, login_id: r.suggested_login_id, role_ids: [] };
+        next[r.row_id] = { checked: pick, login_id: r.suggested_login_id, homeroom: false, grade: "", class_no: "" };
       }
       setPreview(data);
       setRows(next);
@@ -76,7 +77,7 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
     if (!v?.checked) return undefined;
     if (!LOGIN_ID.test(v.login_id)) return "아이디는 영문·숫자·._- 3~64자예요.";
     if ((idCounts.get(v.login_id) ?? 0) > 1) return "같은 아이디가 또 있어요.";
-    if (v.role_ids.length === 0) return "역할을 골라 주세요.";
+    if (v.homeroom && !homeroomOk(v)) return "담임이면 학년(1~6)과 반(1~50)을 적어 주세요.";
     return undefined;
   };
   const invalid = selected.some((r) => problem(r.row_id));
@@ -96,15 +97,6 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
     });
   };
 
-  /** 고른 줄 모두에 같은 역할을 지정한다. */
-  const applyRoles = (roleIds: string[]) => {
-    setRows((all) => {
-      const next = { ...all };
-      for (const r of selected) next[r.row_id] = { ...next[r.row_id], role_ids: roleIds };
-      return next;
-    });
-  };
-
   const issue = useCallback(async () => {
     setTouched(true);
     if (!preview || busy || invalid || tooMany || selected.length === 0) return;
@@ -115,8 +107,11 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
         name: r.name.trim(),
         email: r.email.trim(),
         phone: normalizePhone(r.phone),
+        // 담임 직무와 반을 보내면 서버가 학교 역할을 담임으로 정한다.
+        ...(rows[r.row_id].homeroom
+          ? { duty_codes: ["HOMEROOM" as const], grade: Number(rows[r.row_id].grade), class_no: Number(rows[r.row_id].class_no) }
+          : {}),
       },
-      access: accessOf(roles, rows[r.row_id].role_ids),
     }));
     const text = JSON.stringify(body);
     if (attempt.current?.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
@@ -136,7 +131,7 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
     } finally {
       setBusy(null);
     }
-  }, [preview, busy, invalid, tooMany, selected, rows, roles, onIssued]);
+  }, [preview, busy, invalid, tooMany, selected, rows, onIssued]);
 
   const reset = useCallback(() => {
     setStep("upload");
@@ -152,6 +147,6 @@ export function useStaffBulk(roles: StaffRole[], onIssued: () => void) {
 
   return {
     step, file, fileError, choose, runPreview, preview, rows, patch, problem, selected, invalid, tooMany, touched,
-    toggleAll, applyRoles, issue, busy, error, result, reset,
+    toggleAll, issue, busy, error, result, reset,
   };
 }

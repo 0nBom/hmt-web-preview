@@ -6,8 +6,8 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TextField } from "@/components/ui/TextField";
-import { useMeetingSettings, type Person } from "@/hooks/useMeetingSettings";
-import { MEETING_PERMISSIONS, type MeetingPolicy } from "@/lib/api/types";
+import { useMeetingSettings } from "@/hooks/useMeetingSettings";
+import type { MeetingPolicy } from "@/lib/api/types";
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** 2월 29일과 없는 날짜는 서버가 거부한다. 같은 규칙으로 먼저 알려 준다. */
@@ -20,7 +20,7 @@ export function MeetingSettingsView() {
     <>
       <PageHeader
         title="회의 설정"
-        description="사례회의의 학년도 기준과 PDF 워터마크를 정하고, 교직원에게 회의 권한을 줘요."
+        description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자만 할 수 있어요."
       />
       {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">설정을 불러오는 중이에요…</p> : null}
       {s.status === "error" && s.loadError ? (
@@ -33,37 +33,6 @@ export function MeetingSettingsView() {
         <>
           {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
           <PolicyCard key={s.policy.version} policy={s.policy} busy={s.busy} saved={s.savedKey === "policy"} onSave={s.savePolicy} />
-          <Card className="overflow-hidden">
-            <CardHeader title="회의 권한 위임" aside={`${s.people.length}명`} />
-            <p className="px-4 pb-3 text-xs text-muted">
-              교감·담당교사의 학교 관리자 권한과는 별개예요. 체크를 모두 풀고 저장하면 위임한 권한을 모두 회수해요.
-            </p>
-            <div className="overflow-auto">
-              <table className="w-full min-w-[640px] border-collapse text-[13px]">
-                <thead>
-                  <tr className="bg-th text-xs font-semibold text-muted">
-                    <th scope="col" className="px-4 py-2.5 text-left">교직원</th>
-                    {MEETING_PERMISSIONS.map((p) => (
-                      <th key={p.id} scope="col" title={p.help} className="whitespace-nowrap px-2 py-2.5 text-center">{p.label}</th>
-                    ))}
-                    <th scope="col" className="px-4 py-2.5"><span className="sr-only">저장</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.people.map((p) => (
-                    <PermissionRow
-                      key={`${p.user_id}-${(s.grants[p.user_id] ?? []).join(",")}`}
-                      person={p}
-                      current={s.grants[p.user_id] ?? []}
-                      busy={s.busy}
-                      saved={s.savedKey === `grant:${p.user_id}`}
-                      onSave={s.saveGrants}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
         </>
       ) : null}
     </>
@@ -144,47 +113,5 @@ function PolicyCard({
         </div>
       </form>
     </Card>
-  );
-}
-
-function PermissionRow({
-  person,
-  current,
-  busy,
-  saved,
-  onSave,
-}: {
-  person: Person;
-  current: string[];
-  busy: boolean;
-  saved: boolean;
-  onSave: (userId: string, permissions: string[]) => Promise<boolean>;
-}) {
-  const [draft, setDraft] = useState<string[]>(current);
-  const dirty = draft.length !== current.length || draft.some((p) => !current.includes(p));
-  const label = person.name ?? person.login_id;
-  return (
-    <tr className="border-t border-line-soft">
-      <th scope="row" className="px-4 py-3 text-left">
-        <span className="block text-sm font-bold text-ink">{label}{person.self ? <span className="ml-1.5 text-xs font-normal text-muted">(나)</span> : null}</span>
-        <span className="block font-mono text-xs font-normal text-muted">{person.login_id}</span>
-      </th>
-      {MEETING_PERMISSIONS.map((p) => (
-        <td key={p.id} className="px-2 py-3 text-center">
-          <input
-            type="checkbox"
-            aria-label={`${label} · ${p.label}`}
-            className="size-4 accent-brand"
-            checked={draft.includes(p.id)}
-            disabled={busy}
-            onChange={() => setDraft((d) => (d.includes(p.id) ? d.filter((x) => x !== p.id) : [...d, p.id]))}
-          />
-        </td>
-      ))}
-      <td className="whitespace-nowrap px-4 py-3 text-right">
-        {saved && !dirty ? <span role="status" className="mr-2 text-xs text-brand-dark">저장함</span> : null}
-        <Button size="sm" disabled={busy || !dirty} onClick={() => void onSave(person.user_id, draft)}>저장</Button>
-      </td>
-    </tr>
   );
 }

@@ -22,7 +22,7 @@ export function DetectedStudentTable({
 }) {
   return (
     <Card className="overflow-hidden">
-      <CardHeader title="감지 학생 목록" aside="학생 한 명당 한 줄 · 교직원별 입력 건수는 집계하지 않아요" />
+      <CardHeader title="검토 후보 학생 목록" aside="학생 한 명당 한 줄 · 교직원별 입력 건수는 집계하지 않아요" />
       {students.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
           감지된 학생이 없어요. 관찰 기록이 쌓이면 여기에 올라와요.

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { loadAccess } from "@/lib/api/access";
 
-/** 로그인 뒤 처음 열리는 곳. 계정이 가진 권한에 맞는 첫 화면으로 보낸다. 확인하지 못하면 학생 명단으로 간다. */
+/** 로그인 뒤 처음 열리는 곳. 계정이 가진 권한에 맞는 첫 화면으로 보낸다. 학생 기록을 볼 수 없는 일반 교직원은 관찰 기록하기로, 확인하지 못하면 학생 명단으로 간다. */
 export function HomeRedirect() {
   const router = useRouter();
   useEffect(() => {
@@ -12,7 +12,13 @@ export function HomeRedirect() {
     loadAccess().then((a) => {
       if (!alive) return;
       router.replace(
-        a.schoolAdmin ? "/school/stats" : a.educationAdmin ? "/platform/admin-accounts" : "/students",
+        a.schoolAdmin
+          ? "/school/stats"
+          : a.educationAdmin
+            ? "/platform/admin-accounts"
+            : a.role !== null && a.recordScope === "NONE"
+              ? "/record"
+              : "/students",
       );
     });
     return () => {

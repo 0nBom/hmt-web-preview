@@ -10,3 +10,14 @@ export const CRISIS_TYPES: { code: CrisisCode; label: string; hint: string }[] =
   { code: "C06", label: "학교폭력 피해 진술", hint: "학생 본인·목격 학생의 진술" },
   { code: "C07", label: "가출·연락 두절", hint: "연락이 닿지 않는 장기 결석" },
 ];
+
+/** 기본 알림 대상(앱 표기). 실제 수신자는 학교 관리자의 라우팅 설정에 따라 서버가 정한다. */
+export const DEFAULT_RECIPIENTS: Record<CrisisCode, string[]> = {
+  C01: ["전문상담교사", "교감"],
+  C02: ["전문상담교사", "교감"],
+  C03: ["교감", "아동학대 담당"],
+  C04: ["교감", "아동학대 담당"],
+  C05: ["교감", "아동학대 담당"],
+  C06: ["학교폭력 담당"],
+  C07: ["담임", "교감"],
+};

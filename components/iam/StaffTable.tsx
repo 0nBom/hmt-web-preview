@@ -5,45 +5,33 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
-import { Notice } from "@/components/ui/Notice";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
-import type { DescribedError } from "@/lib/school/errors";
 import { describeError } from "@/lib/school/errors";
-import type { StaffAccess, StaffRole } from "@/lib/api/types";
+import { SCHOOL_ROLE_LABEL, RECORD_SCOPE_LABEL } from "@/lib/api/labels";
+import type { StaffAccess } from "@/lib/api/types";
 import type { StaffAccount } from "@/lib/school/types";
-import { RoleCheckList } from "./RoleCheckList";
 
-/** 교직원 계정 목록. "역할"을 누르면 그 줄 아래에서 계정의 역할을 서버에서 불러와 다시 체크한다. */
+/** 교직원 계정 목록. "권한 보기"를 누르면 그 줄 아래에 계정의 학교 역할과 열람 범위를 서버에서 불러와 보여 준다(읽기 전용). */
 export function StaffTable({
   staff,
-  roles,
-  allRoles,
-  labels,
   busy,
-  error,
   onLoadAccess,
-  onSaveAccess,
   onSuspend,
   onResume,
   onReissue,
+  onResetDevice,
   filter,
   truncated,
   onFilter,
 }: {
   staff: StaffAccount[];
-  /** 지정할 수 있는 역할(사용 중인 것) */
-  roles: StaffRole[];
-  /** 비활성 역할까지 모두(계정이 가진 역할 이름을 찾을 때) */
-  allRoles: StaffRole[];
-  labels: Record<string, string>;
   busy: boolean;
-  error: DescribedError | null;
   onLoadAccess: (userId: string) => Promise<StaffAccess>;
-  /** 저장에 성공하면 true */
-  onSaveAccess: (access: StaffAccess, roleIds: string[]) => Promise<boolean>;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
   onReissue: (account: StaffAccount) => void;
+  /** 휴대폰을 바꾼 교사의 기기를 해제한다 */
+  onResetDevice: (account: StaffAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
@@ -96,7 +84,7 @@ export function StaffTable({
                             aria-expanded={isEditing}
                             onClick={() => setEditing(isEditing ? null : a.user_id)}
                           >
-                            {isEditing ? "닫기" : "역할"}
+                            {isEditing ? "닫기" : "권한 보기"}
                           </Button>
                           {a.state === "PENDING" ? (
                             <Button size="sm" disabled={busy} onClick={() => onReissue(a)}>
@@ -106,6 +94,17 @@ export function StaffTable({
                           {a.state === "ACTIVE" ? (
                             <Button size="sm" disabled={busy} onClick={() => onSuspend(a.user_id)}>
                               정지
+                            </Button>
+                          ) : null}
+                          {a.state === "ACTIVE" ? (
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => {
+                                if (window.confirm(`${a.name ?? a.login_id} 선생님의 등록된 기기를 해제할까요?\n로그인이 풀리고, 새 휴대폰에서 다시 등록해야 해요.`)) onResetDevice(a);
+                              }}
+                            >
+                              기기 초기화
                             </Button>
                           ) : null}
                           {a.state === "SUSPENDED" ? (
@@ -119,17 +118,7 @@ export function StaffTable({
                     {isEditing ? (
                       <tr className="bg-brand-row">
                         <td colSpan={4} className="px-4 pb-4">
-                          <AccessEditor
-                            account={a}
-                            roles={roles}
-                            allRoles={allRoles}
-                            labels={labels}
-                            busy={busy}
-                            error={error}
-                            onLoad={onLoadAccess}
-                            onSave={onSaveAccess}
-                            onClose={() => setEditing(null)}
-                          />
+                          <AccessView account={a} onLoad={onLoadAccess} />
                         </td>
                       </tr>
                     ) : null}
@@ -144,75 +133,42 @@ export function StaffTable({
   );
 }
 
-/** 한 계정의 역할을 서버에서 불러와 고치고 저장한다. 개별 권한(예외)은 건드리지 않는다. */
-function AccessEditor({
-  account,
-  roles,
-  allRoles,
-  labels,
-  busy,
-  error,
-  onLoad,
-  onSave,
-  onClose,
-}: {
-  account: StaffAccount;
-  roles: StaffRole[];
-  allRoles: StaffRole[];
-  labels: Record<string, string>;
-  busy: boolean;
-  error: DescribedError | null;
-  onLoad: (userId: string) => Promise<StaffAccess>;
-  onSave: (access: StaffAccess, roleIds: string[]) => Promise<boolean>;
-  onClose: () => void;
-}) {
+/** 한 계정의 학교 역할과 열람 범위를 서버에서 불러와 보여 준다. 역할은 담당 업무로 정해져서 여기서 바꿀 수 없다. */
+function AccessView({ account, onLoad }: { account: StaffAccount; onLoad: (userId: string) => Promise<StaffAccess> }) {
   const [access, setAccess] = useState<StaffAccess | null>(null);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
-  const [draft, setDraft] = useState<string[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     onLoad(account.user_id).then(
-      (a) => {
-        if (!alive) return;
-        setAccess(a);
-        setDraft(a.role_ids);
-      },
-      (e) => alive && setLoadError(describeError(e)),
+      (a) => alive && setAccess(a),
+      (e: unknown) => alive && setProblem(describeError(e).message),
     );
     return () => {
       alive = false;
     };
   }, [account.user_id, onLoad]);
 
-  if (loadError) return <Notice tone="error" title={loadError.title}>{loadError.message}</Notice>;
-  if (!access) return <p role="status" className="py-3 text-xs text-muted">역할을 불러오는 중이에요…</p>;
-
-  // 지금 지정돼 있지만 비활성인 역할도 목록에 보여, 실수로 빠지지 않게 한다.
-  const inactive = allRoles.filter((r) => !r.active && access.role_ids.includes(r.id));
-  const options = [...roles, ...inactive];
-  const dirty = draft.length !== access.role_ids.length || draft.some((id) => !access.role_ids.includes(id));
-
+  if (problem) return <p role="alert" className="py-3 text-xs text-danger">{problem}</p>;
+  if (!access) return <p role="status" className="py-3 text-xs text-muted">권한을 불러오는 중이에요…</p>;
+  const rows: [string, string][] = [
+    ["학교 역할", access.school_role ? SCHOOL_ROLE_LABEL[access.school_role] : "없음"],
+    ["학생 기록 열람", RECORD_SCOPE_LABEL[access.student_record_scope]],
+    ["관찰 기록 작성", access.can_write_observations ? "가능" : "불가"],
+    ["회의 소집", access.can_convene_meetings ? "가능" : "불가"],
+    ["위기 알림 전체 수신", access.receives_all_crisis_alerts ? "받음" : "안 받음"],
+  ];
   return (
-    <div className="max-w-[560px] space-y-3">
-      <RoleCheckList roles={options} labels={labels} value={draft} onChange={setDraft} disabled={busy} />
-      {inactive.length > 0 ? <p className="text-xs text-muted">비활성 역할: {inactive.map((r) => r.name).join(", ")}</p> : null}
-      {access.overrides.length > 0 ? (
-        <p className="text-xs text-muted">이 계정에는 역할과 별개로 지정된 개별 권한 {access.overrides.length}개가 있어요. 그대로 유지돼요.</p>
-      ) : null}
-      {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
-      <div className="flex gap-2">
-        <Button
-          variant="primary"
-          disabled={busy || !dirty}
-          onClick={async () => {
-            if (await onSave(access, draft)) onClose();
-          }}
-        >
-          {busy ? "저장하는 중…" : "역할 저장"}
-        </Button>
-        <Button disabled={busy} onClick={onClose}>취소</Button>
-      </div>
+    <div className="pt-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+        {rows.map(([k, v]) => (
+          <Fragment key={k}>
+            <dt className="text-muted">{k}</dt>
+            <dd className="font-semibold text-ink">{v}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-muted">학교 역할은 담당 업무(담임·학맞통 담당자·교감 등)에 따라 정해져요. 업무가 바뀌면 다음 요청부터 바로 반영돼요.</p>
     </div>
   );
 }

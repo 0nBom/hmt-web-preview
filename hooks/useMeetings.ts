@@ -34,8 +34,34 @@ export function useMeetingList() {
   const [status, setStatus] = useState<Status>("loading");
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [convocations, setConvocations] = useState<Record<string, Convocation | null>>({});
+  // 소집을 읽지 못한 회의. 소집이 아직 없는 회의(null)와 구분해 그 회의만 다시 읽게 한다.
+  const [failed, setFailed] = useState<Record<string, true>>({});
   const [error, setError] = useState<DescribedError | null>(null);
   const seq = useRef(0);
+
+  /** 소집 한 건을 읽는다. 404는 "소집 없음"(null), 그 밖의 실패는 failed로 표시한다. */
+  const readConvocation = useCallback(async (run: number, meetingId: string) => {
+    let found: Convocation | null | "failed";
+    try {
+      found = await getMeetingConvocation(meetingId);
+    } catch (e) {
+      found = e instanceof ApiError && e.status === 404 ? null : "failed";
+    }
+    if (run !== seq.current) return;
+    if (found === "failed") {
+      setFailed((f) => ({ ...f, [meetingId]: true }));
+      return;
+    }
+    setFailed((f) => {
+      if (!f[meetingId]) return f;
+      const rest = { ...f };
+      delete rest[meetingId];
+      return rest;
+    });
+    setConvocations((c) => ({ ...c, [meetingId]: found }));
+  }, []);
+
+  const retryConvocation = useCallback((meetingId: string) => readConvocation(seq.current, meetingId), [readConvocation]);
 
   const load = useCallback(async () => {
     const id = ++seq.current;
@@ -46,15 +72,14 @@ export function useMeetingList() {
       if (id !== seq.current) return;
       setMeetings(list);
       setConvocations({});
+      setFailed({});
       setStatus("ready");
       // 소집은 목록을 먼저 보여 준 뒤 몇 개씩 나눠 읽는다.
       let next = 0;
       const worker = async () => {
         while (next < list.length) {
           const meeting = list[next++];
-          const found = await getMeetingConvocation(meeting.id).catch(() => null);
-          if (id !== seq.current) return;
-          setConvocations((c) => ({ ...c, [meeting.id]: found }));
+          await readConvocation(id, meeting.id);
         }
       };
       await Promise.all(Array.from({ length: Math.min(POOL, list.length) }, worker));
@@ -63,7 +88,7 @@ export function useMeetingList() {
       setStatus("error");
       setError(describeError(e));
     }
-  }, []);
+  }, [readConvocation]);
 
   useEffect(() => {
     // 마운트 직후 한 번 불러온다.
@@ -74,7 +99,7 @@ export function useMeetingList() {
     };
   }, [load]);
 
-  return { status, meetings, convocations, error, reload: load };
+  return { status, meetings, convocations, failed, retryConvocation, error, reload: load };
 }
 
 /**
@@ -202,6 +227,8 @@ export function useMeeting(id: string) {
   const [error, setError] = useState<DescribedError | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<DescribedError | null>(null);
+  // 결정 기록 저장에서 의견만 저장되고 확정이 실패한 상태(새 버전은 이미 화면에 반영됨).
+  const [opinionSaved, setOpinionSaved] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async (showLoading = true) => {
@@ -239,6 +266,7 @@ export function useMeeting(id: string) {
       if (busy || !meeting) return false;
       setBusy(true);
       setActionError(null);
+      setOpinionSaved(false);
       try {
         const result = await action(meeting.version);
         apply?.(result);
@@ -256,7 +284,7 @@ export function useMeeting(id: string) {
   const applyMeeting = (result: unknown) => setMeeting(result as Meeting);
 
   return {
-    status, meeting, exports, error, busy, actionError,
+    status, meeting, exports, error, busy, actionError, opinionSaved,
     reload: () => load(),
     clearActionError: () => setActionError(null),
     edit: (input: { title?: string; notes: string; conclusion: string; support_plan: string }) =>
@@ -267,12 +295,17 @@ export function useMeeting(id: string) {
       run(async (version) => {
         const { support_level, ...opinion } = input;
         const saved = await editMeeting(id, { version, ...opinion });
-        return finalizeMeeting(id, {
+        // 의견은 이미 서버에 저장됐다. 확정이 실패해도 화면이 새 버전을 들고 있게 먼저 반영한다.
+        setMeeting(saved);
+        setOpinionSaved(true);
+        const finalized = await finalizeMeeting(id, {
           version: saved.version,
           support_level,
           conclusion: opinion.conclusion,
           ...(opinion.support_plan ? { support_plan: opinion.support_plan } : {}),
         });
+        setOpinionSaved(false);
+        return finalized;
       }, applyMeeting),
     finalize: (input: Omit<MeetingFinalize, "version">) => run((version) => finalizeMeeting(id, { version, ...input }), applyMeeting),
     /** PDF를 받아 내려받게 하고, 발급 이력을 새로 읽는다. */

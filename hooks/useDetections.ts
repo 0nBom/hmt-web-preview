@@ -26,6 +26,8 @@ export function useDetections() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [statsError, setStatsError] = useState<DescribedError | null>(null);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
+  /** 회의 목록을 읽지 못했는지. 실패를 0건으로 보이지 않게 따로 둔다. */
+  const [meetingsFailed, setMeetingsFailed] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [startError, setStartError] = useState<DescribedError | null>(null);
   const seq = useRef(0);
@@ -45,7 +47,7 @@ export function useDetections() {
           (value) => ({ value, error: null as DescribedError | null }),
           (e: unknown) => ({ value: null, error: describeError(e) }),
         ),
-        getMeetings().then((m) => m.meetings, () => [] as MeetingSummary[]),
+        getMeetings().then((m) => ({ list: m.meetings, failed: false }), () => ({ list: [] as MeetingSummary[], failed: true })),
         getMeetingCandidates(null),
       ]);
       all.push(...first.students);
@@ -60,7 +62,8 @@ export function useDetections() {
       setMoreCursor(after);
       setStats(statsResult.value);
       setStatsError(statsResult.error);
-      setMeetings(uniqueBy(meetingsResult, (m) => m.id));
+      setMeetings(uniqueBy(meetingsResult.list, (m) => m.id));
+      setMeetingsFailed(meetingsResult.failed);
       setStatus("ready");
     } catch (e) {
       if (n !== seq.current) return;
@@ -124,6 +127,6 @@ export function useDetections() {
 
   return {
     period, setPeriod, grade, setGrade, status, error, reload: load,
-    candidates, hasMore: moreCursor !== null, loadMore, loadingMore, stats, statsError, meetings, starting, startError, startMeeting,
+    candidates, hasMore: moreCursor !== null, loadMore, loadingMore, stats, statsError, meetings, meetingsFailed, starting, startError, startMeeting,
   };
 }

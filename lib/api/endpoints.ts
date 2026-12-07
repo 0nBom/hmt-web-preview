@@ -1,19 +1,23 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   StudentRosterEntry, StudentSummary,
-  StaffAccess, StaffAccessUpdate, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffPermissionCatalog,
-  StaffProvisionInput, StaffRole, StaffRoleInput, StaffRoleUpdate,
+  StaffAccess, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
+  StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
   ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
 
-/** 인증·세션 */
-export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
+/**
+ * 인증·세션. 로그인(POST /api/auth/login) 요청에만 body에 client: "WEB"을 넣는다.
+ * 없으면 서버가 앱 기기 등록을 요구(APP_DEVICE_REQUIRED)한다. 백엔드 담당에게 들은 내용이고 OpenAPI 명세에는 없다.
+ */
+const WEB = { client: "WEB" } as const;
+export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", { ...input, ...WEB });
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
@@ -23,11 +27,16 @@ export const getActivationOptions = (input: IssuedActivationRequest) =>
   post<RegistrationOptions>("/api/auth/activation/issued/options", input);
 export const verifyActivation = (input: RegistrationRequest) =>
   post<{ state: "ACCOUNT_ACTIVATED"; next: "PASSWORD_AND_PASSKEY_LOGIN" }>("/api/auth/activation/verify", input);
+/** 웹에서 앱 연결용 일회용 코드를 발급한다(QR로 표시). 최근 패스키 확인이 없으면 FRESH_MFA_REQUIRED. 새로 발급하면 이전 코드는 즉시 만료된다. */
+export const issueAppHandoff = () => post<AppHandoff>("/api/auth/app-handoffs");
 export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
 export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
 
 /** 담당 학생 */
-export const getStudents = (signal?: AbortSignal) => get<StudentSummary[]>("/api/students", undefined, signal);
+export const getStudents = (scope: StudentListScope = "records", signal?: AbortSignal) =>
+  get<StudentSummary[]>("/api/students", { scope }, signal);
+export const getStudentProgress = (id: string, signal?: AbortSignal) =>
+  get<StudentProgress[]>(`/api/students/${encodeURIComponent(id)}/progress`, undefined, signal);
 export const getStudent = (id: string, signal?: AbortSignal) =>
   get<StudentRecord>(`/api/students/${encodeURIComponent(id)}`, undefined, signal);
 
@@ -41,20 +50,15 @@ export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>(
 const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
 export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
 export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
+/** 교사의 앱 기기를 해제한다(세션·미사용 코드도 폐기). 해제 뒤 교사가 새 휴대폰에서 다시 등록해야 한다. */
+export const resetStaffDevice = (userId: string) =>
+  post<{ user_id: string; device_registered: boolean }>(`/api/school-admin/devices/${encodeURIComponent(userId)}/reset`);
 export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
 
-/** 교직원 역할·권한(서버). 권한 목록은 서버가 정하고, 역할은 학교마다 만든다. */
-export const getStaffPermissions = (signal?: AbortSignal) =>
-  get<StaffPermissionCatalog>("/api/school-admin/staff-permissions", undefined, signal);
-export const getStaffRoles = (signal?: AbortSignal) =>
-  get<{ roles: StaffRole[] }>("/api/school-admin/staff-roles", undefined, signal);
-export const createStaffRole = (input: StaffRoleInput) => post<StaffRole>("/api/school-admin/staff-roles", input);
-export const updateStaffRole = (id: string, input: StaffRoleUpdate) =>
-  put<StaffRole>(`/api/school-admin/staff-roles/${encodeURIComponent(id)}`, input);
+/** 교직원의 학교 역할과 열람 범위. 내 것은 로그인 뒤 메뉴 판정에, 다른 교직원 것은 학교 관리자가 읽기만 한다. */
+export const getMyStaffAccess = (signal?: AbortSignal) => get<StaffAccess>("/api/me/staff-access", undefined, signal);
 export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
   get<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, undefined, signal);
-export const saveStaffAccess = (userId: string, input: StaffAccessUpdate) =>
-  put<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, input);
 
 /** 교직원 계정 발급 ① 한 명: 명단 없이 이름·연락처·이메일과 역할로 만든다. */
 export const provisionStaff = (input: StaffProvisionInput) =>
@@ -88,6 +92,9 @@ export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
 /** 감지 통계·회의 후보(학교 관리자) */
 export const getSchoolObservationStats = (query: ObservationStatsQuery = {}, signal?: AbortSignal) =>
   get<ObservationStats>("/api/school-admin/observations/stats", query, signal);
+/** 교육청 담당: 관할 학교의 관찰 통계(집계만, 학생 정보 없음) */
+export const getEducationObservationStats = (query: EducationStatsQuery = {}, signal?: AbortSignal) =>
+  get<ObservationStats>("/api/education-admin/observations/stats", query, signal);
 export const getMeetingCandidates = (after?: string | null, signal?: AbortSignal) =>
   get<MeetingCandidatePage>("/api/school-admin/meeting-candidates", { after }, signal);
 export const createMeetingFromDetection = (input: MeetingFromDetection, idempotencyKey: string) =>
@@ -144,10 +151,6 @@ export const getMeetingExports = (id: string, signal?: AbortSignal) =>
 /** 학교 관리자: 회의 정책·권한 위임 */
 export const getMeetingPolicy = (signal?: AbortSignal) => get<MeetingPolicy>("/api/school-admin/meeting-policy", undefined, signal);
 export const saveMeetingPolicy = (input: MeetingPolicy) => put<MeetingPolicy>("/api/school-admin/meeting-policy", input);
-export const getMeetingGrants = (signal?: AbortSignal) =>
-  get<{ grants: MeetingGrant[] }>("/api/school-admin/meeting-permissions", undefined, signal);
-export const saveMeetingGrants = (userId: string, permissions: string[]) =>
-  put<{ grants: MeetingGrant[] }>(`/api/school-admin/meeting-permissions/${encodeURIComponent(userId)}`, { permissions });
 
 /**
  * 계정 목록을 `next_after`가 없을 때까지 이어서 받는다(한 번에 최대 100개). 너무 많으면 maxPages에서 멈추고 truncated로 알린다.
@@ -167,3 +170,9 @@ export async function listAllAccounts(
   }
   return { accounts, truncated: true };
 }
+
+/** 사례회의 후보 감지 기준 */
+export const getCandidateCriteria = (signal?: AbortSignal) =>
+  get<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", undefined, signal);
+export const saveCandidateCriteria = (input: MeetingCandidateCriteria) =>
+  put<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", input);
