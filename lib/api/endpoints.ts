@@ -12,8 +12,12 @@ import type {
   ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
 
-/** 인증·세션 */
-export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
+/**
+ * 인증·세션. 로그인(POST /api/auth/login) 요청에만 body에 client: "WEB"을 넣는다.
+ * 없으면 서버가 앱 기기 등록을 요구(APP_DEVICE_REQUIRED)한다. 백엔드 담당에게 들은 내용이고 OpenAPI 명세에는 없다.
+ */
+const WEB = { client: "WEB" } as const;
+export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", { ...input, ...WEB });
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});

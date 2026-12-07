@@ -31,16 +31,19 @@ let cached: Promise<Access> | null = null;
 /** 화면마다 다시 묻지 않도록 한 번만 확인해 기억한다. 로그인·로그아웃하면 `resetAccess()`로 비운다. */
 export function loadAccess(): Promise<Access> {
   cached ??= (async () => {
-    // 교육청 담당은 education-admin 경로만, 학교 관리자는 school-admin 경로만 쓴다.
-    // 그래서 교육청 담당으로 확인되면 school-admin 경로는 묻지 않고, 아니라면 school-admin만 묻는다.
-    const [me, education] = await Promise.all([
+    // 학교 관리자는 school-admin 경로만, 교육청 담당은 education-admin 경로만 쓴다.
+    // 학교 관리자로 확인되면 education-admin 경로는 묻지 않고(권한 오류가 남지 않게), 아니라면 education-admin만 묻는다.
+    const [me, signedIn, school] = await Promise.all([
       allowed(getMe, (me) => me.roles.includes("TEACHER")),
-      allowed(() => get("/api/education-admin/overview")),
+      allowed(getMe),
+      allowed(() => getOverview()),
     ]);
-    const school = education === true ? false : await allowed(() => getOverview());
-    const all = [me, school, education];
+    const education = school === true ? false : await allowed(() => get("/api/education-admin/overview"));
+    const all = [me, signedIn, school, education];
+    // 역할 없이 발급된 교직원(담임 반만 있는 계정)은 roles가 비어 있다. 로그인은 됐고 관리자도 아니면 교직원 메뉴를 보인다.
+    const staff = me === true || (signedIn === true && school === false && education === false);
     const result: Access = {
-      teacher: me === true,
+      teacher: staff,
       schoolAdmin: school === true,
       educationAdmin: education === true,
       unknown: all.some((v) => v === null),
