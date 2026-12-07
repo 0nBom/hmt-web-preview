@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  EducationStatsQuery, MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, EducationStatsQuery, MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -27,6 +27,8 @@ export const getActivationOptions = (input: IssuedActivationRequest) =>
   post<RegistrationOptions>("/api/auth/activation/issued/options", input);
 export const verifyActivation = (input: RegistrationRequest) =>
   post<{ state: "ACCOUNT_ACTIVATED"; next: "PASSWORD_AND_PASSKEY_LOGIN" }>("/api/auth/activation/verify", input);
+/** 웹에서 앱 연결용 일회용 코드를 발급한다(QR로 표시). 최근 패스키 확인이 없으면 FRESH_MFA_REQUIRED. 새로 발급하면 이전 코드는 즉시 만료된다. */
+export const issueAppHandoff = () => post<AppHandoff>("/api/auth/app-handoffs");
 export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
 export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
 

@@ -11,6 +11,8 @@ export type StudentSummary = {
   grade?: number | null;
   class_no?: number | null;
   student_no?: number | null;
+  /** 등록된 사진이 없으면 null. 사진은 GET /api/students/{id}/photos/{photo_id}로 받는다. */
+  photo_id?: string | null;
 };
 export type StudentRecord = StudentSummary & { support_note: string; version: number };
 
@@ -22,6 +24,9 @@ export type Session = {
   login_id: string;
   next: SessionNext;
 };
+/** 앱 연결 QR 발급 결과(HandoffIssued): 일회용 코드와 만료 시각(최대 2분) */
+export type AppHandoff = { code: string; expires_at: string };
+
 /** 패스키 검증 결과(PasskeyVerifiedResponse): 성공해도 앱 기기 확인이 더 필요할 수 있다. */
 export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: SessionNext };
 export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
@@ -255,8 +260,11 @@ export type StudentRosterEntry = {
   name?: string;
   valid_from: string;
   previous_enrollment_id?: string | null;
+  /** 선택. 생략하면 기존 사진을 유지한다. PNG/JPEG, 요청당 사진 항목은 최대 STUDENT_ROSTER_PHOTO_MAX건. */
+  photo?: { mime: "image/png" | "image/jpeg"; content_base64: string };
 };
 export const STUDENT_ROSTER_MAX = 500;
+export const STUDENT_ROSTER_PHOTO_MAX = 50;
 
 /** 교직원 역할·권한(서버). 역할은 권한 묶음과 학생 범위를 가지고, 계정에 지정한다. */
 export type StaffStudentScope = { academic_year: number; all_classes?: boolean; classes?: StudentListClass[] };

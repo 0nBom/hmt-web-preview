@@ -36,6 +36,10 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
         title: "앱 기기 등록이 필요해요",
         message: "이 계정은 모바일 앱에서 기기를 먼저 등록해야 데이터를 볼 수 있어요. 웹에서는 등록할 수 없어요. 앱에서 등록을 마친 뒤 다시 열어 주세요.",
       };
+    case "INVALID_APP_HANDOFF":
+      return { title: "QR을 사용할 수 없어요", message: "만료됐거나 이미 사용한 QR이에요. 새 QR을 만들어 주세요." };
+    case "APP_DEVICE_ALREADY_REGISTERED":
+      return { title: "다른 휴대폰이 이미 등록돼 있어요", message: "기존 휴대폰에서 열거나, 학교 관리자에게 기기 초기화를 요청해 주세요." };
     case "DEVICE_REGISTRATION_REQUIRED":
       return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
     case "INVALID_ACTIVATION":

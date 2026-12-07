@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudents } from "@/hooks/useStudents";
+import { StudentPhoto } from "@/components/students/StudentPhoto";
 import { createCrisisAlert, createObservation } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CrisisCode, CrisisCreated, ObservationIntensity, ObservationPlace, ObservationResult } from "@/lib/api/types";
@@ -49,6 +50,7 @@ export function RecordView() {
   const recordOk = items.length + strengths.length > 0;
   const noRecipients = crisisResult?.routing_warning === "NO_RECIPIENTS" || crisisResult?.recipient_count === 0;
   const picks = useMemo(() => (students.status === "ready" ? students.students : []), [students]);
+  const picked = picks.find((p) => p.id === studentId) ?? null;
 
   const toggle = (list: string[], set: (v: string[]) => void, code: string) =>
     set(list.includes(code) ? list.filter((c) => c !== code) : [...list, code]);
@@ -145,6 +147,12 @@ export function RecordView() {
                   {picks.map((p) => <option key={p.id} value={p.id}>{p.display_name}{p.grade ? ` · ${p.grade}학년 ${p.class_no}반 ${p.student_no}번` : ` · ${p.reference}`}</option>)}
                 </select>
               </label>
+              {picked ? (
+                <div className="mt-3 flex items-center gap-3 rounded-[10px] bg-canvas px-3 py-2.5">
+                  <StudentPhoto studentId={picked.id} photoId={picked.photo_id} name={picked.display_name} size="md" />
+                  <p className="text-sm font-semibold text-ink">{picked.display_name}</p>
+                </div>
+              ) : null}
               {students.status === "loading" ? <p role="status" className="mt-1.5 text-xs text-muted">담당 학생을 불러오는 중이에요…</p> : null}
               {students.status === "ready" && picks.length === 0 ? <p role="status" className="mt-1.5 text-xs text-muted">담당 학생이 없어요. 직접 입력해 주세요.</p> : null}
               {students.status === "unauthenticated" ? <p role="status" className="mt-1.5 text-xs text-muted">로그인이 필요해요. 다시 로그인한 뒤 목록을 불러와 주세요.</p> : null}
@@ -182,9 +190,12 @@ export function RecordView() {
 
         {step === "form" && form ? (
           <>
-            <div>
+            <div className="flex items-center gap-3">
+              {picked ? <StudentPhoto studentId={picked.id} photoId={picked.photo_id} name={picked.display_name} size="md" /> : null}
+              <div>
               <h1 className="text-xl font-bold text-ink">{who.name}</h1>
               {who.grade && who.classNo && who.studentNo ? <p className="text-[13px] text-muted">{who.grade}학년 {who.classNo}반 {who.studentNo}번</p> : null}
+              </div>
             </div>
 
             <section aria-label="영역">
