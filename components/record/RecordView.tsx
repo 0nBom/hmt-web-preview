@@ -137,15 +137,24 @@ export function RecordView() {
               <h1 className="text-xl font-bold text-ink">누구를 관찰했나요?</h1>
               <p className="mt-1 text-[13px] text-muted">담당 학생에서 고르면 돼요. 목록에 없으면 직접 입력할 수 있어요. 기록은 10초면 끝나요.</p>
             </div>
-            {picks.length > 0 ? (
+            <div>
               <label className="block text-[13px] font-semibold text-ink-2">
                 담당 학생에서 고르기
-                <select value={studentId ?? ""} onChange={(e) => pickStudent(e.target.value)} className="mt-1.5 h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink">
-                  <option value="">목록에 없어요 · 직접 입력</option>
+                <select value={studentId ?? ""} disabled={picks.length === 0} onChange={(e) => pickStudent(e.target.value)} className="mt-1.5 h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink disabled:bg-canvas disabled:text-muted">
+                  <option value="">{picks.length > 0 ? "목록에 없어요 · 직접 입력" : "직접 입력"}</option>
                   {picks.map((p) => <option key={p.id} value={p.id}>{p.display_name}{p.grade ? ` · ${p.grade}학년 ${p.class_no}반 ${p.student_no}번` : ` · ${p.reference}`}</option>)}
                 </select>
               </label>
-            ) : null}
+              {students.status === "loading" ? <p role="status" className="mt-1.5 text-xs text-muted">담당 학생을 불러오는 중이에요…</p> : null}
+              {students.status === "ready" && picks.length === 0 ? <p role="status" className="mt-1.5 text-xs text-muted">담당 학생이 없어요. 직접 입력해 주세요.</p> : null}
+              {students.status === "unauthenticated" ? <p role="status" className="mt-1.5 text-xs text-muted">로그인이 필요해요. 다시 로그인한 뒤 목록을 불러와 주세요.</p> : null}
+              {students.status === "error" && students.error ? (
+                <div className="mt-2 space-y-2">
+                  <Notice tone="error" title={students.error.title}>{students.error.message} 직접 입력해도 기록할 수 있어요.</Notice>
+                  <Button size="sm" onClick={students.reload}>다시 불러오기</Button>
+                </div>
+              ) : null}
+            </div>
             <div className="grid grid-cols-3 gap-2.5">
               {([["grade", "학년"], ["classNo", "반"], ["studentNo", "번호"]] as const).map(([k, label]) => (
                 <label key={k} className="block text-[13px] font-semibold text-ink-2">
