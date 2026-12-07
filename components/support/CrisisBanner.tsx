@@ -26,7 +26,7 @@ export function CrisisBanner({
           {candidate.status === "WAITING" ? "긴급 사례회의 필요" : candidate.status === "SCHEDULED" ? "회의가 예정돼 있어요" : "지원 중"}
         </p>
       </div>
-      {candidate.status === "WAITING" ? (
+      {candidate.status === "WAITING" && !candidate.meeting_id ? (
         <button
           type="button"
           disabled={busy}

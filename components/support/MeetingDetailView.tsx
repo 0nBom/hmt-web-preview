@@ -97,23 +97,9 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
             </div>
           </header>
 
+          <MaterialSections meeting={meeting} />
           <section className="mt-6">
-            <h2 className={heading}>1. 감지 사유</h2>
-            <p className="mt-2 text-sm leading-[22px] text-ink">{meeting.reason || "적어 둔 사유가 없어요."}</p>
-          </section>
-          <section className="mt-6">
-            <h2 className={heading}>2. 관찰 자료 (자동 집계)</h2>
-            <p className="mb-2 text-xs text-muted">기록자는 직무만 표시해요. 메모 원문은 설정에서 켠 경우에만 들어가요.</p>
-            <MaterialTree value={meeting.material} />
-          </section>
-          <section className="mt-6">
-            <h2 className={heading}>3. 논의 안건 (자동 제안)</h2>
-            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-[21px] text-ink">
-              {AGENDA.map((a) => <li key={a}>{a}</li>)}
-            </ul>
-          </section>
-          <section className="mt-6">
-            <h2 className={heading}>4. 결정 사항</h2>
+            <h2 className={heading}>결정 사항</h2>
             {hasDecision ? (
               <div className="mt-2 space-y-2 rounded-[10px] bg-th px-4 py-3 text-sm leading-[22px] text-ink">
                 {meeting.conclusion ? <p className="font-semibold">{meeting.conclusion}</p> : null}
@@ -199,6 +185,65 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
           />
         </div>
       </div>
+    </>
+  );
+}
+
+/** 서버가 모아 준 회의자료(material)를 칸별로 보여 준다. 칸에 없는 키는 "기타 항목"으로 맨 아래에 둔다. */
+const SECTIONS: { title: string; keys: string[] }[] = [
+  { title: "학생·집계 기간", keys: ["student", "period"] },
+  { title: "영역별 관찰 요약", keys: ["domains"] },
+  { title: "시간순 기록", keys: ["timeline"] },
+  { title: "강점", keys: ["strengths"] },
+  { title: "이전 지원 이력", keys: ["history"] },
+];
+
+function pick(material: Record<string, unknown>, keys: string[]) {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (k in material) out[k] = material[k];
+  return out;
+}
+
+function MaterialSections({ meeting }: { meeting: Meeting }) {
+  const m = meeting.material ?? {};
+  const used = new Set(["detection", "agenda", ...SECTIONS.flatMap((x) => x.keys)]);
+  const rest = Object.fromEntries(Object.entries(m).filter(([k]) => !used.has(k)));
+  const agenda = Array.isArray(m.agenda) ? m.agenda : null;
+  const shown = SECTIONS.filter((x) => Object.keys(pick(m, x.keys)).length > 0);
+  const hasRest = Object.keys(rest).length > 0;
+  return (
+    <>
+      <section className="mt-6">
+        <h2 className={heading}>1. 감지 사유</h2>
+        <p className="mt-2 text-sm leading-[22px] text-ink">{meeting.reason || "적어 둔 사유가 없어요."}</p>
+        {"detection" in m ? <div className="mt-2"><MaterialTree value={m.detection} /></div> : null}
+      </section>
+      {shown.map(({ title, keys }, i) => {
+        const part = pick(m, keys);
+        return (
+          <section key={title} className="mt-6">
+            <h2 className={heading}>{i + 2}. {title}</h2>
+            {title === "학생·집계 기간" ? <p className="mb-2 text-xs text-muted">기록자는 직무만 표시해요. 메모 원문은 설정에서 켠 경우에만 들어가요.</p> : null}
+            <MaterialTree value={part} />
+          </section>
+        );
+      })}
+      {hasRest ? (
+        <section className="mt-6">
+          <h2 className={heading}>{shown.length + 2}. 기타 자료</h2>
+          <MaterialTree value={rest} />
+        </section>
+      ) : null}
+      <section className="mt-6">
+        <h2 className={heading}>{shown.length + (hasRest ? 3 : 2)}. 논의 안건{agenda ? "" : " (기본 제안)"}</h2>
+        {agenda ? (
+          <div className="mt-2"><MaterialTree value={agenda} /></div>
+        ) : (
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-[21px] text-ink">
+            {AGENDA.map((a) => <li key={a}>{a}</li>)}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

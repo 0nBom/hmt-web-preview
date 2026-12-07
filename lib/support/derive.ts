@@ -63,6 +63,14 @@ export const PERIODS: { id: PeriodId; label: string }[] = [
 
 /** 고른 기간을 통계 요청의 from·to(YYYY-MM-DD, KST)로 바꾼다. 현재 시각이 필요하니 렌더가 아니라 이펙트·핸들러에서만 부른다. */
 export function periodRange(id: PeriodId, now: Date): { from: string; to: string } {
+  const range = rawPeriodRange(id, now);
+  // 끝 날짜가 오늘보다 뒤면(이번 달·이번 학기) 서버가 422로 거절할 수 있어 오늘로 맞춘다. 날짜 문자열은 사전순이 곧 날짜순이다.
+  const { y, m, d } = kst(now);
+  const today = `${y}-${two(m)}-${two(d)}`;
+  return range.to > today ? { ...range, to: today } : range;
+}
+
+function rawPeriodRange(id: PeriodId, now: Date): { from: string; to: string } {
   const { y, m } = kst(now);
   const first = (yy: number, mm: number) => {
     const t = new Date(Date.UTC(yy, mm - 1, 1));
