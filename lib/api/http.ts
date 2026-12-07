@@ -59,14 +59,34 @@ function withQuery(path: string, query?: Query) {
 
 /** 상태를 바꾸는 요청에 붙이는 CSRF 토큰. GET /api/auth/bootstrap이 흐름 쿠키와 함께 내려 준다. 메모리에만 둔다. */
 let csrfToken: string | null = null;
+/** 진행 중인 토큰 요청. 동시에 여러 요청이 토큰을 필요로 해도 부트스트랩은 한 번만 부른다. */
+let csrfLoading: Promise<string> | null = null;
 
-async function loadCsrf(signal?: AbortSignal): Promise<string> {
-  const response = await fetch("/api/auth/bootstrap", { cache: "no-store", credentials: "same-origin", signal });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || typeof payload?.csrf_token !== "string") throw toApiError(response.status, payload);
-  csrfToken = payload.csrf_token;
-  return payload.csrf_token;
+function loadCsrf(signal?: AbortSignal): Promise<string> {
+  // 한 호출자의 취소가 다른 호출자까지 막지 않도록 공유하는 요청에는 signal을 걸지 않는다.
+  csrfLoading ??= (async () => {
+    try {
+      const response = await fetch("/api/auth/bootstrap", { cache: "no-store", credentials: "same-origin" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || typeof payload?.csrf_token !== "string") throw toApiError(response.status, payload);
+      csrfToken = payload.csrf_token;
+      return payload.csrf_token as string;
+    } finally {
+      csrfLoading = null;
+    }
+  })();
+  if (!signal) return csrfLoading;
+  return new Promise<string>((resolve, reject) => {
+    const abort = () => reject(new DOMException("aborted", "AbortError"));
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    csrfLoading!.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
 }
+
+/** 로그인이 필요한 응답인지. 상태코드가 401이 아니어도 세션이 필요하다는 코드면 로그인으로 보낸다. */
+const SESSION_CODES = new Set(["AUTHENTICATION_REQUIRED", "PRIMARY_AUTH_REQUIRED", "MFA_REQUIRED"]);
+const sessionLost = (status: number, code: unknown) => status === 401 || (typeof code === "string" && SESSION_CODES.has(code));
 
 /** 이미 로그인 화면이면 다시 보내지 않는다. 그 밖의 화면에서 세션이 없으면(401) 로그인 화면으로 보낸다. */
 function redirectToLogin() {
@@ -114,7 +134,7 @@ export async function http<T>(method: string, path: string, options: RequestOpti
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith("/api/auth/")) redirectToLogin();
+    if (sessionLost(response.status, payload?.code) && !path.startsWith("/api/auth/")) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return payload as T;
@@ -139,7 +159,7 @@ export async function postForFile(path: string, body: unknown): Promise<{ blob: 
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    if (response.status === 401) redirectToLogin();
+    if (sessionLost(response.status, payload?.code)) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return { blob: await response.blob(), exportId: response.headers.get("x-export-id") };
@@ -155,7 +175,7 @@ export async function getForFile(path: string): Promise<Blob> {
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    if (response.status === 401) redirectToLogin();
+    if (sessionLost(response.status, payload?.code)) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return response.blob();

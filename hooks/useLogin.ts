@@ -1,18 +1,18 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   getActivationOptions, getPasskeyOptions, getSession, login, logout, verifyActivation, verifyPasskey,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError, type DescribedError } from "@/lib/api/errors";
+import { resetAccess } from "@/lib/api/access";
 import type { SessionNext } from "@/lib/api/types";
-import { authenticate, isCancelled, passkeySupported, register } from "@/lib/api/webauthn";
+import { authenticate, describeWebAuthnError, passkeySupported, register } from "@/lib/api/webauthn";
 
 /** password → passkey(2단계) → device(앱 기기 처리가 남음) → done */
 export type Step = "password" | "passkey" | "device" | "done";
 
-const CANCELLED: DescribedError = { title: "패스키 확인을 취소했어요", message: "다시 시도해 주세요." };
 const UNSUPPORTED: DescribedError = {
   title: "이 브라우저에서는 패스키를 쓸 수 없어요",
   message: "주소가 http://localhost:3000인지 확인하고, 패스키를 지원하는 브라우저로 열어 주세요.",
@@ -31,39 +31,54 @@ export function useLogin() {
   /** 세션 이전 승인을 한 번 더 확인해야 하는 경우 */
   const [needsTransfer, setNeedsTransfer] = useState(false);
   const [activated, setActivated] = useState(false);
+  /** 렌더를 기다리지 않고 중복 실행을 막는다(빠른 더블클릭). */
+  const running = useRef(false);
+  /** 비동기 응답이 올 때 최신 단계를 읽기 위한 값(클로저 값은 오래된 값이다). */
+  const stepRef = useRef<Step>("password");
+  const changeStep = useCallback((next: Step) => {
+    stepRef.current = next;
+    setStep(next);
+  }, []);
 
   const run = useCallback(
     async (action: () => Promise<void>) => {
-      if (busy) return;
+      if (running.current) return;
+      running.current = true;
       setBusy(true);
       setError(null);
       try {
         await action();
       } catch (e) {
         if ((e as { unsupported?: boolean }).unsupported) setError(UNSUPPORTED);
-        else if (isCancelled(e)) setError(CANCELLED);
+        else if (describeWebAuthnError(e)) setError(describeWebAuthnError(e));
         else if (e instanceof ApiError && e.code === "TRANSFER_CONFIRMATION_REQUIRED") setNeedsTransfer(true);
         else setError(describeError(e));
       } finally {
+        running.current = false;
         setBusy(false);
       }
     },
-    [busy],
+    [],
   );
 
-  /** 서버가 알려 준 state·next로 다음 단계를 정한다. READY가 아니면 앱에서 마칠 일이 남은 것이다. */
+  /**
+   * 서버가 알려 준 state·next로 다음 단계를 정한다. READY가 아니면 앱에서 마칠 일이 남은 것이다.
+   * 모르는 조합은 다시 조회하지 않고(서버가 같은 값을 계속 주면 반복된다) 고정된 단계로 보낸다.
+   */
   const route = useCallback((state: string, next: SessionNext) => {
-    if (next === "READY" && state === "ACTIVE") setStep("done");
-    else if (next === "PASSKEY") setStep("passkey");
+    if (next === "READY" && state === "ACTIVE") changeStep("done");
+    else if (next === "PASSKEY" || state === "REAUTH_REQUIRED") changeStep("passkey");
     else {
       setDeviceNext(next);
-      setStep("device");
+      changeStep("device");
     }
-  }, []);
+  }, [changeStep]);
 
-  const resume = useCallback(async () => {
+  const resume = useCallback(async (signal?: AbortSignal) => {
     try {
-      const session = await getSession();
+      const session = await getSession(signal);
+      // 기다리는 사이 사용자가 이미 다음 단계로 갔거나 화면이 닫혔으면 덮어쓰지 않는다.
+      if (signal?.aborted || stepRef.current !== "password") return;
       route(session.state, session.next);
     } catch {
       // 세션이 없거나 확인하지 못하면 비밀번호 단계에서 시작한다.
@@ -71,18 +86,18 @@ export function useLogin() {
   }, [route]);
 
   const goBack = useCallback(() => {
-    setStep("password");
+    changeStep("password");
     setDeviceNext(null);
     setError(null);
     setNeedsTransfer(false);
-  }, []);
+  }, [changeStep]);
 
   return {
     step, deviceNext, busy, error, needsTransfer, activated,
     reset: goBack,
     clearError: () => setError(null),
     /** 이미 로그인 중인(새로고침한) 세션이면 처음부터 다시 묻지 않고 이어서 간다. 세션이 없으면 조용히 넘어간다. */
-    resume: resume,
+    resume,
     /** 서버 세션을 끝내고 처음으로 돌아간다. */
     signOut: () =>
       run(async () => {
@@ -91,6 +106,7 @@ export function useLogin() {
         } catch {
           // 이미 끝난 세션이어도 같은 결과다.
         }
+        resetAccess();
         goBack();
       }),
     signIn: (loginId: string, password: string) =>
@@ -103,13 +119,16 @@ export function useLogin() {
     passkey: (approveTransfer = false) =>
       run(async () => {
         if (!passkeySupported()) throw Object.assign(new Error("unsupported"), { unsupported: true });
-        setNeedsTransfer(false);
         const options = await getPasskeyOptions(approveTransfer);
         const result = await verifyPasskey(await authenticate(options));
+        // 승인은 성공했을 때만 거둔다. 패스키 창을 취소하면 다음 시도에서도 승인 상태를 유지한다.
+        setNeedsTransfer(false);
         route(result.state, result.next);
       }),
-    activate: (input: { login_id: string; activation_code: string; password: string }) =>
-      run(async () => {
+    /** 활성화를 마쳤으면 true. 화면은 이때만 입력값을 비운다. */
+    activate: async (input: { login_id: string; activation_code: string; password: string }) => {
+      let done = false;
+      await run(async () => {
         if (!passkeySupported()) {
           setError(UNSUPPORTED);
           return;
@@ -117,7 +136,10 @@ export function useLogin() {
         const options = await getActivationOptions({ ...input, login_id: input.login_id.trim().toLowerCase() });
         await verifyActivation(await register(options));
         setActivated(true);
-      }),
+        done = true;
+      });
+      return done;
+    },
     clearActivated: () => setActivated(false),
   };
 }

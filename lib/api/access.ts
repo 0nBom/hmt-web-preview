@@ -1,4 +1,5 @@
 import { getMyStaffAccess } from "./endpoints";
+import { needsSession } from "./errors";
 import { ApiError, get } from "./http";
 import type { SchoolRole, StaffAccess, StudentRecordScope } from "./types";
 
@@ -8,6 +9,7 @@ import type { SchoolRole, StaffAccess, StudentRecordScope } from "./types";
  * 교육청 담당은 학교 직무가 없어서 education-admin 전용 API가 응답하는지로 가린다.
  * `unknown`은 확인하지 못한 경우(네트워크·서버 오류 등)다. 확인된 권한은 그대로 두고, 실패한 확인은 다시 묻는다.
  * `deviceRequired`는 앱 기기 등록 전이라 권한을 아직 알 수 없는 경우다.
+ * `unauthenticated`는 로그인이 필요한 경우다. 로그인 화면으로 보내는 일은 HTTP 계층이 하므로, 화면은 이때 다른 곳으로 이동하지 않는다.
  */
 export type Access = {
   role: SchoolRole | null;
@@ -18,15 +20,17 @@ export type Access = {
   educationAdmin: boolean;
   unknown: boolean;
   deviceRequired: boolean;
+  unauthenticated: boolean;
 };
 
-type Probe<T> = { value: T | null; state: "ok" | "denied" | "unknown" | "device" };
+type Probe<T> = { value: T | null; state: "ok" | "denied" | "unknown" | "device" | "unauthenticated" };
 
 async function probe<T>(request: () => Promise<T>): Promise<Probe<T>> {
   try {
     return { value: await request(), state: "ok" };
   } catch (e) {
     // 앱 기기 등록 전에는 모든 API가 막혀서 권한을 알 수 없다.
+    if (needsSession(e)) return { value: null, state: "unauthenticated" };
     if (e instanceof ApiError && e.code === "APP_DEVICE_REQUIRED") return { value: null, state: "device" };
     if (e instanceof ApiError && e.status !== 0 && e.status < 500) return { value: null, state: "denied" };
     return { value: null, state: "unknown" };
@@ -51,9 +55,10 @@ export function loadAccess(): Promise<Access> {
       educationAdmin: education.state === "ok",
       unknown: all.includes("unknown"),
       deviceRequired: all.includes("device"),
+      unauthenticated: all.includes("unauthenticated"),
     };
-    // 일시적인 실패는 기억하지 않아서 다음에 물을 때 다시 확인한다.
-    if (result.unknown) cached = null;
+    // 일시적인 실패와 로그인 전 결과는 기억하지 않아서 다음에 물을 때 다시 확인한다.
+    if (result.unknown || result.unauthenticated) cached = null;
     return result;
   })();
   return cached;

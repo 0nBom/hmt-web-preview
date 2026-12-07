@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getPasskeyOptions, issueAppHandoff, verifyPasskey } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError, type DescribedError } from "@/lib/api/errors";
-import { authenticate, isCancelled, passkeySupported } from "@/lib/api/webauthn";
+import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
 
 /** 서버가 정한 유효 시간(최대 2분). 서버·브라우저 시계가 어긋나 expires_at을 믿을 수 없을 때 쓴다. */
 const TTL_SECONDS = 120;
@@ -86,7 +86,7 @@ export function useAppHandoff() {
       await verifyPasskey(await authenticate(options));
       setNeedsReauth(false);
     } catch (e) {
-      setError(isCancelled(e) ? { title: "패스키 확인을 취소했어요", message: "다시 시도해 주세요." } : describeError(e));
+      setError(describeWebAuthnError(e) ?? describeError(e));
       return;
     } finally {
       busy.current = false;

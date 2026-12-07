@@ -6,7 +6,7 @@ import {
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { ApiError } from "@/lib/api/http";
-import { authenticate, isCancelled, passkeySupported } from "@/lib/api/webauthn";
+import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { AccountState, AccountContact, DashboardAccount, School } from "@/lib/api/types";
 
@@ -157,7 +157,7 @@ export function usePlatformAdmins() {
       try {
         await verifyPasskey(await authenticate(await getPasskeyOptions()));
       } catch (e) {
-        setError(isCancelled(e) ? { title: "패스키 확인을 취소했어요", message: "다시 시도해 주세요." } : describeError(e));
+        setError(describeWebAuthnError(e) ?? describeError(e));
         setBusy(false);
         return;
       }

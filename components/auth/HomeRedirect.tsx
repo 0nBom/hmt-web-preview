@@ -10,7 +10,8 @@ export function HomeRedirect() {
   useEffect(() => {
     let alive = true;
     loadAccess().then((a) => {
-      if (!alive) return;
+      // 로그인이 필요하면 HTTP 계층이 로그인 화면으로 보내는 중이라 여기서는 이동하지 않는다.
+      if (!alive || a.unauthenticated) return;
       router.replace(
         a.schoolAdmin
           ? "/school/stats"

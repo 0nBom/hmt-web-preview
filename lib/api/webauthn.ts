@@ -19,6 +19,24 @@ export const passkeySupported = () => typeof window !== "undefined" && "PublicKe
 /** 사용자가 취소했거나 시간이 지난 경우 */
 export const isCancelled = (error: unknown) => error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "AbortError");
 
+/** 패스키 창에서 난 브라우저 오류를 화면 문구로. 패스키와 관계없는 오류면 null이라 호출한 쪽이 다른 오류로 처리한다. */
+export function describeWebAuthnError(error: unknown): { title: string; message: string } | null {
+  if (isCancelled(error)) return { title: "패스키 확인을 취소했어요", message: "다시 시도해 주세요." };
+  if (!(error instanceof DOMException)) return null;
+  switch (error.name) {
+    case "SecurityError":
+      return { title: "이 주소에서는 패스키를 쓸 수 없어요", message: "서비스에 등록된 주소(예: http://localhost:3000)로 접속했는지 확인해 주세요. 127.0.0.1처럼 다른 주소로는 쓸 수 없어요." };
+    case "InvalidStateError":
+      return { title: "이미 이 기기에 등록된 패스키예요", message: "이 기기에서는 같은 패스키를 다시 만들 수 없어요. 등록한 패스키로 로그인해 주세요." };
+    case "NotSupportedError":
+      return { title: "이 기기에서는 쓸 수 없는 패스키예요", message: "다른 기기나 브라우저로 시도해 주세요." };
+    case "InvalidCharacterError":
+      return { title: "패스키 요청을 읽지 못했어요", message: "처음부터 다시 시도해 주세요." };
+    default:
+      return null;
+  }
+}
+
 /** 패스키로 인증한다(로그인 2단계). */
 export async function authenticate(options: AssertionOptions): Promise<AssertionRequest> {
   const k = options.publicKey;

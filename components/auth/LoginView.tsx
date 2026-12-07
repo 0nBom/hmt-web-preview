@@ -29,8 +29,12 @@ const DEVICE_TEXT: Record<string, { title: string; message: string }> = {
 
 /** 로그인 뒤 돌아갈 곳. 같은 사이트 안의 경로만 허용한다(열린 리다이렉트 방지). */
 function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
+  // 일부 브라우저는 `/\`를 `//`처럼 해석하므로 백슬래시와 제어 문자가 든 값은 받지 않는다.
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/login")) return "/";
+  return /[\\\u0000-\u001f\u007f]/.test(value) ? "/" : value;
 }
+
+const DEVICE_FALLBACK = { title: "앱에서 마쳐야 할 일이 있어요", message: "로그인을 마치려면 모바일 앱에서 확인이 필요해요. 로그아웃한 뒤 다시 시도하거나 학교 관리자에게 문의해 주세요." };
 
 export function LoginView() {
   const router = useRouter();
@@ -45,9 +49,12 @@ export function LoginView() {
 
   const resume = s.resume;
   useEffect(() => {
-    // 새로고침해도 진행 중이던 로그인(패스키 단계 등)을 이어서 한다.
-    void resume();
+    // 새로고침해도 진행 중이던 로그인(패스키 단계 등)을 이어서 한다. 화면이 닫히면 요청을 취소한다.
+    const controller = new AbortController();
+    void resume(controller.signal);
+    return () => controller.abort();
   }, [resume]);
+
 
   useEffect(() => {
     if (s.step === "done") {
@@ -77,10 +84,12 @@ export function LoginView() {
     if (confirm !== password) found.confirm = "비밀번호가 서로 달라요.";
     setErrors(found);
     if (Object.keys(found).length) return;
-    await s.activate({ login_id: loginId, activation_code: code.trim(), password });
-    setPassword("");
-    setConfirm("");
-    setCode("");
+    // 활성화가 끝난 뒤에만 입력값을 비운다. 실패(패스키 창 취소 등)하면 다시 입력하지 않게 남겨 둔다.
+    if (await s.activate({ login_id: loginId, activation_code: code.trim(), password })) {
+      setPassword("");
+      setConfirm("");
+      setCode("");
+    }
   }
 
   const switchMode = (m: Mode) => {
@@ -137,7 +146,7 @@ export function LoginView() {
             <Button variant="primary" className="w-full" disabled={s.busy} onClick={() => s.passkey(s.needsTransfer)}>
               {s.busy ? "확인하는 중…" : s.needsTransfer ? "옮기고 패스키로 로그인" : "패스키로 로그인"}
             </Button>
-            <Button className="w-full" disabled={s.busy} onClick={s.reset}>
+            <Button className="w-full" disabled={s.busy} onClick={() => void s.signOut()}>
               처음으로
             </Button>
           </div>
@@ -145,8 +154,8 @@ export function LoginView() {
 
         {mode === "login" && s.step === "device" ? (
           <div className="mt-5 space-y-4">
-            <Notice tone="warn" title={DEVICE_TEXT[s.deviceNext ?? "REGISTER_APP_DEVICE"].title}>
-              {DEVICE_TEXT[s.deviceNext ?? "REGISTER_APP_DEVICE"].message}
+            <Notice tone="warn" title={(DEVICE_TEXT[s.deviceNext ?? ""] ?? DEVICE_FALLBACK).title}>
+              {(DEVICE_TEXT[s.deviceNext ?? ""] ?? DEVICE_FALLBACK).message}
             </Notice>
             {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
             <Button className="w-full" disabled={s.busy} onClick={() => void s.signOut()}>
