@@ -45,6 +45,28 @@
   --color-placeholder: #8a9997;
   --color-chip: #eef2f1;
   --color-dark: #1f2a28;
+
+  /* 모바일 앱 미리보기(hmt-app-preview) 관찰 기록 화면과 같은 색 */
+  --color-app-primary: #1b7a64;
+  --color-app-primary-soft: #e3f1ec;
+  --color-app-primary-ink: #2f6a5b;
+  --color-app-blue: #2a6fc9;
+  --color-app-blue-soft: #e6eefa;
+  --color-app-blue-ink: #1f4f94;
+  --color-app-lime: #d6e87a;
+  --color-app-lime-soft: #f3f7df;
+  --color-app-lime-line: #8fa235;
+  --color-app-lime-ink: #4e5b12;
+  --color-app-crisis: #b3372b;
+  --color-app-crisis-line: #c4453a;
+  --color-app-crisis-soft: #fbe4e1;
+  --color-app-crisis-border: #f0d2ce;
+  --color-app-photo: #dde7e4;
+  --color-app-line: #e1e6e4;
+  --color-app-bg: #f2f5f4;
+  --color-app-ink: #1c2624;
+  --color-app-ink-2: #4a5754;
+  --color-app-ink-3: #77837f;
 }
 
 body {

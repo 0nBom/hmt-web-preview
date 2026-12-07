@@ -11,14 +11,17 @@ export function StudentPhoto({
   photoId,
   name,
   size = "md",
+  shape = "round",
 }: {
   studentId: string;
   photoId: string | null | undefined;
   name: string;
   size?: keyof typeof SIZE;
+  /** card는 부모 폭을 채우는 84:111 사진 카드(관찰 기록 학생 찾기용) */
+  shape?: "round" | "card";
 }) {
   const [failed, setFailed] = useState(false);
-  const box = `${SIZE[size]} shrink-0 overflow-hidden rounded-full bg-chip`;
+  const box = shape === "card" ? "block aspect-[84/111] w-full overflow-hidden rounded-lg bg-app-photo" : `${SIZE[size]} shrink-0 overflow-hidden rounded-full bg-chip`;
   if (!photoId || failed) {
     return (
       <span role="img" aria-label={`${name} 사진 없음`} className={`${box} flex items-center justify-center text-muted`}>
