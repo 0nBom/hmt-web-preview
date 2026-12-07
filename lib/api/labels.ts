@@ -1,4 +1,4 @@
-import type { AccountState } from "./types";
+import type { SchoolRole, StudentRecordScope, AccountState } from "./types";
 
 export const ACCOUNT_STATE: Record<AccountState, { label: string; tone: "warn" | "brand" | "danger" | "neutral" | "info" }> = {
   PENDING: { label: "활성화 대기", tone: "warn" },
@@ -13,3 +13,15 @@ export function expiresText(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   return minutes < 1 ? "1분 미만" : minutes >= 60 ? `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` : `${minutes}분`;
 }
+
+export const SCHOOL_ROLE_LABEL: Record<SchoolRole, string> = {
+  STAFF: "일반 교직원",
+  HOMEROOM: "담임",
+  SUPPORT_COORDINATOR: "학맞통 담당자",
+  SCHOOL_ADMIN: "학교 관리자",
+};
+export const RECORD_SCOPE_LABEL: Record<StudentRecordScope, string> = {
+  NONE: "열람 불가",
+  HOMEROOM: "담당 학년·반",
+  SCHOOL: "학교 전체",
+};

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { IssuedResult } from "@/components/platform/IssuedResult";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
@@ -14,8 +14,8 @@ import { StaffTable } from "./StaffTable";
 
 type Mode = "single" | "bulk";
 const MODES: { id: Mode; label: string; help: string }[] = [
-  { id: "single", label: "한 명 발급", help: "이름·연락처·이메일과 역할을 직접 입력해요." },
-  { id: "bulk", label: "명렬로 일괄 발급", help: "교직원 명렬(XLSX)에서 목록을 뽑아, 역할을 정하고 한꺼번에 만들어요." },
+  { id: "single", label: "한 명 발급", help: "이름·연락처·이메일과 담당 업무를 직접 입력해요." },
+  { id: "bulk", label: "명렬로 일괄 발급", help: "교직원 명렬(XLSX)에서 목록을 뽑아 한꺼번에 만들어요." },
 ];
 
 export function StaffView() {
@@ -23,7 +23,6 @@ export function StaffView() {
   const [mode, setMode] = useState<Mode>("single");
   const loading = s.status === "loading";
   const pending = s.staff.filter((a) => a.state === "PENDING").length;
-  const labels = useMemo(() => Object.fromEntries(s.permissions.map((p) => [p.permission, p.label])), [s.permissions]);
 
   return (
     <>
@@ -33,14 +32,13 @@ export function StaffView() {
         aside={<SchoolBadge context={s.context} />}
       />
       <Notice>
-        계정은 두 가지 방법으로 만들어요. 한 명씩 직접 입력하거나, 교직원 명렬(XLSX)에서 목록을 뽑아 각자의 역할을 정하고
-        한꺼번에 발급해요. 받는 권한은 지정한 역할의 권한이고, 역할은 &lsquo;역할·권한&rsquo;에서 학교 단위로 관리해요.
+        계정은 두 가지 방법으로 만들어요. 한 명씩 직접 입력하거나, 교직원 명렬(XLSX)에서 목록을 뽑아 한꺼번에 발급해요.
+        학교 역할(일반 교직원·담임·학맞통 담당자·학교 관리자)은 담당 업무로 정해지고 학교가 바꿀 수 없어요.
       </Notice>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <StatCard label="교직원 계정" value={loading ? "-" : `${s.staff.length}개`} />
         <StatCard label="활성화 대기" value={loading ? "-" : `${pending}개`} tone="warn" />
-        <StatCard label="사용 중인 역할" value={loading ? "-" : `${s.roles.length}개`} tone="brand" />
       </div>
 
       {s.status === "error" && s.loadError ? (
@@ -82,15 +80,13 @@ export function StaffView() {
 
           {/* 요청이 진행 중일 때 모드를 바꿔도 결과(활성화 코드)를 잃지 않도록 계속 마운트해 두고 숨기기만 한다. */}
           <div hidden={mode !== "bulk"}>
-            <StaffBulkIssue roles={s.roles} labels={labels} onIssued={s.refresh} />
+            <StaffBulkIssue onIssued={s.refresh} />
           </div>
 
           <div className={`grid items-start gap-5 ${mode === "single" ? "xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" : ""}`}>
             {mode === "single" ? (
               <div className="flex min-w-0 flex-col gap-5">
                 <StaffIssueForm
-                  roles={s.roles}
-                  labels={labels}
                   duties={s.duties}
                   busy={s.busy}
                   error={s.issued ? null : s.error}
@@ -119,14 +115,8 @@ export function StaffView() {
             ) : null}
             <StaffTable
               staff={s.staff}
-              roles={s.roles}
-              allRoles={s.allRoles}
-              labels={labels}
-              permissions={s.permissions}
               busy={s.busy}
-              error={s.error}
               onLoadAccess={s.loadAccess}
-              onSaveAccess={s.saveAccess}
               onSuspend={s.suspend}
               onResume={s.resume}
               onReissue={s.reissueCode}

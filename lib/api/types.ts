@@ -37,12 +37,10 @@ export type Duty = { code: string; label: string };
 export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
 export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
 export type AccountContact = { login_id: string; name: string; email: string; phone: string };
-export type StudentListClass = { grade: number; class_no?: number | null };
 export type AccountIssueRequest = AccountContact & {
   duty_codes?: DutyCode[];
   grade?: number | null;
   class_no?: number | null;
-  student_list_classes?: StudentListClass[] | null;
 };
 export type AccountIssued = {
   state: "PENDING";
@@ -237,17 +235,6 @@ export type MeetingPolicy = {
 };
 export type MeetingPolicyInput = Omit<MeetingPolicy, "version"> & { version: number };
 
-/** 회의 권한 위임에 쓰는 권한 이름(명세의 meeting.* 설명에 나오는 5가지) */
-export const MEETING_PERMISSIONS = [
-  { id: "meeting.read", label: "회의 열람", help: "같은 학교의 회의 목록과 자료를 봐요." },
-  { id: "meeting.generate", label: "회의 자료 생성", help: "관찰 기록을 모아 회의 자료를 만들고 갱신해요." },
-  { id: "meeting.write", label: "의견 작성·확정", help: "의견을 쓰고 지원 수준을 확정하고 사진을 붙여요." },
-  { id: "meeting.export", label: "PDF·인쇄 발급", help: "회의자료를 PDF로 받거나 인쇄 요청을 남겨요." },
-  { id: "meeting.include_sensitive", label: "메모·사진 포함", help: "발급·첨부할 때 관찰 메모 원문과 사진을 넣어요." },
-] as const;
-export type MeetingPermissionId = (typeof MEETING_PERMISSIONS)[number]["id"];
-export type MeetingGrant = { user_id: string; permission: string };
-
 /** 학생 명단 한 줄. 이름은 명단에 없고 학적(학년·반·번호)만 올린다. */
 export type StudentRosterEntry = {
   student_id: string;
@@ -266,40 +253,24 @@ export type StudentRosterEntry = {
 export const STUDENT_ROSTER_MAX = 500;
 export const STUDENT_ROSTER_PHOTO_MAX = 50;
 
-/** 교직원 역할·권한(서버). 역할은 권한 묶음과 학생 범위를 가지고, 계정에 지정한다. */
-export type StaffStudentScope = { academic_year: number; all_classes?: boolean; classes?: StudentListClass[] };
-export type StaffPermission = { permission: string; label: string; scope_type: "school" | "student_classes" };
-export type StaffPermissionCatalog = { enabled: boolean; academic_year: number; permissions: StaffPermission[] };
-export type StaffRole = {
-  id: string;
-  name: string;
-  permissions: string[];
-  scope: StaffStudentScope;
-  active: boolean;
-  version: number;
-  updated_at: string;
-  assigned_count: number | null;
-};
-export type StaffRoleInput = { name: string; permissions: string[]; scope?: StaffStudentScope; active?: boolean };
-export type StaffRoleUpdate = StaffRoleInput & { version: number };
-export type StaffPermissionOverride = { permission: string; effect: "ALLOW" | "DENY"; scope?: StaffStudentScope };
-/** 계정에 줄 역할. role_versions는 화면에서 본 역할 버전이라, 그 사이 역할이 바뀌면 서버가 거부한다. */
-export type StaffAccessSelection = {
-  role_ids?: string[];
-  role_versions?: Record<string, number> | null;
-  overrides?: StaffPermissionOverride[];
-};
+/** 학교 고정 역할(RBAC). 일반 교직원·담임·학맞통 담당자·학교 관리자 4가지이고, 학교가 만들거나 바꿀 수 없다. */
+export type SchoolRole = "STAFF" | "HOMEROOM" | "SUPPORT_COORDINATOR" | "SCHOOL_ADMIN";
+/** 학생 기록·진행 상황을 열람할 수 있는 범위 */
+export type StudentRecordScope = "NONE" | "HOMEROOM" | "SCHOOL";
 export type StaffAccess = {
   user_id: string;
-  version: number;
-  role_ids: string[];
-  overrides: StaffPermissionOverride[];
-  roles: StaffRole[];
+  school_role: SchoolRole | null;
+  student_record_scope: StudentRecordScope;
+  receives_all_crisis_alerts: boolean;
+  can_write_observations: boolean;
+  can_convene_meetings: boolean;
 };
-export type StaffAccessUpdate = StaffAccessSelection & { version: number };
+/** 학생 목록 범위: records는 열람 권한 범위, observation은 관찰을 쓸 수 있는 교내 학생 전체 */
+export type StudentListScope = "records" | "observation";
+export type StudentProgress = { meeting_id: string; state: string; support_level: string | null; finalized_at: string | null };
 
-/** 명단 없이 한 명을 발급: 계정 정보 + 역할 */
-export type StaffProvisionInput = { account: AccountIssueRequest; access: StaffAccessSelection };
+/** 명단 없이 한 명을 발급: 계정 정보(직무·담임 반). 학교 역할은 직무에서 정해진다. */
+export type StaffProvisionInput = { account: AccountIssueRequest };
 export type StaffIssuedAccount = {
   user_id: string;
   login_id: string;
@@ -307,7 +278,6 @@ export type StaffIssuedAccount = {
   activation_code: string;
   expires_in: number;
   duty_codes: string[];
-  access_version: number;
 };
 
 /** 명렬(XLSX) 미리보기: 계정은 만들지 않고, 줄마다 발급할 수 있는지와 추천 아이디를 알려 준다. */
@@ -324,7 +294,7 @@ export type StaffImportRow = {
 };
 export type StaffImportPreview = { rows: StaffImportRow[]; row_count: number; selectable_count: number };
 export const STAFF_BATCH_MAX = 100;
-export type StaffBatchRow = { row_id: string; account: AccountIssueRequest; access: StaffAccessSelection };
+export type StaffBatchRow = { row_id: string; account: AccountIssueRequest };
 export type StaffBatchAccount = StaffIssuedAccount & { row_id: string };
 export type StaffBatchResult = {
   batch_id: string;

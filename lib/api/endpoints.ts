@@ -1,13 +1,13 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  AppHandoff, EducationStatsQuery, MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   StudentRosterEntry, StudentSummary,
-  StaffAccess, StaffAccessUpdate, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffPermissionCatalog,
-  StaffProvisionInput, StaffRole, StaffRoleInput, StaffRoleUpdate,
+  StaffAccess, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
+  StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
   ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
@@ -33,7 +33,10 @@ export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/sess
 export const getMe = (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal);
 
 /** 담당 학생 */
-export const getStudents = (signal?: AbortSignal) => get<StudentSummary[]>("/api/students", undefined, signal);
+export const getStudents = (scope: StudentListScope = "records", signal?: AbortSignal) =>
+  get<StudentSummary[]>("/api/students", { scope }, signal);
+export const getStudentProgress = (id: string, signal?: AbortSignal) =>
+  get<StudentProgress[]>(`/api/students/${encodeURIComponent(id)}/progress`, undefined, signal);
 export const getStudent = (id: string, signal?: AbortSignal) =>
   get<StudentRecord>(`/api/students/${encodeURIComponent(id)}`, undefined, signal);
 
@@ -52,18 +55,10 @@ export const resetStaffDevice = (userId: string) =>
   post<{ user_id: string; device_registered: boolean }>(`/api/school-admin/devices/${encodeURIComponent(userId)}/reset`);
 export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
 
-/** 교직원 역할·권한(서버). 권한 목록은 서버가 정하고, 역할은 학교마다 만든다. */
-export const getStaffPermissions = (signal?: AbortSignal) =>
-  get<StaffPermissionCatalog>("/api/school-admin/staff-permissions", undefined, signal);
-export const getStaffRoles = (signal?: AbortSignal) =>
-  get<{ roles: StaffRole[] }>("/api/school-admin/staff-roles", undefined, signal);
-export const createStaffRole = (input: StaffRoleInput) => post<StaffRole>("/api/school-admin/staff-roles", input);
-export const updateStaffRole = (id: string, input: StaffRoleUpdate) =>
-  put<StaffRole>(`/api/school-admin/staff-roles/${encodeURIComponent(id)}`, input);
+/** 교직원의 학교 역할과 열람 범위. 내 것은 로그인 뒤 메뉴 판정에, 다른 교직원 것은 학교 관리자가 읽기만 한다. */
+export const getMyStaffAccess = (signal?: AbortSignal) => get<StaffAccess>("/api/me/staff-access", undefined, signal);
 export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
   get<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, undefined, signal);
-export const saveStaffAccess = (userId: string, input: StaffAccessUpdate) =>
-  put<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, input);
 
 /** 교직원 계정 발급 ① 한 명: 명단 없이 이름·연락처·이메일과 역할로 만든다. */
 export const provisionStaff = (input: StaffProvisionInput) =>
@@ -156,10 +151,6 @@ export const getMeetingExports = (id: string, signal?: AbortSignal) =>
 /** 학교 관리자: 회의 정책·권한 위임 */
 export const getMeetingPolicy = (signal?: AbortSignal) => get<MeetingPolicy>("/api/school-admin/meeting-policy", undefined, signal);
 export const saveMeetingPolicy = (input: MeetingPolicy) => put<MeetingPolicy>("/api/school-admin/meeting-policy", input);
-export const getMeetingGrants = (signal?: AbortSignal) =>
-  get<{ grants: MeetingGrant[] }>("/api/school-admin/meeting-permissions", undefined, signal);
-export const saveMeetingGrants = (userId: string, permissions: string[]) =>
-  put<{ grants: MeetingGrant[] }>(`/api/school-admin/meeting-permissions/${encodeURIComponent(userId)}`, { permissions });
 
 /**
  * 계정 목록을 `next_after`가 없을 때까지 이어서 받는다(한 번에 최대 100개). 너무 많으면 maxPages에서 멈추고 truncated로 알린다.

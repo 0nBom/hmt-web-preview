@@ -12,29 +12,17 @@ import { useStaffBulk } from "@/hooks/useStaffBulk";
 import { downloadStaffImportSample } from "@/lib/api/endpoints";
 import { describeError } from "@/lib/school/errors";
 import { expiresText } from "@/lib/api/labels";
-import { STAFF_BATCH_MAX, type StaffRole } from "@/lib/api/types";
-import { RoleCheckList } from "./RoleCheckList";
+import { STAFF_BATCH_MAX } from "@/lib/api/types";
 
 const SAMPLE_NAME = "교직원_발급_양식.xlsx";
 
 /**
- * 교직원 명렬(XLSX)로 한꺼번에 발급: ① 양식을 받아 채워 올리면 ② 줄마다 발급 여부·아이디·역할을 정하고 ③ 한 번에 발급한다.
+ * 교직원 명렬(XLSX)로 한꺼번에 발급: ① 양식을 받아 채워 올리면 ② 줄마다 발급 여부·아이디·담임 반을 정하고 ③ 한 번에 발급한다.
  * 올린 파일과 발급 결과(활성화 코드)는 화면 메모리에만 있다.
  */
-export function StaffBulkIssue({
-  roles,
-  labels,
-  onIssued,
-}: {
-  roles: StaffRole[];
-  labels: Record<string, string>;
-  onIssued: () => void;
-}) {
-  const b = useStaffBulk(roles, onIssued);
+export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
+  const b = useStaffBulk(onIssued);
   const [sampleError, setSampleError] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  const [bulkRoles, setBulkRoles] = useState<string[]>([]);
-  const nameOf = (id: string) => roles.find((r) => r.id === id)?.name;
 
   async function downloadSample() {
     setSampleError(null);
@@ -101,16 +89,8 @@ export function StaffBulkIssue({
       <Card className="overflow-hidden">
         <CardHeader title="미리보기" aside={`${p.row_count}줄 · 발급 가능 ${p.selectable_count}줄`} />
         <p className="px-[18px] pb-3 text-xs text-muted">
-          아직 계정은 만들어지지 않았어요. 발급할 줄을 고르고 아이디와 역할을 정한 뒤 발급해 주세요. 한 번에 최대 {STAFF_BATCH_MAX}명까지 발급할 수 있어요.
+          아직 계정은 만들어지지 않았어요. 발급할 줄을 고르고 아이디와 담임 반을 정한 뒤 발급해 주세요. 한 번에 최대 {STAFF_BATCH_MAX}명까지 발급할 수 있어요.
         </p>
-
-        <div className="space-y-3 border-t border-line-soft bg-canvas px-[18px] py-3">
-          <p className="text-[13px] font-semibold text-ink">고른 줄에 같은 역할 한꺼번에 지정</p>
-          <RoleCheckList roles={roles} labels={labels} value={bulkRoles} onChange={setBulkRoles} compact />
-          <Button size="sm" disabled={b.selected.length === 0 || bulkRoles.length === 0} onClick={() => b.applyRoles(bulkRoles)}>
-            고른 {b.selected.length}줄에 적용
-          </Button>
-        </div>
 
         <div className="max-h-[520px] overflow-auto">
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
@@ -119,7 +99,7 @@ export function StaffBulkIssue({
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <input type="checkbox" aria-label="발급할 수 있는 줄 모두 선택" className="size-4 accent-brand" checked={checkedAll} onChange={(e) => b.toggleAll(e.target.checked)} />
                 </th>
-                {["줄", "이름", "이메일", "연락처", "아이디", "역할", "담임 반"].map((h) => (
+                {["줄", "이름", "이메일", "연락처", "아이디", "발급", "담임 반"].map((h) => (
                   <th key={h} scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">{h}</th>
                 ))}
               </tr>
@@ -128,7 +108,6 @@ export function StaffBulkIssue({
               {p.rows.map((r) => {
                 const v = b.rows[r.row_id];
                 const problem = b.touched ? b.problem(r.row_id) : undefined;
-                const names = v.role_ids.map(nameOf).filter((n): n is string => !!n);
                 return (
                   <Fragment key={r.row_id}>
                     <tr className={`border-t border-line-soft ${!r.selectable ? "bg-canvas text-muted" : v.checked ? "" : "opacity-70"}`}>
@@ -157,13 +136,7 @@ export function StaffBulkIssue({
                         />
                       </td>
                       <td className="px-3 py-2.5">
-                        {r.selectable ? (
-                          <Button size="sm" disabled={!v.checked} aria-expanded={open === r.row_id} onClick={() => setOpen(open === r.row_id ? null : r.row_id)}>
-                            {names.length > 0 ? names.join(", ") : "역할 고르기"}
-                          </Button>
-                        ) : (
-                          <Badge tone="danger">발급 불가</Badge>
-                        )}
+                        {r.selectable ? <Badge tone="brand">가능</Badge> : <Badge tone="danger">발급 불가</Badge>}
                       </td>
                       <td className="px-3 py-2.5">
                         {r.selectable ? (
@@ -201,16 +174,6 @@ export function StaffBulkIssue({
                         <td colSpan={7} role="alert" className="px-3 pb-2 text-xs text-danger">{problem}</td>
                       </tr>
                     ) : null}
-                    {open === r.row_id && r.selectable ? (
-                      <tr className="bg-brand-row">
-                        <td />
-                        <td colSpan={7} className="px-3 pb-3">
-                          <div className="max-w-[520px]">
-                            <RoleCheckList roles={roles} labels={labels} value={v.role_ids} onChange={(ids) => b.patch(r.row_id, { role_ids: ids })} compact />
-                          </div>
-                        </td>
-                      </tr>
-                    ) : null}
                   </Fragment>
                 );
               })}
@@ -237,7 +200,7 @@ export function StaffBulkIssue({
     <Card className="p-[18px]">
       <h2 className="text-base font-bold text-ink">명렬로 일괄 발급</h2>
       <p className="mt-0.5 text-xs text-muted">
-        교직원 명렬(XLSX)을 올리면 목록을 뽑아 줘요. 각자의 역할은 다음 단계에서 정하고 한꺼번에 발급해요.
+        교직원 명렬(XLSX)을 올리면 목록을 뽑아 줘요. 다음 단계에서 아이디와 담임 반을 정하고 한꺼번에 발급해요.
       </p>
       <form
         noValidate

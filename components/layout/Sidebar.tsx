@@ -4,38 +4,41 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, ShieldCheck, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
-type Item = { label: string; icon: LucideIcon; href: string };
-type Group = { key: keyof Omit<Access, "unknown">; title: string; footer: string; items: Item[] };
+type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean };
+type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; footer: string; visible: (a: Access) => boolean; items: Item[] };
 
-/** 권한별 메뉴 묶음. 계정이 가진 권한의 묶음만 보이고, 확인하지 못했거나 어느 권한도 없으면 모두 보인다. */
+const canWrite = (a: Access) => a.canWriteObservations;
+const canSeeStudents = (a: Access) => a.recordScope !== "NONE";
+
+/** 권한별 메뉴 묶음. 계정이 가진 권한의 묶음만 보이고, 확인하지 못했거나 어느 권한도 없으면 기기 등록 전에만 모두 보인다. */
 const GROUPS: Group[] = [
   {
     key: "schoolAdmin",
     title: "학교 관리자",
     footer: "학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.",
+    visible: (a) => a.schoolAdmin,
     items: [
-      { label: "관찰 기록하기", icon: PenLine, href: "/record" },
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
       { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
-      { label: "학생 명단", icon: GraduationCap, href: "/school/student-roster" },
+      { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
-      { label: "역할·권한", icon: ShieldCheck, href: "/school/roles" },
     ],
   },
   {
-    key: "teacher",
-    title: "교사",
-    footer: "사례 열람과 회의자료 출력은 모두 기록돼요.",
+    key: "staff",
+    title: "교직원",
+    footer: "학생 기록은 담당 범위만 열려요. 열람은 모두 기록돼요.",
+    visible: (a) => a.role !== null && !a.schoolAdmin,
     items: [
-      { label: "관찰 기록하기", icon: PenLine, href: "/record" },
-      { label: "학생 명단", icon: Users, href: "/students" },
-      { label: "감지 통계", icon: ChartColumn, href: "/support/detections" },
-      { label: "사례회의", icon: MessageSquare, href: "/support/meetings" },
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
   },
@@ -43,6 +46,7 @@ const GROUPS: Group[] = [
     key: "educationAdmin",
     title: "교육청 담당",
     footer: "교육청 담당은 학생 정보를 볼 수 없어요. 관할 학교의 학교 관리자 계정만 관리해요.",
+    visible: (a) => a.educationAdmin,
     items: [
       { label: "관찰 통계", icon: ChartColumn, href: "/platform/stats" },
       { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
@@ -71,8 +75,12 @@ export function Sidebar() {
   }, [tries]);
 
   // 확인된 권한의 메뉴만 보인다. 기기 등록 전(권한을 알 수 없음)에만 모든 메뉴를 보여 준다.
-  const matched = access ? GROUPS.filter((g) => access[g.key]) : [];
-  const groups = access ? (matched.length > 0 ? matched : access.deviceRequired ? GROUPS : []) : [];
+  const matched = access ? GROUPS.filter((g) => g.visible(access)) : [];
+  const shown = access && matched.length === 0 && access.deviceRequired ? GROUPS : matched;
+  // 묶음 안에서도 권한이 없는 메뉴는 숨긴다(기기 등록 전에는 모두 보인다).
+  const groups = shown
+    .map((g) => ({ ...g, items: g.items.filter((i) => !access || !i.show || matched.length === 0 || i.show(access)) }))
+    .filter((g) => g.items.length > 0);
   const failed = access?.unknown === true && !access.deviceRequired;
   const showTitles = groups.length > 1;
 
