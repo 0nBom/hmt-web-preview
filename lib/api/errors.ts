@@ -11,8 +11,6 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
   switch (error.code) {
     case "FRESH_MFA_REQUIRED":
       return { title: "패스키로 다시 확인해 주세요", message: "중요한 작업이라 방금 전에 본인 확인을 한 번 더 해야 해요." };
-    case "DEVICE_PROOF_REQUIRED":
-      return { title: "앱 기기 확인이 필요해요", message: "등록된 모바일 앱에서 기기 확인을 마친 로그인으로만 할 수 있는 작업이에요." };
     case "LOGIN_ID_UNAVAILABLE":
       return { title: "이미 쓰고 있는 아이디예요", message: "다른 아이디로 발급해 주세요." };
     case "IDENTITY_ALREADY_ASSIGNED":
@@ -32,12 +30,10 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
     case "CAMPUS_NETWORK_REQUIRED":
       return { title: "학교망에서만 쓸 수 있어요", message: "학교 네트워크에 연결한 뒤 다시 시도해 주세요." };
     case "APP_DEVICE_REQUIRED":
-      return {
-        title: "앱 기기 등록이 필요해요",
-        message: "이 계정은 모바일 앱에서 기기를 먼저 등록해야 데이터를 볼 수 있어요. 웹에서는 등록할 수 없어요. 앱에서 등록을 마친 뒤 다시 열어 주세요.",
-      };
+    case "DEVICE_PROOF_REQUIRED":
+      return { title: "웹에서 다시 로그인해 주세요", message: "로그아웃한 뒤 이 브라우저에서 아이디와 패스키로 로그인해 주세요.", needsSession: true };
     case "DEVICE_REGISTRATION_REQUIRED":
-      return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
+      return { title: "패스키 등록이 필요해요", message: "발급받은 계정의 활성화를 먼저 완료해 주세요." };
     case "INVALID_ACTIVATION":
       return { title: "활성화 코드를 확인해 주세요", message: "아이디나 코드가 맞지 않거나 이미 쓴 코드예요. 학교 관리자에게 재발급을 요청해 주세요." };
     case "PASSWORD_POLICY":

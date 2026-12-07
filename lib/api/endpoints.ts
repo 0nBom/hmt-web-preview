@@ -13,7 +13,7 @@ import type {
 } from "./types";
 
 /** 인증·세션 */
-export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", input);
+export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", { ...input, client: "WEB" });
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
