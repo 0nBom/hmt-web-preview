@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
@@ -27,6 +27,7 @@ const GROUPS: Group[] = [
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
       { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
+      { label: "학년별 체육복 색", icon: Palette, href: "/school/grade-settings" },
       { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
     ],

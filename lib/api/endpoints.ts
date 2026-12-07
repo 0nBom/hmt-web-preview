@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  AppHandoff, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -176,3 +176,7 @@ export const getCandidateCriteria = (signal?: AbortSignal) =>
   get<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", undefined, signal);
 export const saveCandidateCriteria = (input: MeetingCandidateCriteria) =>
   put<MeetingCandidateCriteria>("/api/school-admin/meeting-candidates/criteria", input);
+
+export const getGradeSettings = (signal?: AbortSignal) => get<{ grades: SchoolGradeSetting[] }>("/api/school/grade-settings", undefined, signal);
+export const saveGradeColor = (grade: number, uniform_color: string | null) =>
+  patch<SchoolGradeSetting>(`/api/school-admin/grade-settings/${grade}`, { uniform_color });

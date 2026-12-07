@@ -349,3 +349,6 @@ export type MeetingCandidateCriteria = {
   window_days: number;
   crisis_immediate: boolean;
 };
+
+/** 학년별 설정(GET /api/school/grade-settings). 색은 #RRGGBB 대문자, 미설정이면 null. */
+export type SchoolGradeSetting = { grade: number; uniform_color: string | null };
