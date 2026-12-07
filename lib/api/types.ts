@@ -3,7 +3,15 @@
 export type AccountState = "PENDING" | "ACTIVE" | "SUSPENDED" | "PENDING_APPROVAL" | "REJECTED";
 export type DutyCode = "HOMEROOM" | "COUNSELOR" | "OTHER_STAFF" | "SCHOOL_VIOLENCE" | "CHILD_ABUSE";
 
-export type StudentSummary = { id: string; reference: string; display_name: string };
+/** 학년·반·번호는 현재 학년도에 유효한 학적이 없으면 null이다. */
+export type StudentSummary = {
+  id: string;
+  reference: string;
+  display_name: string;
+  grade?: number | null;
+  class_no?: number | null;
+  student_no?: number | null;
+};
 export type StudentRecord = StudentSummary & { support_note: string; version: number };
 
 export type LoginRequest = { login_id: string; password: string };
@@ -331,7 +339,9 @@ export type ObservationForm = {
 export type ObservationIntensity = "LOW" | "MEDIUM" | "HIGH";
 export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "OTHER";
 export type ObservationRequest = {
-  student: ObservationStudent;
+  /** 담당 학생 목록에서 고른 학생. 있으면 `student`는 보내지 않는다. */
+  student_id?: string;
+  student?: ObservationStudent;
   item_codes: string[];
   strength_codes: string[];
   intensity?: ObservationIntensity | null;

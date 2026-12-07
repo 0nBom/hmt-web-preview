@@ -1,8 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import { AlertTriangle, Check, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
@@ -47,7 +45,7 @@ export function RecordView() {
   const crisisIdRef = useRef<{ id: string; body: string } | null>(null);
 
   const activeDomain = form?.domains.find((d) => d.code === (domain ?? form.domains[0]?.code));
-  const whoOk = [num(who.grade) >= 1 && num(who.grade) <= 6, num(who.classNo) >= 1, num(who.studentNo) >= 1, who.name.trim().length > 0].every(Boolean);
+  const whoOk = studentId !== null || [num(who.grade) >= 1 && num(who.grade) <= 6, num(who.classNo) >= 1, num(who.studentNo) >= 1, who.name.trim().length > 0].every(Boolean);
   const recordOk = items.length + strengths.length > 0;
   const noRecipients = crisisResult?.routing_warning === "NO_RECIPIENTS" || crisisResult?.recipient_count === 0;
   const picks = useMemo(() => (students.status === "ready" ? students.students : []), [students]);
@@ -55,15 +53,11 @@ export function RecordView() {
   const toggle = (list: string[], set: (v: string[]) => void, code: string) =>
     set(list.includes(code) ? list.filter((c) => c !== code) : [...list, code]);
 
-  // 서버 학생 목록에는 학년·반·번호가 없어서(StudentSummary: id·reference·이름), 한 번 입력한 번호를 학생별로 기억해 다시 고를 때 채운다.
-  const known = useRef(new Map<string, Pick<Who, "grade" | "classNo" | "studentNo">>());
-
   const pickStudent = (id: string) => {
     const s = picks.find((p) => p.id === id);
     setStudentId(s?.id ?? null);
-    if (!s) return;
-    const saved = known.current.get(s.id);
-    setWho((w) => ({ ...w, name: s.display_name, ...(saved ?? {}) }));
+    if (!s) return setWho({ grade: "", classNo: "", studentNo: "", name: "" });
+    setWho({ grade: String(s.grade ?? ""), classNo: String(s.class_no ?? ""), studentNo: String(s.student_no ?? ""), name: s.display_name });
   };
 
   const reset = () => {
@@ -84,7 +78,10 @@ export function RecordView() {
     setBusy(true);
     setErr(null);
     const body = {
-      student: { grade: num(who.grade), class_no: num(who.classNo), student_no: num(who.studentNo), name: who.name.trim() },
+      // 목록에서 고른 학생은 id로, 직접 입력한 학생은 학년·반·번호·이름으로 보낸다.
+      ...(studentId
+        ? { student_id: studentId }
+        : { student: { grade: num(who.grade), class_no: num(who.classNo), student_no: num(who.studentNo), name: who.name.trim() } }),
       item_codes: items,
       strength_codes: strengths,
       intensity,
@@ -123,30 +120,29 @@ export function RecordView() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-surface shadow-[0_0_0_1px_var(--color-line)]">
+    <div className="mx-auto flex w-full max-w-[430px] flex-col bg-surface shadow-[0_0_0_1px_var(--color-line)]">
       <header className="flex items-center gap-2 border-b border-line-soft px-4 py-3">
         {step === "form" || step === "crisis" ? (
           <button type="button" aria-label="이전으로" disabled={busy} onClick={() => { setErr(null); setStep(step === "crisis" ? "form" : "student"); }} className="-ml-1 rounded-md p-1 text-ink-2">
             <ChevronLeft aria-hidden className="size-5" />
           </button>
         ) : null}
-        <Image src="/brand/logo.png" alt="학생맞춤통합지원" width={96} height={23} priority />
-        <Link href="/students" className="ml-auto text-xs font-semibold text-muted underline">학생 명단</Link>
+        <span className="text-sm font-bold text-ink">관찰 기록하기</span>
       </header>
 
-      <main className="flex flex-1 flex-col gap-5 px-4 pb-24 pt-5">
+      <div className="flex flex-1 flex-col gap-5 px-4 pb-24 pt-5">
         {step === "student" ? (
           <>
             <div>
               <h1 className="text-xl font-bold text-ink">누구를 관찰했나요?</h1>
-              <p className="mt-1 text-[13px] text-muted">학년·반·번호와 이름을 알려 주세요. 기록은 10초면 끝나요.</p>
+              <p className="mt-1 text-[13px] text-muted">담당 학생에서 고르면 돼요. 목록에 없으면 직접 입력할 수 있어요. 기록은 10초면 끝나요.</p>
             </div>
             {picks.length > 0 ? (
               <label className="block text-[13px] font-semibold text-ink-2">
                 담당 학생에서 고르기
                 <select value={studentId ?? ""} onChange={(e) => pickStudent(e.target.value)} className="mt-1.5 h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink">
-                  <option value="">직접 입력할게요</option>
-                  {picks.map((p) => <option key={p.id} value={p.id}>{p.display_name} · {p.reference}</option>)}
+                  <option value="">목록에 없어요 · 직접 입력</option>
+                  {picks.map((p) => <option key={p.id} value={p.id}>{p.display_name}{p.grade ? ` · ${p.grade}학년 ${p.class_no}반 ${p.student_no}번` : ` · ${p.reference}`}</option>)}
                 </select>
               </label>
             ) : null}
@@ -154,7 +150,7 @@ export function RecordView() {
               {([["grade", "학년"], ["classNo", "반"], ["studentNo", "번호"]] as const).map(([k, label]) => (
                 <label key={k} className="block text-[13px] font-semibold text-ink-2">
                   {label}
-                  <input inputMode="numeric" value={who[k]} onChange={(e) => setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
+                  <input inputMode="numeric" readOnly={studentId !== null} value={who[k]} onChange={(e) => setWho({ ...who, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-center text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
                 </label>
               ))}
             </div>
@@ -163,7 +159,7 @@ export function RecordView() {
               <input value={who.name} maxLength={100} readOnly={studentId !== null} onChange={(e) => setWho({ ...who, name: e.target.value })} className="mt-1.5 h-11 w-full rounded-[10px] border border-line px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-brand" />
             </label>
             <Notice>관찰 기록은 평가·징계·성적에 쓰이지 않고, 입력 건수는 업무평가에 쓰이지 않아요.</Notice>
-            <Button variant="primary" disabled={!whoOk || !form} onClick={() => { if (studentId) known.current.set(studentId, { grade: who.grade, classNo: who.classNo, studentNo: who.studentNo }); reset(); setStep("form"); }}>
+            <Button variant="primary" disabled={!whoOk || !form} onClick={() => { reset(); setStep("form"); }}>
               {form ? "다음" : "양식을 불러오는 중…"}
             </Button>
             {formError ? (
@@ -179,7 +175,7 @@ export function RecordView() {
           <>
             <div>
               <h1 className="text-xl font-bold text-ink">{who.name}</h1>
-              <p className="text-[13px] text-muted">{who.grade}학년 {who.classNo}반 {who.studentNo}번</p>
+              {who.grade && who.classNo && who.studentNo ? <p className="text-[13px] text-muted">{who.grade}학년 {who.classNo}반 {who.studentNo}번</p> : null}
             </div>
 
             <section aria-label="영역">
@@ -321,7 +317,7 @@ export function RecordView() {
             <Button className="mt-4 w-full" onClick={() => { setCrisisCode(null); setCrisisText(""); setCrisisResult(null); setErr(null); crisisIdRef.current = null; setStep("form"); }}>기록으로 돌아가기</Button>
           </div>
         ) : null}
-      </main>
+      </div>
 
       {step === "form" ? (
         <div className="sticky bottom-0 border-t border-line-soft bg-surface px-4 py-3">
