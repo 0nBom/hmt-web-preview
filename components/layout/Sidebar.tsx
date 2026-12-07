@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
@@ -50,6 +50,7 @@ const GROUPS: Group[] = [
     visible: (a) => a.educationAdmin,
     items: [
       { label: "관찰 통계", icon: ChartColumn, href: "/platform/stats" },
+      { label: "학교 추가", icon: School, href: "/platform/schools" },
       { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
     ],
   },

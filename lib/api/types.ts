@@ -352,3 +352,19 @@ export type MeetingCandidateCriteria = {
 
 /** 학년별 설정(GET /api/school/grade-settings). 색은 #RRGGBB 대문자, 미설정이면 null. */
 export type SchoolGradeSetting = { grade: number; uniform_color: string | null };
+
+/** 교육청 담당 대시보드 요약. office_code가 null이면 학교 검색·추가를 할 수 없다. */
+export type EducationOverview = { office_code: string | null; school_count?: number };
+/** NEIS 학교 검색 결과. school_level이 null이면 초·중·고 외라 등록할 수 없다. */
+export type NeisSchool = {
+  neis_code: string;
+  name: string;
+  office_code: string;
+  kind: string;
+  school_level: "ELEMENTARY" | "MIDDLE" | "HIGH" | null;
+  school_type: string | null;
+  support_office: string | null;
+  address: string | null;
+  registered: boolean;
+};
+export type AddedSchool = { school_id: string; name: string; school_level: string; neis_code: string; office_code: string };

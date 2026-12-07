@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  AppHandoff, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, AddedSchool, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -180,3 +180,9 @@ export const saveCandidateCriteria = (input: MeetingCandidateCriteria) =>
 export const getGradeSettings = (signal?: AbortSignal) => get<{ grades: SchoolGradeSetting[] }>("/api/school/grade-settings", undefined, signal);
 export const saveGradeColor = (grade: number, uniform_color: string | null) =>
   patch<SchoolGradeSetting>(`/api/school-admin/grade-settings/${grade}`, { uniform_color });
+
+/** 교육청 담당: 담당 시도교육청 소속 학교를 NEIS에서 찾아(이름 2자 이상) 추가한다. 추가는 최근 패스키 확인이 필요하다. */
+export const getEducationOverview = (signal?: AbortSignal) => get<EducationOverview>("/api/education-admin/overview", undefined, signal);
+export const searchNeisSchools = (name: string, signal?: AbortSignal) =>
+  get<{ office_code: string; schools: NeisSchool[] }>("/api/education-admin/school-search", { name }, signal);
+export const addSchool = (neis_code: string) => post<AddedSchool>("/api/education-admin/schools", { neis_code });
