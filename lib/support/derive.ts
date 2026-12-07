@@ -61,33 +61,28 @@ export const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "semester", label: "이번 학기" },
 ];
 
-/** 고른 기간을 통계 요청의 from·to(YYYY-MM-DD, KST)로 바꾼다. 현재 시각이 필요하니 렌더가 아니라 이펙트·핸들러에서만 부른다. */
+/**
+ * 고른 기간을 통계 요청의 from·to(YYYY-MM-DD, KST)로 바꾼다. 현재 시각이 필요하니 렌더가 아니라 이펙트·핸들러에서만 부른다.
+ * 서버는 `to`를 포함하지 않고(from <= 기록 < to) 1일·월요일·학년도 시작일만 받는다. 그래서 `to`는 항상 다음 경계의 1일이다.
+ */
 export function periodRange(id: PeriodId, now: Date): { from: string; to: string } {
-  const range = rawPeriodRange(id, now);
-  // 끝 날짜가 오늘보다 뒤면(이번 달·이번 학기) 서버가 422로 거절할 수 있어 오늘로 맞춘다. 날짜 문자열은 사전순이 곧 날짜순이다.
-  const { y, m, d } = kst(now);
-  const today = `${y}-${two(m)}-${two(d)}`;
-  return range.to > today ? { ...range, to: today } : range;
-}
-
-function rawPeriodRange(id: PeriodId, now: Date): { from: string; to: string } {
   const { y, m } = kst(now);
   const first = (yy: number, mm: number) => {
     const t = new Date(Date.UTC(yy, mm - 1, 1));
     return `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-01`;
   };
-  const lastDay = (yy: number, mm: number) => {
-    const t = new Date(Date.UTC(yy, mm, 0));
-    return `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`;
-  };
-  if (id === "month") return { from: first(y, m), to: lastDay(y, m) };
-  if (id === "lastMonth") return { from: first(y, m - 1), to: lastDay(y, m - 1) };
-  // 학기: 3~8월은 1학기, 그 밖은 2학기
-  const start = m >= 3 && m <= 8 ? 3 : 9;
-  const startYear = m >= 3 ? y : y - 1;
-  const endMonth = start === 3 ? 8 : 2;
-  const endYear = start === 3 ? startYear : startYear + 1;
-  return { from: first(startYear, start), to: lastDay(endYear, endMonth) };
+  if (id === "month") return { from: first(y, m), to: first(y, m + 1) };
+  if (id === "lastMonth") return { from: first(y, m - 1), to: first(y, m) };
+  // 학기: 3~8월은 1학기(3/1~9/1), 그 밖은 2학기(9/1~다음 해 3/1)
+  if (m >= 3 && m <= 8) return { from: first(y, 3), to: first(y, 9) };
+  const startYear = m >= 9 ? y : y - 1;
+  return { from: first(startYear, 9), to: first(startYear + 1, 3) };
+}
+
+/** 올해(1/1~다음 해 1/1) 통계 요청 범위. 교육청 통계의 기본 기간과 같다. */
+export function yearRange(now: Date): { from: string; to: string } {
+  const { y } = kst(now);
+  return { from: `${y}-01-01`, to: `${y + 1}-01-01` };
 }
 
 export const CANDIDATE_STATUS = {

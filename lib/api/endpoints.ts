@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  EducationStatsQuery, MeetingCandidateCriteria, MeetingGrant, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -95,6 +95,9 @@ export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
 /** 감지 통계·회의 후보(학교 관리자) */
 export const getSchoolObservationStats = (query: ObservationStatsQuery = {}, signal?: AbortSignal) =>
   get<ObservationStats>("/api/school-admin/observations/stats", query, signal);
+/** 교육청 담당: 관할 학교의 관찰 통계(집계만, 학생 정보 없음) */
+export const getEducationObservationStats = (query: EducationStatsQuery = {}, signal?: AbortSignal) =>
+  get<ObservationStats>("/api/education-admin/observations/stats", query, signal);
 export const getMeetingCandidates = (after?: string | null, signal?: AbortSignal) =>
   get<MeetingCandidatePage>("/api/school-admin/meeting-candidates", { after }, signal);
 export const createMeetingFromDetection = (input: MeetingFromDetection, idempotencyKey: string) =>

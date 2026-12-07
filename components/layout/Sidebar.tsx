@@ -42,7 +42,10 @@ const GROUPS: Group[] = [
     key: "educationAdmin",
     title: "교육청 담당",
     footer: "교육청 담당은 학생 정보를 볼 수 없어요. 관할 학교의 학교 관리자 계정만 관리해요.",
-    items: [{ label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" }],
+    items: [
+      { label: "관찰 통계", icon: ChartColumn, href: "/platform/stats" },
+      { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
+    ],
   },
 ];
 
