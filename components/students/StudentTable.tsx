@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -49,6 +50,7 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
               <th scope="col" className="px-4 py-3 text-left">이름</th>
               <th scope="col" className="px-4 py-3 text-left">학년·반·번호</th>
               <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
+              <th scope="col" className="px-4 py-3 text-right">관찰 기록</th>
             </tr>
           </thead>
           <tbody>
@@ -62,6 +64,9 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
                 </th>
                 <td className="px-4 py-3 text-ink-2">{s.grade ? `${s.grade}학년 ${s.class_no}반 ${s.student_no}번` : "-"}</td>
                 <td className="px-4 py-3 font-mono text-xs text-ink-2">{s.reference}</td>
+                <td className="px-4 py-2.5 text-right">
+                  <Link href={`/students/${encodeURIComponent(s.id)}/observations`} aria-label={`${s.display_name} 관찰 기록 보기`} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-semibold text-brand-dark hover:bg-brand-row focus-visible:outline-2 focus-visible:outline-brand">기록 보기</Link>
+                </td>
               </tr>
             ))}
           </tbody>

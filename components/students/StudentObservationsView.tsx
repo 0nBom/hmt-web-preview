@@ -1,0 +1,88 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { PageFrame } from "@/components/layout/PageFrame";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Notice } from "@/components/ui/Notice";
+import { useObservationForm } from "@/hooks/useObservationForm";
+import { useStudentObservations } from "@/hooks/useStudentObservations";
+import type { ObservationForm, ObservationRecord } from "@/lib/api/types";
+
+const dateTime = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("ko-KR", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
+/** 코드 → 이름(관찰 양식에서). 양식을 못 불러오면 코드를 그대로 보인다. */
+function labels(form: ObservationForm | null) {
+  const item = new Map<string, string>();
+  const strength = new Map<string, string>();
+  const intensity = new Map<string, string>();
+  const place = new Map<string, string>();
+  for (const d of form?.domains ?? []) for (const i of d.items) item.set(i.code, i.label);
+  for (const s of form?.strengths ?? []) strength.set(s.code, s.label);
+  for (const o of form?.intensities ?? []) intensity.set(o.code, o.label);
+  for (const o of form?.places ?? []) place.set(o.code, o.label);
+  return { item, strength, intensity, place };
+}
+
+/** 담임이 우리 반 학생에게 쓰인 관찰 기록(다른 교직원이 쓴 것 포함)을 보는 화면. 작성자는 서버가 알려 주지 않는다. */
+export function StudentObservationsView({ studentId }: { studentId: string }) {
+  const s = useStudentObservations(studentId);
+  const { form } = useObservationForm();
+  const l = labels(form);
+  return (
+    <PageFrame
+      title={s.name ? `${s.name} 학생의 관찰 기록` : "학생 관찰 기록"}
+      subtitle="현재 학년도 · 최신순"
+      aside={<Link href="/students" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"><ArrowLeft aria-hidden className="size-4" />학생 명단</Link>}
+    >
+      <Notice>이 학생에게 쓰인 기록을 작성자와 관계없이 모아 보여요. 누가 썼는지는 표시되지 않고, 열람은 모두 기록돼요.</Notice>
+      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">기록을 불러오는 중이에요…</p> : null}
+      {s.status === "error" && s.error ? (
+        <div className="space-y-3">
+          <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
+          <Button onClick={s.reload}>다시 시도</Button>
+        </div>
+      ) : null}
+      {s.status === "ready" ? (
+        s.rows.length === 0 ? (
+          <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center text-sm text-muted">아직 이 학생에게 쓰인 관찰 기록이 없어요.</div>
+        ) : (
+          <>
+            <ul className="space-y-3">{s.rows.map((r) => <RecordCard key={r.id} record={r} l={l} />)}</ul>
+            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            {s.hasMore ? <Button disabled={s.loadingMore} onClick={() => void s.more()}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
+          </>
+        )
+      ) : null}
+    </PageFrame>
+  );
+}
+
+function Chips({ codes, names, tone }: { codes: string[]; names: Map<string, string>; tone: string }) {
+  return (
+    <>
+      {codes.map((c) => <span key={c} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{names.get(c) ?? c}</span>)}
+    </>
+  );
+}
+
+function RecordCard({ record: r, l }: { record: ObservationRecord; l: ReturnType<typeof labels> }) {
+  return (
+    <li>
+      <Card className="space-y-2.5 p-4">
+        <p className="text-xs text-muted">{dateTime(r.created_at)}</p>
+        <div className="flex flex-wrap gap-1.5">
+          <Chips codes={r.item_codes} names={l.item} tone="bg-brand-soft text-brand-dark" />
+          <Chips codes={r.strength_codes} names={l.strength} tone="bg-lime-soft text-lime-deep" />
+          {r.intensity ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">강도 {l.intensity.get(r.intensity) ?? r.intensity}</span> : null}
+          {r.place ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">{l.place.get(r.place) ?? r.place}</span> : null}
+        </div>
+        {r.memo ? <p className="whitespace-pre-wrap text-sm leading-6 text-ink">{r.memo}</p> : null}
+      </Card>
+    </li>
+  );
+}

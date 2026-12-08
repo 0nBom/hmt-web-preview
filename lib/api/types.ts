@@ -370,3 +370,18 @@ export type NeisSchool = {
 export type AddedSchool = { school_id: string; name: string; school_level: string; neis_code: string; office_code: string };
 
 export type LoginIdSuggestion = { suggested_login_id: string };
+
+/** 학생별 관찰 기록 한 건(GET /api/students/{id}/observations). 작성자 정보는 내려오지 않는다. */
+export type ObservationRecord = {
+  id: string;
+  student_id: string;
+  academic_year: number;
+  item_codes: string[];
+  strength_codes: string[];
+  intensity: string | null;
+  place: string | null;
+  memo: string;
+  created_at: string;
+};
+export type ObservationRecordList = { rows: ObservationRecord[]; has_more: boolean };
+export const OBSERVATION_PAGE = 50;

@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  AppHandoff, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -191,3 +191,7 @@ export const addSchool = (neis_code: string) => post<AddedSchool>("/api/educatio
 export const suggestStaffLoginId = () => get<LoginIdSuggestion>("/api/school-admin/accounts/login-id-suggestion");
 export const suggestSchoolAdminLoginId = (schoolId: string) =>
   get<LoginIdSuggestion>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/login-id-suggestion`);
+
+/** 학생의 현재 학년도 관찰 기록(최신순). 학교 관리자·학맞통 담당자는 학교 전체, 담임은 담당 반 학생만 열 수 있다. 작성자는 응답에 없다. */
+export const getStudentObservations = (studentId: string, query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+  get<ObservationRecordList>(`/api/students/${encodeURIComponent(studentId)}/observations`, query, signal);
