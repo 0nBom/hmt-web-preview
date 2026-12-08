@@ -85,6 +85,18 @@ export function useLogin() {
     }
   }, [route]);
 
+  /** 패스키 인증 한 번. 세션 이전 승인이 필요하면 호출한 쪽(run)이 TRANSFER_CONFIRMATION_REQUIRED로 받아 안내한다. */
+  const verifyWithPasskey = useCallback(
+    async (approveTransfer: boolean) => {
+      if (!passkeySupported()) throw Object.assign(new Error("unsupported"), { unsupported: true });
+      setNeedsTransfer(false);
+      const options = await getPasskeyOptions(approveTransfer);
+      const result = await verifyPasskey(await authenticate(options));
+      route(result.state, result.next);
+    },
+    [route],
+  );
+
   const goBack = useCallback(() => {
     changeStep("password");
     setDeviceNext(null);
@@ -114,6 +126,9 @@ export function useLogin() {
         await login({ login_id: loginId.trim().toLowerCase(), password });
         const session = await getSession();
         route(session.state, session.next);
+        // 비밀번호가 맞으면 버튼을 한 번 더 누르지 않고 바로 패스키 확인을 띄운다.
+        // 취소하거나 실패하면 패스키 단계 화면에 남아 버튼으로 다시 시도할 수 있다.
+        if (session.next === "PASSKEY") await verifyWithPasskey(false);
       }),
     /** 패스키로 인증한다. 다른 기기의 세션을 옮기는 경우에는 사용자가 승인해야 approveTransfer로 다시 부른다. */
     passkey: (approveTransfer = false) =>
