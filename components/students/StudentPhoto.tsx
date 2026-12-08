@@ -20,7 +20,9 @@ export function StudentPhoto({
   /** card는 부모 폭을 채우는 84:111 사진 카드(관찰 기록 학생 찾기용) */
   shape?: "round" | "card";
 }) {
-  const [failed, setFailed] = useState(false);
+  // 실패한 사진 ID를 기억해서, 다른 사진으로 바뀌면 다시 불러온다.
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const failed = photoId != null && failedId === photoId;
   const box = shape === "card" ? "block aspect-[84/111] w-full overflow-hidden rounded-lg bg-app-photo" : `${SIZE[size]} shrink-0 overflow-hidden rounded-full bg-chip`;
   if (!photoId || failed) {
     return (
@@ -36,7 +38,7 @@ export function StudentPhoto({
       src={`/api/students/${encodeURIComponent(studentId)}/photos/${encodeURIComponent(photoId)}`}
       alt={`${name} 사진`}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => setFailedId(photoId)}
       className={`${box} object-cover`}
     />
   );
