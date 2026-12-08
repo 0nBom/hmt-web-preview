@@ -1,6 +1,6 @@
 import { get, getForFile, patch, post, postForFile, put } from "./http";
 import type {
-  AppHandoff, AddedSchool, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -186,3 +186,8 @@ export const getEducationOverview = (signal?: AbortSignal) => get<EducationOverv
 export const searchNeisSchools = (name: string, signal?: AbortSignal) =>
   get<{ office_code: string; schools: NeisSchool[] }>("/api/education-admin/school-search", { name }, signal);
 export const addSchool = (neis_code: string) => post<AddedSchool>("/api/education-admin/schools", { neis_code });
+
+/** 계정 발급 전에 쓸 아이디 후보 하나. 발급 전에는 예약되지 않으니 그사이 다른 계정이 가져가면 발급이 LOGIN_ID_UNAVAILABLE로 거절된다. */
+export const suggestStaffLoginId = () => get<LoginIdSuggestion>("/api/school-admin/accounts/login-id-suggestion");
+export const suggestSchoolAdminLoginId = (schoolId: string) =>
+  get<LoginIdSuggestion>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/login-id-suggestion`);

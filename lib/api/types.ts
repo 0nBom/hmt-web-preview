@@ -368,3 +368,5 @@ export type NeisSchool = {
   registered: boolean;
 };
 export type AddedSchool = { school_id: string; name: string; school_level: string; neis_code: string; office_code: string };
+
+export type LoginIdSuggestion = { suggested_login_id: string };

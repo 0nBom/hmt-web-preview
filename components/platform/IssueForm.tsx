@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
+import { SuggestLoginId } from "@/components/ui/SuggestLoginId";
 import { TextField } from "@/components/ui/TextField";
+import { suggestSchoolAdminLoginId } from "@/lib/api/endpoints";
 import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/api/errors";
 import type { AccountContact, School } from "@/lib/api/types";
@@ -71,7 +73,7 @@ export function IssueForm({
           disabled={loading || busy}
           placeholder="학교 이름으로 검색"
         />
-        <TextField id="admin-login-id" label="아이디" autoComplete="off" maxLength={64} {...field("login_id")} />
+        <TextField id="admin-login-id" label="아이디" autoComplete="off" maxLength={64} hint={schoolId ? undefined : "학교를 고르면 아이디를 추천받을 수 있어요"} action={<SuggestLoginId disabled={busy || !schoolId} fetchSuggestion={() => suggestSchoolAdminLoginId(schoolId!)} onPick={(id) => setForm((f) => ({ ...f, login_id: id }))} />} {...field("login_id")} />
         <TextField id="admin-name" label="이름" autoComplete="off" maxLength={50} {...field("name")} />
         <TextField id="admin-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
         <TextField id="admin-phone" label="연락처" type="tel" autoComplete="off" maxLength={13} placeholder="01012345678" inputMode="numeric" {...field("phone")} />

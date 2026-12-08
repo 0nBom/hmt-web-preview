@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
+import { SuggestLoginId } from "@/components/ui/SuggestLoginId";
 import { TextField } from "@/components/ui/TextField";
+import { suggestStaffLoginId } from "@/lib/api/endpoints";
 import type { AccountIssueRequest, Duty, DutyCode } from "@/lib/api/types";
 import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/school/errors";
@@ -74,7 +76,7 @@ export function StaffIssueForm({
             }
           }}
         >
-          <TextField id="staff-login-id" label="아이디" autoComplete="off" maxLength={64} {...field("login_id")} />
+          <TextField id="staff-login-id" label="아이디" autoComplete="off" maxLength={64} action={<SuggestLoginId disabled={busy} fetchSuggestion={suggestStaffLoginId} onPick={(id) => setForm((f) => ({ ...f, login_id: id }))} />} {...field("login_id")} />
           <TextField id="staff-name" label="이름" autoComplete="off" maxLength={50} placeholder="교직원 이름" {...field("name")} />
           <TextField id="staff-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
           <TextField id="staff-phone" label="연락처" type="tel" autoComplete="off" maxLength={13} placeholder="01012345678" inputMode="numeric" {...field("phone")} />

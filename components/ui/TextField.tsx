@@ -5,14 +5,18 @@ export function TextField({
   error,
   hint,
   id,
+  action,
   ...input
-}: { label: string; error?: string; hint?: string; id: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: { label: string; error?: string; hint?: string; id: string; /** 라벨 오른쪽에 놓는 작은 버튼 */ action?: React.ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-ink">
-        {label}
-      </label>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label htmlFor={id} className="block text-[13px] font-semibold text-ink">
+          {label}
+        </label>
+        {action}
+      </div>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
