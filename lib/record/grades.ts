@@ -7,7 +7,21 @@ export const GRADE_COLORS: Record<number, { name: string; bg: string; fg: string
   3: { name: "연두", bg: "#CFE77A", fg: "#3C4A0E" },
 };
 const FALLBACK = { name: "회색", bg: "#77837F", fg: "#FFFFFF" };
-export const gradeColor = (g: number | null | undefined) => (g != null ? GRADE_COLORS[g] ?? FALLBACK : FALLBACK);
+/** 학교가 정한 체육복 색(학년 → #RRGGBB). 없는 학년은 아래 기본 색을 쓴다. */
+export type GradeColorMap = Record<number, string | null | undefined>;
+
+/** 배경색에 읽히는 글자색(흰색 또는 짙은 색). */
+export function readableOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.62 ? "#26300F" : "#FFFFFF";
+}
+
+export function gradeColor(g: number | null | undefined, custom?: GradeColorMap) {
+  const set = g != null ? custom?.[g] : null;
+  if (set && /^#[0-9a-fA-F]{6}$/.test(set)) return { name: "", bg: set, fg: readableOn(set) };
+  return g != null ? GRADE_COLORS[g] ?? FALLBACK : FALLBACK;
+}
 
 export type Placed = StudentSummary & { grade: number; class_no: number; student_no: number };
 /** 학년·반·번호를 모두 아는 학생만 찾기 화면에 나온다. */
@@ -35,8 +49,8 @@ export function studentsOfClass(list: StudentSummary[], grade: number, classNo: 
 }
 
 /** 화면에 보일 학년·반 목록. 1~3학년·1~3반은 항상 보이고, 학생 목록에 있는 것은 더한다. */
-export function gradesOf(list: StudentSummary[]): number[] {
-  return [...new Set([1, 2, 3, ...list.filter(isPlaced).map((s) => s.grade)])].sort((a, b) => a - b);
+export function gradesOf(list: StudentSummary[], configured: number[] = []): number[] {
+  return [...new Set([1, 2, 3, ...configured, ...list.filter(isPlaced).map((s) => s.grade)])].sort((a, b) => a - b);
 }
 export function classesOf(list: StudentSummary[], grade: number): number[] {
   return [...new Set([1, 2, 3, ...list.filter(isPlaced).filter((s) => s.grade === grade).map((s) => s.class_no)])].sort((a, b) => a - b);

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { useGradeColors } from "@/hooks/useGradeColors";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudents } from "@/hooks/useStudents";
 import { createCrisisAlert, createObservation } from "@/lib/api/endpoints";
@@ -21,6 +22,7 @@ type Step = "find" | "form" | "saved" | "crisis" | "crisisSent";
 export function RecordView() {
   const { form, error: formError, reload } = useObservationForm();
   const students = useStudents("observation");
+  const grade = useGradeColors();
   const [step, setStep] = useState<Step>("find");
   const [student, setStudent] = useState<StudentSummary | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -81,7 +83,7 @@ export function RecordView() {
             <h1 className="text-base font-bold text-app-ink">관찰 기록하기</h1>
             <p className="text-xs text-app-ink-3">학생을 찾으면 10초면 기록이 끝나요.</p>
           </header>
-          <FindStudent data={students} onPick={pick} />
+          <FindStudent data={students} colors={grade.colors} configuredGrades={grade.grades} onPick={pick} />
           {formError ? (
             <div className="space-y-2 px-3 pb-4">
               <Notice tone="error" title={formError.title}>{formError.message}</Notice>
@@ -93,7 +95,7 @@ export function RecordView() {
 
       {step === "form" && student ? (
         <>
-          <StudentHeader student={student} disabled={busy} onBack={() => { setErr(null); setStep("find"); }} onCrisis={() => { setErr(null); setStep("crisis"); }} />
+          <StudentHeader student={student} colors={grade.colors} disabled={busy} onBack={() => { setErr(null); setStep("find"); }} onCrisis={() => { setErr(null); setStep("crisis"); }} />
           {form ? (
             <ObservationForm spec={form} draft={draft} onChange={setDraft} onSave={submit} busy={busy} error={err} />
           ) : formError ? (

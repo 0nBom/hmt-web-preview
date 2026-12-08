@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { StudentPhoto } from "@/components/students/StudentPhoto";
 import type { DescribedError } from "@/lib/api/errors";
 import type { StudentSummary } from "@/lib/api/types";
-import { classesOf, gradeColor, gradesOf, isPlaced, placeLabel, searchStudents, studentsOfClass } from "@/lib/record/grades";
+import { classesOf, gradeColor, gradesOf, isPlaced, placeLabel, searchStudents, studentsOfClass, type GradeColorMap } from "@/lib/record/grades";
 
 type Load = { status: "loading" | "ready" | "unauthenticated" | "error"; students: StudentSummary[]; error: DescribedError | null; reload: () => void };
 
@@ -38,7 +38,7 @@ function ResultRow({ s, onPick }: { s: StudentSummary; onPick: (s: StudentSummar
 }
 
 /** 1단계 학생 찾기: 검색 → 학년 색 → 반 → 반 사진 그리드. 앱의 record 탭 · find 화면과 같은 순서. */
-export function FindStudent({ data, onPick }: { data: Load; onPick: (s: StudentSummary) => void }) {
+export function FindStudent({ data, colors, configuredGrades, onPick }: { data: Load; colors: GradeColorMap; configuredGrades: number[]; onPick: (s: StudentSummary) => void }) {
   const [query, setQuery] = useState("");
   const [grade, setGrade] = useState<number | null>(null);
   const [classNo, setClassNo] = useState<number | null>(null);
@@ -61,7 +61,7 @@ export function FindStudent({ data, onPick }: { data: Load; onPick: (s: StudentS
 
   // 반 사진 그리드
   if (grade !== null && classNo !== null) {
-    const color = gradeColor(grade);
+    const color = gradeColor(grade, colors);
     const all = studentsOfClass(students, grade, classNo);
     const q = classQuery.trim();
     const shown = q ? all.filter((s) => s.display_name.includes(q) || String(s.student_no) === q) : all;
@@ -109,13 +109,13 @@ export function FindStudent({ data, onPick }: { data: Load; onPick: (s: StudentS
         <>
           <p className="text-[15px] font-bold text-app-ink">체육복이나 명찰 색을 골라주세요</p>
           <ul className="space-y-2.5">
-            {gradesOf(students).map((g) => {
-              const c = gradeColor(g);
+            {gradesOf(students, configuredGrades).map((g) => {
+              const c = gradeColor(g, colors);
               return (
                 <li key={g}>
                   <button type="button" onClick={() => setGrade(g)} className="flex h-20 w-full items-center justify-between rounded-2xl px-5 text-left" style={{ backgroundColor: c.bg, color: c.fg }}>
                     <span className="text-lg font-bold">{g}학년</span>
-                    <span className="text-[13px] font-semibold opacity-90">{c.name}</span>
+                    {c.name ? <span className="text-[13px] font-semibold opacity-90">{c.name}</span> : null}
                   </button>
                 </li>
               );
@@ -131,7 +131,7 @@ export function FindStudent({ data, onPick }: { data: Load; onPick: (s: StudentS
           <ul className="grid grid-cols-3 gap-2">
             {classesOf(students, grade).map((c) => (
               <li key={c}>
-                <button type="button" onClick={() => setClassNo(c)} className="h-12 w-full rounded-xl border-2 text-[15px] font-bold text-app-ink" style={{ borderColor: gradeColor(grade).bg }}>{c}반</button>
+                <button type="button" onClick={() => setClassNo(c)} className="h-12 w-full rounded-xl border-2 text-[15px] font-bold text-app-ink" style={{ borderColor: gradeColor(grade, colors).bg }}>{c}반</button>
               </li>
             ))}
           </ul>
