@@ -15,6 +15,7 @@ import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
 import { StudentPanel } from "./StudentPanel";
+import { maskName } from "@/lib/support/mask";
 import { useSupportPaths } from "./useSupportPaths";
 
 const selectClass =
@@ -29,12 +30,14 @@ export function DetectionsView() {
   const ready = s.status === "ready";
   const dash = (text: string) => (ready ? text : "-");
   // 학년을 고르면 통계뿐 아니라 인원 카드와 학생 목록에도 같은 학년만 보인다. 위기 알림은 학년과 상관없이 위에 보인다.
-  const list = useMemo(() => (s.grade === null ? s.candidates : s.candidates.filter((c) => c.grade === s.grade)), [s.candidates, s.grade]);
+  // 학생 이름은 가운데를 가려서 보여 준다(학년·반·번호는 그대로).
+  const candidates = useMemo(() => s.candidates.map((c) => ({ ...c, display_name: maskName(c.display_name) })), [s.candidates]);
+  const list = useMemo(() => (s.grade === null ? candidates : candidates.filter((c) => c.grade === s.grade)), [candidates, s.grade]);
   // 통계 API는 1~6학년을 받는다. 학교급을 알 수 없으므로 1~6학년과 실제 학생이 있는 학년을 보여 준다.
   const gradeOptions = useMemo(() => [...new Set([1, 2, 3, 4, 5, 6, ...s.candidates.map((c) => c.grade)])].sort((a, b) => a - b), [s.candidates]);
   const selected = list.find((c) => c.enrollment_id === picked) ?? list[0] ?? null;
   const isCrisis = (r: CandidateReason) => r.source === "CRISIS_ALERT";
-  const crisisStudent = s.candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
+  const crisisStudent = candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
   const crisisReason = crisisStudent?.reasons.find(isCrisis) ?? null;
 
   const counts = useMemo(
