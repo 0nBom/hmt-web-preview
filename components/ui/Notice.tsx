@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, Lock, ShieldCheck, TriangleAlert } from "luci
 type Tone = "info" | "success" | "warn" | "error" | "dark";
 
 const TONE: Record<Tone, string> = {
-  info: "bg-[#e3eefb] text-[#1d4a7a]",
+  info: "bg-info-soft text-info-ink",
   success: "bg-brand-soft text-brand-dark",
   warn: "bg-warn-soft text-warn-ink",
   error: "bg-danger-soft text-danger",

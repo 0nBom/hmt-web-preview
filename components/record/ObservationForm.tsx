@@ -62,7 +62,7 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
               })}
             </ul>
             {showExamples ? (
-              <ul className="mt-2 space-y-1 rounded-xl bg-app-ink px-3 py-2.5 text-xs leading-5 text-white">
+              <ul className="mt-2 space-y-1 rounded-xl bg-dark px-3 py-2.5 text-xs leading-5 text-white">
                 {active.items.map((i) => <li key={i.code}><b>{i.label}</b> · {i.example}</li>)}
               </ul>
             ) : null}

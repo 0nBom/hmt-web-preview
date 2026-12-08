@@ -2,7 +2,10 @@
 
 @theme inline {
   --font-sans: var(--font-plex), system-ui, sans-serif;
+}
 
+/* 색은 var()로 참조되게 inline 없이 정의한다. 다크 모드는 시스템 설정(prefers-color-scheme)에 따라 아래에서 값만 바꾼다. */
+@theme {
   --color-canvas: #f2f6f4;
   --color-surface: #ffffff;
   --color-line: #dce5e2;
@@ -67,6 +70,75 @@
   --color-app-ink: #1c2624;
   --color-app-ink-2: #4a5754;
   --color-app-ink-3: #77837f;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #0f1514;
+    --color-surface: #182120;
+    --color-line: #2c3836;
+    --color-line-soft: #233030;
+    --color-th: #1c2725;
+
+    --color-ink: #e6eeec;
+    --color-ink-2: #b8c5c2;
+    --color-muted: #93a19e;
+
+    --color-brand: #22957b;
+    --color-brand-dark: #1b7a64;
+    --color-brand-soft: #17342d;
+    --color-brand-row: #15271f;
+
+    --color-danger: #e0675d;
+    --color-danger-soft: #3a1f1c;
+    --color-danger-row: #2b1a18;
+
+    --color-warn: #e0a040;
+    --color-warn-ink: #f0c27a;
+    --color-warn-amber: #f0c27a;
+    --color-warn-soft: #382b14;
+
+    --color-lime: #9dbb2e;
+    --color-lime-ink: #b9d65a;
+    --color-lime-soft: #26300f;
+    --color-lime-deep: #d4e89a;
+
+    --color-blue: #4a93d6;
+    --color-crimson: #e0574b;
+    --color-info-soft: #1b2e42;
+    --color-info-ink: #a9cdf0;
+    --color-lime-badge: #2d3a10;
+    --color-lime-badge-ink: #cfe58a;
+    --color-switch-off: #3a4a47;
+    --color-dash-line: #52625f;
+    --color-placeholder: #7b8a87;
+    --color-chip: #243130;
+    --color-dark: #33423f;
+
+    --color-app-primary: #22957b;
+    --color-app-primary-soft: #17332c;
+    --color-app-primary-ink: #8fd6bf;
+    --color-app-blue: #3b7bd6;
+    --color-app-blue-soft: #1a2a40;
+    --color-app-blue-ink: #a9c8f5;
+    --color-app-lime: #4f6112;
+    --color-app-lime-soft: #26300f;
+    --color-app-lime-ink: #e6f2a8;
+    --color-app-crisis: #d9534a;
+    --color-app-crisis-line: #e0675d;
+    --color-app-crisis-soft: #3a1f1c;
+    --color-app-crisis-border: #5a2c28;
+    --color-app-photo: #26332f;
+    --color-app-line: #2c3836;
+    --color-app-bg: #0f1514;
+    --color-app-ink: #e6eeec;
+    --color-app-ink-2: #b8c5c2;
+    --color-app-ink-3: #8a9a97;
+  }
 }
 
 body {

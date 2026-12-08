@@ -29,8 +29,8 @@ export function StudentPanel({
   return (
     <Card className="p-[18px]">
       <div className="flex items-center gap-3">
-        <div aria-hidden className="grid h-14 w-11 shrink-0 place-items-end justify-items-center overflow-hidden rounded-lg bg-[#dde7e4]">
-          <User className="size-9 translate-y-1 text-[#9fb2ad]" />
+        <div aria-hidden className="grid h-14 w-11 shrink-0 place-items-end justify-items-center overflow-hidden rounded-lg bg-app-photo">
+          <User className="size-9 translate-y-1 text-dash-line" />
         </div>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-bold leading-[25px] text-ink">{student.display_name}</h2>
