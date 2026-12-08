@@ -11,6 +11,7 @@ import { useStudentRoster, type Source } from "@/hooks/useStudentRoster";
 import { STUDENT_ROSTER_MAX } from "@/lib/api/types";
 import { STUDENT_UPLOAD_MAX } from "@/lib/roster/students";
 import { FileCard } from "./FileCard";
+import { PhotoPicker } from "./PhotoPicker";
 
 const SOURCES: { id: Source; label: string }[] = [
   { id: "file", label: "파일 올리기" },
@@ -132,6 +133,8 @@ export function StudentRosterView() {
             </div>
           )}
 
+          <PhotoPicker files={s.photos} match={s.photoMatch} total={total} disabled={s.busy} preparing={s.preparing} onChange={s.setPhotos} />
+
           {s.active.errors.length > 0 ? (
             <Notice tone="warn" title={`확인해 주세요 (${s.active.errors.length}건)`}>
               {s.active.errors.slice(0, 8).join("\n")}
@@ -156,7 +159,7 @@ export function StudentRosterView() {
                 <table className="w-full border-collapse text-[13px]">
                   <thead className="sticky top-0">
                     <tr className="bg-th text-xs font-semibold text-muted">
-                      {["줄", "학년", "반", "번호", "이름"].map((h) => (
+                      {["줄", "학년", "반", "번호", "이름", "사진"].map((h) => (
                         <th key={h} scope="col" className="px-3.5 py-2 text-left">{h}</th>
                       ))}
                     </tr>
@@ -169,6 +172,7 @@ export function StudentRosterView() {
                         <td className="px-3.5 py-1.5">{r.class_no}</td>
                         <td className="px-3.5 py-1.5">{r.student_no}</td>
                         <td className="px-3.5 py-1.5 text-ink-2">{r.name ?? "—"}</td>
+                        <td className="px-3.5 py-1.5 text-xs text-muted">{s.photoMatch.byLine.has(r.line) ? "있음" : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -202,7 +206,7 @@ export function StudentRosterView() {
             </label>
           )}
           <Button variant="primary" disabled={!s.ready} onClick={() => void s.submit()}>
-            {s.busy ? `올리는 중… ${s.sent.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : s.sent > 0 ? "이어서 올리기" : "명단 확정하기"}
+            {s.busy ? s.preparing ? "사진 줄이는 중…" : `올리는 중… ${s.sent.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : s.sent > 0 ? "이어서 올리기" : "명단 확정하기"}
           </Button>
         </div>
       </Card>
