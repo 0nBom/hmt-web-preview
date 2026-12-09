@@ -10,7 +10,7 @@ import { describeError as describeApiError, type DescribedError } from "@/lib/ap
 import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
-  Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
+  Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingEdit, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
   ParticipantCandidatePage,
 } from "@/lib/api/types";
 
@@ -287,14 +287,14 @@ export function useMeeting(id: string) {
     status, meeting, exports, error, busy, actionError, opinionSaved,
     reload: () => load(),
     clearActionError: () => setActionError(null),
-    edit: (input: { title?: string; notes: string; conclusion: string; support_plan: string }) =>
+    edit: (input: Omit<MeetingEdit, "version">) =>
       run((version) => editMeeting(id, { version, ...input }), applyMeeting),
     refresh: () => run((version) => refreshMaterial(id, version), applyMeeting),
     /** 결정 기록 저장: 의견을 먼저 저장하고(version이 바뀜), 바뀐 version으로 확정까지 한 번에 한다. */
     decide: (input: { notes: string; conclusion: string; support_plan: string; support_level: MeetingFinalize["support_level"] }) =>
       run(async (version) => {
         const { support_level, ...opinion } = input;
-        const saved = await editMeeting(id, { version, ...opinion });
+        const saved = await editMeeting(id, { version, ...opinion, support_level });
         // 의견은 이미 서버에 저장됐다. 확정이 실패해도 화면이 새 버전을 들고 있게 먼저 반영한다.
         setMeeting(saved);
         setOpinionSaved(true);
