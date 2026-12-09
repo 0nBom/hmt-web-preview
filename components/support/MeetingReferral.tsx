@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Notice } from "@/components/ui/Notice";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { downloadReferral, fetchReferralForm, submitReferral, type ReferralPrefill } from "@/lib/api/referrals";
 import type { Stage } from "@/lib/support/plan";
@@ -38,6 +40,9 @@ function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }:
   const [action, setAction] = useState<"pdf" | "send" | null>(null);
   const lock = useRef(false);
   const active = useRef(false);
+  const { confirm, dialog } = useConfirm();
+  // 의뢰서는 따로 저장되지 않으므로, 쓰다 만 내용이 있으면 새로고침·탭 닫기 전에 경고한다.
+  useUnsavedGuard(!!prefill && !submitted && JSON.stringify(value) !== JSON.stringify(emptyReferral()));
   const missing = missingReferralFields(value);
   if (!stage) missing.unshift("회의 결정 기록에서 지원 단계 선택");
 
@@ -63,7 +68,12 @@ function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }:
     setError(null);
     if (which === "send") {
       if (missing.length) return;
-      if (!window.confirm(`${!done && !stageSaved ? "현재 회의 결정 기록을 임시 저장한 뒤 " : ""}관할 교육청에 의뢰서를 전송할까요? 전송한 내용은 수정할 수 없어요.`)) return;
+      const ok = await confirm({
+        title: "관할 교육청에 의뢰서를 전송할까요?",
+        message: `${!done && !stageSaved ? "현재 회의 결정 기록을 임시 저장한 뒤 " : ""}전송해요. 전송한 내용은 수정할 수 없어요.`,
+        confirmLabel: "전송",
+      });
+      if (!ok || lock.current) return;
     }
     lock.current = true;
     onBusy(true);
@@ -111,6 +121,7 @@ function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }:
 
   const disabled = !!action || busy;
   return <div className="mt-3 space-y-4">
+    {dialog}
     {submitted ? <Notice tone="success" title="관할 교육청에 접수된 의뢰서예요">이 회의에서는 다시 전송할 수 없어요.</Notice> : null}
     {!submitted && !prefill && !error ? <p role="status" className="text-sm text-muted">학교와 학생 정보를 불러오는 중이에요…</p> : null}
     {prefill ? <>

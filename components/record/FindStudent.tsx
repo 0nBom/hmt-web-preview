@@ -11,11 +11,11 @@ import { classesOf, gradeColor, gradesOf, isPlaced, placeLabel, searchStudents, 
 
 type Load = { status: "loading" | "ready" | "unauthenticated" | "error"; students: StudentSummary[]; error: DescribedError | null; reload: () => void };
 
-function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+function SearchBox({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean }) {
   return (
     <label className="flex h-11 items-center gap-2 rounded-xl border border-app-line bg-surface px-3 focus-within:outline-2 focus-within:outline-app-primary">
       <Search aria-hidden className="size-4 shrink-0 text-app-ink-3" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="학생 검색" className="min-w-0 flex-1 bg-transparent text-sm text-app-ink outline-none placeholder:text-placeholder" />
+      <input autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="학생 검색" className="min-w-0 flex-1 bg-transparent text-sm text-app-ink outline-none placeholder:text-placeholder" />
       {value ? (
         <button type="button" aria-label="검색어 지우기" onClick={() => onChange("")} className="text-app-ink-3"><X aria-hidden className="size-4" /></button>
       ) : null}
@@ -101,7 +101,7 @@ export function FindStudent({ data, colors, configuredGrades, onPick }: { data: 
   const results = query.trim() ? searchStudents(students, query) : null;
   return (
     <div className="space-y-4 px-3 py-4">
-      <SearchBox value={query} onChange={setQuery} placeholder="이름 또는 학번 (예: 20312)" />
+      <SearchBox autoFocus value={query} onChange={setQuery} placeholder="이름 또는 학번 (예: 20312)" />
       {results ? (
         results.length === 0 ? <p role="status" className="py-8 text-center text-[13px] text-app-ink-3">찾는 학생이 없어요.</p>
         : <ul className="space-y-2">{results.map((s) => <ResultRow key={s.id} s={s} onPick={onPick} />)}</ul>

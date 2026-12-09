@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useConvocation, useMeeting } from "@/hooks/useMeetings";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import type { Meeting, SupportLevel } from "@/lib/api/types";
 import { longDate } from "@/lib/support/derive";
@@ -61,6 +63,10 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const [problem, setProblem] = useState<string | null>(null);
   const [tempSaved, setTempSaved] = useState(false);
   const [referralBusy, setReferralBusy] = useState(false);
+  // 서버에 저장하지 않은 수정이 있으면 새로고침·탭 닫기 전에 경고한다.
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty && !done);
+  const { confirm, dialog } = useConfirm();
 
   // 진행 중 표시의 경과 시간: 현재 시각은 렌더가 아니라 이펙트에서만 읽는다.
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -81,6 +87,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const setRow = (i: number, patch: Partial<PlanRow>) =>
     setDecision((d) => ({ ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const edited = (fn: () => void) => () => {
+    setDirty(true);
     setTempSaved(false);
     setProblem(null);
     fn();
@@ -92,13 +99,22 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const saveDecision = () => s.edit({ notes, conclusion, support_plan: buildPlan(), support_level: need === false ? "MONITOR" : stage && need ? stage : null });
   const temporarySave = async () => {
     setTempSaved(false);
-    if (await saveDecision()) setTempSaved(true);
+    if (await saveDecision()) {
+      setTempSaved(true);
+      setDirty(false);
+    }
   };
 
   const finish = async () => {
     if (need === null) return setProblem("지원이 필요한지 먼저 골라 주세요.");
     if (need && !stage) return setProblem("지원 단계를 골라 주세요.");
     if (need && filledRows(decision.rows).length === 0) return setProblem("지원 계획을 한 줄 이상 적어 주세요.");
+    const ok = await confirm({
+      title: "회의를 확정할까요?",
+      message: "확정하면 결정 기록과 회의자료를 더 고치거나 다시 만들 수 없어요.",
+      confirmLabel: "확정",
+    });
+    if (!ok) return;
     const plan = buildPlan() || "관찰 유지";
     await s.decide({ notes, conclusion: conclusionOf(need, stage), support_plan: plan, support_level: levelOf(need, stage) });
   };
@@ -110,6 +126,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
   return (
     <>
+      {dialog}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-9 text-ink">{meeting.title}</h1>

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import { describeError } from "@/lib/school/errors";
 import { SCHOOL_ROLE_LABEL, RECORD_SCOPE_LABEL } from "@/lib/api/labels";
@@ -50,12 +51,25 @@ export function StaffTable({
   const suspendedIds = selected.filter((a) => a.state === "SUSPENDED").map((a) => a.user_id);
   const allPicked = staff.length > 0 && selected.length === staff.length;
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const { confirm, dialog } = useConfirm();
   const run = async (action: StaffAccountBatchAction, ids: string[]) => {
+    if (action === "delete") {
+      const names = staff.filter((a) => ids.includes(a.user_id)).map((a) => a.name ?? a.login_id);
+      const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` 외 ${names.length - 5}개` : "");
+      const ok = await confirm({
+        title: `정지된 계정 ${ids.length}개를 삭제할까요?`,
+        message: `${shown}\n삭제한 계정은 목록에서 사라져요.`,
+        confirmLabel: `${ids.length}개 삭제`,
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     if (await onBatch(action, ids)) setPicked(new Set());
   };
 
   return (
     <Card className="overflow-hidden">
+      {dialog}
       <CardHeader title="교직원 계정" aside={`${staff.length}개`} />
       <AccountFilterBar value={filter} disabled={busy} onApply={onFilter} />
       {truncated ? (
@@ -132,7 +146,12 @@ export function StaffTable({
                               size="sm"
                               disabled={busy}
                               onClick={() => {
-                                if (window.confirm(`${a.name ?? a.login_id} 선생님의 등록된 기기를 해제할까요?\n로그인이 풀리고, 새 휴대폰에서 다시 등록해야 해요.`)) onResetDevice(a);
+                                void confirm({
+                                  title: `${a.name ?? a.login_id} 선생님의 기기를 해제할까요?`,
+                                  message: "로그인이 풀리고, 새 휴대폰에서 다시 등록해야 해요.",
+                                  confirmLabel: "기기 해제",
+                                  tone: "danger",
+                                }).then((ok) => { if (ok) onResetDevice(a); });
                               }}
                             >
                               기기 초기화

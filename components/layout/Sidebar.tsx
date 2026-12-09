@@ -59,7 +59,8 @@ const GROUPS: Group[] = [
   },
 ];
 
-export function Sidebar() {
+/** `open`/`onNavigate`는 좁은 화면(lg 미만)에서 서랍으로 열고 닫을 때 쓴다. 넓은 화면에서는 늘 고정으로 보인다. */
+export function Sidebar({ open = false, onNavigate }: { open?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   // 확인 전에는 null이라 메뉴 영역을 비워 두고, 확인이 끝나면 채운다.
   const [access, setAccess] = useState<Access | null>(null);
@@ -90,7 +91,7 @@ export function Sidebar() {
   const showTitles = groups.length > 1;
 
   return (
-    <aside className="sticky top-0 flex print:hidden h-screen w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px]">
+    <aside id="app-sidebar" className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px] transition-transform print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? "translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"}`}>
       <div className="px-[6px]">
         <Image src="/brand/logo.png" alt="학생맞춤통합지원" width={168} height={40} priority />
         <Image
@@ -122,6 +123,7 @@ export function Sidebar() {
                   key={href}
                   href={href}
                   aria-current={isActive ? "page" : undefined}
+                  onClick={onNavigate}
                   className={`flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
                     isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink hover:bg-canvas"
                   }`}

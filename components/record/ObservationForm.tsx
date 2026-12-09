@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { Notice } from "@/components/ui/Notice";
 import type { DescribedError } from "@/lib/api/errors";
@@ -23,6 +23,18 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
     const list = draft[key];
     onChange({ ...draft, [key]: list.includes(code) ? list.filter((c) => c !== code) : [...list, code] });
   };
+
+  // Ctrl/⌘+Enter로 저장한다. 마우스로 저장 바까지 내려가지 않아도 돼서 연속 기록이 빨라진다.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && total > 0 && !busy) {
+        e.preventDefault();
+        onSave();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [total, busy, onSave]);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -47,7 +59,7 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
               <h2 className="text-[15px] font-bold text-app-ink">{active.title}</h2>
               <button type="button" aria-pressed={showExamples} onClick={() => setShowExamples(!showExamples)} className="shrink-0 text-xs font-semibold text-app-ink-3 underline">관찰 예시 {showExamples ? "닫기" : "보기"}</button>
             </div>
-            <ul className="mt-2 grid grid-cols-2 gap-2">
+            <ul className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
               {active.items.map((i) => {
                 const on = draft.items.includes(i.code);
                 const full = !on && draft.items.length >= LIMITS.items;
@@ -73,7 +85,7 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-app-lime-ink">
             <Star aria-hidden className="size-4 fill-current" />강점도 함께 <span className="text-app-ink-3 font-normal">S</span>
           </h2>
-          <ul className="mt-2 grid grid-cols-2 gap-2">
+          <ul className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {spec.strengths.map((s) => {
               const on = draft.strengths.includes(s.code);
               const full = !on && draft.strengths.length >= LIMITS.strengths;
@@ -120,9 +132,9 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-app-line bg-surface px-3 py-2.5">
         <p className="min-w-0 flex-1 text-xs leading-4 text-app-ink-2">
           {total > 0 ? <><b>어려움 {draft.items.length}개 · 강점 {draft.strengths.length}개</b> 선택됨<br /></> : <>항목이나 강점을 골라 주세요<br /></>}
-          <span className="text-app-ink-3">기록은 지원팀만 봐요</span>
+          <span className="text-app-ink-3">기록은 지원팀만 봐요<span className="hidden lg:inline"> · Ctrl(⌘)+Enter로 저장</span></span>
         </p>
-        <button type="button" disabled={total === 0 || busy} onClick={onSave} className="h-11 shrink-0 rounded-xl bg-app-primary px-5 text-sm font-bold text-white disabled:bg-app-line disabled:text-app-ink-3">
+        <button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={total === 0 || busy} onClick={onSave} className="h-11 shrink-0 rounded-xl bg-app-primary px-5 text-sm font-bold text-white disabled:bg-app-line disabled:text-app-ink-3">
           {busy ? "저장하는 중…" : "기록 저장"}
         </button>
       </div>

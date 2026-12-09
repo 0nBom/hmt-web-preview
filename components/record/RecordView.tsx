@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/Notice";
 import { useGradeColors } from "@/hooks/useGradeColors";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudents } from "@/hooks/useStudents";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { createCrisisAlert, createObservation } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CrisisCode, CrisisCreated, ObservationResult, StudentSummary } from "@/lib/api/types";
@@ -35,8 +36,19 @@ export function RecordView() {
   const keyRef = useRef<{ key: string; body: string } | null>(null);
   const crisisIdRef = useRef<{ id: string; body: string } | null>(null);
 
+  // 학생 찾기로 돌아갔다가 같은 학생을 다시 고르면 쓰던 초안을 이어서 쓴다. 기록은 민감해서 화면 메모리에만 두고, 새로고침 때는 이탈 경고로 알린다.
+  const drafts = useRef(new Map<string, Draft>());
+  const dirty = step !== "saved" && step !== "crisisSent" && (draft.items.length + draft.strengths.length > 0 || draft.memo.trim() !== "");
+  useUnsavedGuard(dirty);
+
   const resetDraft = () => { setDraft(EMPTY_DRAFT); setErr(null); keyRef.current = null; };
-  const pick = (s: StudentSummary) => { resetDraft(); setStudent(s); setStep("form"); };
+  const changeDraft = (d: Draft) => {
+    setDraft(d);
+    if (!student) return;
+    if (d.items.length + d.strengths.length > 0 || d.memo) drafts.current.set(student.id, d);
+    else drafts.current.delete(student.id);
+  };
+  const pick = (s: StudentSummary) => { resetDraft(); setDraft(drafts.current.get(s.id) ?? EMPTY_DRAFT); setStudent(s); setStep("form"); };
 
   const submit = async () => {
     if (!student || busy || draft.items.length + draft.strengths.length === 0) return;
@@ -48,6 +60,7 @@ export function RecordView() {
     if (keyRef.current?.body !== fingerprint) keyRef.current = { key: crypto.randomUUID(), body: fingerprint };
     try {
       setSaved(await createObservation(body, keyRef.current.key));
+      drafts.current.delete(student.id);
       setStep("saved");
     } catch (e) {
       setErr(describeError(e));
@@ -76,7 +89,7 @@ export function RecordView() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]">
+    <div className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col lg:max-w-[760px] bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]">
       {step === "find" ? (
         <>
           <header className="border-b border-app-line bg-surface px-4 py-3">
@@ -97,7 +110,7 @@ export function RecordView() {
         <>
           <StudentHeader student={student} colors={grade.colors} disabled={busy} onBack={() => { setErr(null); setStep("find"); }} onCrisis={() => { setErr(null); setStep("crisis"); }} />
           {form ? (
-            <ObservationForm spec={form} draft={draft} onChange={setDraft} onSave={submit} busy={busy} error={err} />
+            <ObservationForm spec={form} draft={draft} onChange={changeDraft} onSave={submit} busy={busy} error={err} />
           ) : formError ? (
             <div className="space-y-2 p-3">
               <Notice tone="error" title={formError.title}>{formError.message}</Notice>
