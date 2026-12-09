@@ -9,6 +9,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useRolePolicies } from "@/hooks/useRolePolicies";
 import { CRISIS_ALERT_MODE_LABEL, RECORD_SCOPE_LABEL, SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
 import type { CrisisAlertMode, RolePolicy, StudentRecordScope } from "@/lib/api/types";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const ORDER = ["STAFF", "HOMEROOM", "SUPPORT_COORDINATOR", "SCHOOL_ADMIN"] as const;
 const HELP: Record<(typeof ORDER)[number], string> = {
@@ -25,7 +26,7 @@ export function RolePermissionsView() {
   return (
     <>
       <PageHeader title="직무별 권한" description="직무 구분마다 학생 기록 열람 범위, 관찰 기록 작성, 사례회의 소집, 위기 알림을 정해요. 바꾸면 그 직무의 모든 교직원에게 적용돼요." />
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">권한을 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="권한을 불러오는 중이에요" variant="form" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>

@@ -14,6 +14,7 @@ import { SchoolBadge } from "./SchoolBadge";
 import { StaffBulkIssue } from "./StaffBulkIssue";
 import { StaffIssueForm } from "./StaffIssueForm";
 import { StaffTable } from "./StaffTable";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const BATCH_LABEL = { suspend: "정지", resume: "재개", delete: "삭제" } as const;
 const BATCH_FAIL = {
@@ -74,9 +75,7 @@ export function StaffView() {
       ) : null}
 
       {loading ? (
-        <p role="status" className="py-16 text-center text-sm text-muted">
-          교직원 계정을 불러오는 중이에요…
-        </p>
+        <LoadingBlock label="교직원 계정을 불러오는 중이에요" variant="table" />
       ) : null}
 
       {s.status === "ready" ? (

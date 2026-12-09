@@ -12,21 +12,27 @@ import { useStudents } from "@/hooks/useStudents";
 import { loadAccess } from "@/lib/api/access";
 import { deleteStudent } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
-import { STUDENT_LIST_LIMIT } from "@/lib/api/types";
+import { STUDENT_LIST_LIMIT, type StudentRecordScope } from "@/lib/api/types";
 import { StudentTable } from "./StudentTable";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 export function StudentsView() {
   const s = useStudents();
   const ready = s.status === "ready";
   const { confirm, dialog } = useConfirm();
   const [admin, setAdmin] = useState(false);
+  const [scope, setScope] = useState<StudentRecordScope | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<DescribedError | null>(null);
   // 학생 삭제는 학교 관리자만 한다. 권한을 확인하기 전에는 버튼을 숨긴다.
   useEffect(() => {
     let alive = true;
-    loadAccess().then((a) => alive && setAdmin(a.schoolAdmin));
+    loadAccess().then((a) => {
+      if (!alive) return;
+      setAdmin(a.schoolAdmin);
+      setScope(a.recordScope);
+    });
     return () => {
       alive = false;
     };
@@ -55,8 +61,8 @@ export function StudentsView() {
 
   return (
     <PageFrame
-      title="우리 반 학생 명단"
-      subtitle="담임 · 담당 학생"
+      title="학생 명단"
+      subtitle={scope === "SCHOOL" ? "학교 전체 학생" : scope === "HOMEROOM" ? "담당 학년·반 학생" : "열람할 수 있는 학생"}
       aside={
         ready ? (
           <div className="flex items-center gap-2">
@@ -69,9 +75,7 @@ export function StudentsView() {
       }
     >
       {s.status === "loading" ? (
-        <p role="status" className="py-16 text-center text-sm text-muted">
-          담당 학생을 불러오는 중이에요…
-        </p>
+        <LoadingBlock label="담당 학생을 불러오는 중이에요" variant="table" />
       ) : null}
 
       {s.status === "unauthenticated" ? (
@@ -93,7 +97,7 @@ export function StudentsView() {
             담당 학생의 이름과 참조 번호만 보여요. 지원 기록 원문은 이 목록에서 열리지 않고, 열람은 모두 기록돼요. (제한 열람)
           </Notice>
           <div className="grid gap-3 sm:grid-cols-2">
-            <StatCard label="담당 학생" value={`${s.students.length}명`} />
+            <StatCard label="열람할 수 있는 학생" value={`${s.students.length}명`} />
             <StatCard label="한 번에 보이는 최대 인원" value={`${STUDENT_LIST_LIMIT}명`} tone="warn" />
           </div>
           {s.students.length === 0 ? (

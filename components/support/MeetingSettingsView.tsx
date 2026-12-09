@@ -9,6 +9,7 @@ import { TextField } from "@/components/ui/TextField";
 import { useMeetingSettings } from "@/hooks/useMeetingSettings";
 import type { MeetingPolicy } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** 2월 29일과 없는 날짜는 서버가 거부한다. 같은 규칙으로 먼저 알려 준다. */
@@ -23,7 +24,7 @@ export function MeetingSettingsView() {
         title="회의 설정"
         description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자만 할 수 있어요."
       />
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">설정을 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>

@@ -19,11 +19,13 @@ export type Access = {
   schoolAdmin: boolean;
   educationAdmin: boolean;
   unknown: boolean;
+  /** 확인에 실패한 원인: 응답을 받지 못함(network)인지 서버 오류(server)인지. 실패하지 않았으면 null */
+  failure: "network" | "server" | null;
   deviceRequired: boolean;
   unauthenticated: boolean;
 };
 
-type Probe<T> = { value: T | null; state: "ok" | "denied" | "unknown" | "device" | "unauthenticated" };
+type Probe<T> = { value: T | null; state: "ok" | "denied" | "unknown" | "device" | "unauthenticated"; failure?: "network" | "server" };
 
 async function probe<T>(request: () => Promise<T>): Promise<Probe<T>> {
   try {
@@ -33,7 +35,7 @@ async function probe<T>(request: () => Promise<T>): Promise<Probe<T>> {
     if (needsSession(e)) return { value: null, state: "unauthenticated" };
     if (e instanceof ApiError && e.code === "APP_DEVICE_REQUIRED") return { value: null, state: "device" };
     if (e instanceof ApiError && e.status !== 0 && e.status < 500) return { value: null, state: "denied" };
-    return { value: null, state: "unknown" };
+    return { value: null, state: "unknown", failure: e instanceof ApiError && e.status >= 500 ? "server" : "network" };
   }
 }
 
@@ -59,6 +61,7 @@ export function loadAccess(): Promise<Access> {
       schoolAdmin: staff.value?.school_role === "SCHOOL_ADMIN",
       educationAdmin: education.state === "ok",
       unknown: all.includes("unknown"),
+      failure: [staff, education].find((p) => p.state === "unknown")?.failure ?? null,
       deviceRequired: all.includes("device"),
       unauthenticated: all.includes("unauthenticated"),
     };

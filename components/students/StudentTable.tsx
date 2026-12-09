@@ -4,29 +4,71 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { SortHeader } from "@/components/ui/SortHeader";
+import { useSort } from "@/hooks/useSort";
 import type { StudentSummary } from "@/lib/api/types";
 import { StudentPhoto } from "./StudentPhoto";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
+const SORT = {
+  name: (s: StudentSummary) => s.display_name,
+  place: (s: StudentSummary) => [s.grade, s.class_no, s.student_no],
+  ref: (s: StudentSummary) => s.reference,
+};
+
+const select = "h-10 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
+
 export function StudentTable({ students, onDelete, busyId }: { students: StudentSummary[]; /** 있으면 줄마다 "삭제" 버튼을 보인다(학교 관리자) */ onDelete?: (student: StudentSummary) => void; busyId?: string | null }) {
   const [query, setQuery] = useState("");
+  const [grade, setGrade] = useState("");
+  const [classNo, setClassNo] = useState("");
 
-  const visible = useMemo(() => {
+  const grades = useMemo(() => [...new Set(students.map((s) => s.grade).filter((g): g is number => !!g))].sort((a, b) => a - b), [students]);
+  const classes = useMemo(
+    () => [...new Set(students.filter((s) => !grade || String(s.grade) === grade).map((s) => s.class_no).filter((c): c is number => !!c))].sort((a, b) => a - b),
+    [students, grade],
+  );
+  const filtering = !!(query.trim() || grade || classNo);
+
+  const matched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return students;
     return students.filter(
       (s) =>
-        s.display_name.toLowerCase().includes(q) ||
-        s.reference.toLowerCase().includes(q),
+        (!grade || String(s.grade) === grade) &&
+        (!classNo || String(s.class_no) === classNo) &&
+        (!q || s.display_name.toLowerCase().includes(q) || s.reference.toLowerCase().includes(q)),
     );
-  }, [students, query]);
+  }, [students, query, grade, classNo]);
+  // 처음에는 학년·반·번호 순으로 보인다.
+  const { sorted: visible, sort, toggle } = useSort<StudentSummary, keyof typeof SORT>(matched, SORT, { key: "place", dir: "asc" });
+  const dirOf = (k: keyof typeof SORT) => (sort?.key === k ? sort.dir : null);
+  const resetFilters = () => { setQuery(""); setGrade(""); setClassNo(""); };
 
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3.5">
         <h2 className="text-base font-semibold text-ink">
-          담당 학생 <span className="ml-1 text-[13px] font-normal text-muted">{visible.length}명</span>
+          학생 <span className="ml-1 text-[13px] font-normal text-muted">{filtering ? `${visible.length}명 / 전체 ${students.length}명` : `${visible.length}명`}</span>
         </h2>
+        <div className="flex flex-wrap items-center gap-2">
+        {grades.length > 0 ? (
+          <>
+            <label>
+              <span className="sr-only">학년</span>
+              <select value={grade} onChange={(e) => { setGrade(e.target.value); setClassNo(""); }} className={select}>
+                <option value="">전체 학년</option>
+                {grades.map((g) => <option key={g} value={g}>{g}학년</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">반</span>
+              <select value={classNo} onChange={(e) => setClassNo(e.target.value)} className={select}>
+                <option value="">전체 반</option>
+                {classes.map((c) => <option key={c} value={c}>{c}반</option>)}
+              </select>
+            </label>
+          </>
+        ) : null}
         <label className="relative block">
           <span className="sr-only">이름, 참조 번호로 검색</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -35,21 +77,23 @@ export function StudentTable({ students, onDelete, busyId }: { students: Student
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="이름·참조 번호 검색"
-            className="h-10 w-[240px] rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand"
+            className="h-10 w-[200px] rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand"
           />
         </label>
+        </div>
       </div>
       {visible.length === 0 ? (
-        <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
-          ‘{query}’와 맞는 학생이 없어요.
-        </p>
+        <div className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
+          <p>조건에 맞는 학생이 없어요.</p>
+          {filtering ? <button type="button" onClick={resetFilters} className="mt-2 font-semibold text-brand underline-offset-2 hover:underline">검색·필터 지우기</button> : null}
+        </div>
       ) : (
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-th text-xs font-semibold text-muted">
-              <th scope="col" className="px-4 py-3 text-left">이름</th>
-              <th scope="col" className="px-4 py-3 text-left">학년·반·번호</th>
-              <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
+              <SortHeader label="이름" dir={dirOf("name")} onSort={() => toggle("name")} />
+              <SortHeader label="학년·반·번호" dir={dirOf("place")} onSort={() => toggle("place")} />
+              <SortHeader label="참조 번호" dir={dirOf("ref")} onSort={() => toggle("ref")} />
               <th scope="col" className="px-4 py-3 text-right">관찰 기록</th>
             </tr>
           </thead>

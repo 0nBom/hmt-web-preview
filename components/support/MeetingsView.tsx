@@ -12,6 +12,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import type { Convocation, MeetingSummary } from "@/lib/api/types";
 import { SUPPORT_LEVEL_LABEL, whenLabel } from "@/lib/support/derive";
 import { useSupportPaths } from "./useSupportPaths";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 type Tab = "upcoming" | "past";
 const linkButton =
@@ -79,7 +80,7 @@ export function MeetingsView() {
         ))}
       </div>
 
-      {s.status === "loading" ? <p role="status" className="py-10 text-center text-sm text-muted">회의를 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

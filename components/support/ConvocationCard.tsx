@@ -9,6 +9,7 @@ import { useConvocation, useParticipantCandidates } from "@/hooks/useMeetings";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import type { Convocation } from "@/lib/api/types";
 import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const DURATIONS = [30, 60, 90, 120];
@@ -21,8 +22,15 @@ const field =
  */
 export function ConvocationCard({ id, startHref, startLabel, middle }: { id: string; startHref: string; startLabel: string; middle?: ReactNode }) {
   const c = useConvocation(id);
-  if (c.status === "loading") return <Card className="p-[18px]"><p role="status" className="text-[13px] text-muted">회의 설정을 불러오는 중이에요…</p></Card>;
-  if (c.status === "error" && c.error) return <Notice tone="error" title={c.error.title}>{c.error.message}</Notice>;
+  if (c.status === "loading") return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
+  if (c.status === "error" && c.error) {
+    return (
+      <div className="space-y-3">
+        <Notice tone="error" title={c.error.title}>{c.error.message}</Notice>
+        <Button onClick={c.reload}>다시 시도</Button>
+      </div>
+    );
+  }
   return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} middle={middle} />;
 }
 

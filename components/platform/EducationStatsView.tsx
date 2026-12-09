@@ -8,6 +8,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { EDUCATION_PERIODS, useEducationStats, type EducationPeriod } from "@/hooks/useEducationStats";
 import { AREAS, AREA_SHORT } from "@/lib/support/derive";
 import { MonthlyDetections } from "@/components/support/MonthlyDetections";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const selectClass =
   "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
@@ -48,7 +49,7 @@ export function EducationStatsView() {
           <Button onClick={s.reload}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "loading" && !stats ? <p role="status" className="py-16 text-center text-sm text-muted">관찰 통계를 불러오는 중이에요…</p> : null}
+      {s.status === "loading" && !stats ? <LoadingBlock label="관찰 통계를 불러오는 중이에요" variant="list" /> : null}
 
       {ready && stats ? (
         <>

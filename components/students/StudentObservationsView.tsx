@@ -10,6 +10,7 @@ import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudentObservations } from "@/hooks/useStudentObservations";
 import type { ObservationForm, ObservationRecord } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const dateTime = (iso: string) => {
   const d = new Date(iso);
@@ -41,7 +42,7 @@ export function StudentObservationsView({ studentId }: { studentId: string }) {
       aside={<Link href="/students" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"><ArrowLeft aria-hidden className="size-4" />학생 명단</Link>}
     >
       <Notice>이 학생에게 쓰인 기록을 작성자와 관계없이 모아 보여요. 누가 썼는지는 표시되지 않고, 열람은 모두 기록돼요.</Notice>
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">기록을 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="기록을 불러오는 중이에요" variant="list" /> : null}
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

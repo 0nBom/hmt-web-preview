@@ -18,6 +18,7 @@ import {
 } from "@/lib/support/plan";
 import { MeetingReferral } from "./MeetingReferral";
 import { useSupportPaths } from "./useSupportPaths";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const box = "h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
 const label = "mb-2 block text-sm font-semibold text-ink";
@@ -31,7 +32,7 @@ export function MeetingSessionView({ id }: { id: string }) {
       <p className="text-[13px]">
         <Link href={paths.meetings} className="font-semibold text-brand underline-offset-2 hover:underline">← 사례회의 목록</Link>
       </p>
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">회의를 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

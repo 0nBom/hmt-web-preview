@@ -11,6 +11,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useSchoolRegistry } from "@/hooks/useSchoolRegistry";
 import type { NeisSchool } from "@/lib/api/types";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const LEVEL: Record<string, string> = { ELEMENTARY: "초등학교", MIDDLE: "중학교", HIGH: "고등학교" };
 
@@ -20,7 +21,7 @@ export function SchoolRegistryView() {
   return (
     <>
       <PageHeader title="학교 추가" description="담당 시도교육청의 학교를 NEIS에서 찾아 추가해요. 추가한 학교는 학교 관리자 계정 화면에서 바로 관리자를 발급할 수 있어요." />
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="불러오는 중이에요" variant="list" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>

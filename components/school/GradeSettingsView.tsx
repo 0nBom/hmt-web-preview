@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useGradeSettings } from "@/hooks/useGradeSettings";
 import type { SchoolGradeSetting } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 /** 자주 쓰는 체육복 색(앱 기본: 1 파랑·2 초록·3 연두). */
@@ -18,7 +19,7 @@ export function GradeSettingsView() {
   return (
     <>
       <PageHeader title="학년별 체육복 색" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요." />
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">설정을 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>

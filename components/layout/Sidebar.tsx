@@ -121,7 +121,12 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
         {failed ? (
           <div role="alert" className="space-y-1.5 px-3 text-xs text-muted">
             <p>{matched.length > 0 ? "일부 메뉴를 확인하지 못했어요." : "메뉴를 확인하지 못했어요."}</p>
-            <button type="button" onClick={() => { resetAccess(); setTries(0); }} className="font-semibold text-brand underline-offset-2 hover:underline">다시 확인</button>
+            <p>{access?.failure === "server" ? "서버가 잠시 응답하지 않아요." : "인터넷 연결을 확인해 주세요."}</p>
+            {tries < 2 ? (
+              <p>자동으로 다시 확인하고 있어요…</p>
+            ) : (
+              <button type="button" onClick={() => { resetAccess(); setTries(0); }} className="font-semibold text-brand underline-offset-2 hover:underline">다시 확인</button>
+            )}
           </div>
         ) : null}
         {groups.map((group) => (

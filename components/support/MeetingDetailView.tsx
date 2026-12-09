@@ -15,6 +15,7 @@ import { ConvocationCard } from "./ConvocationCard";
 import { MaterialTree } from "./MaterialTree";
 import { useSupportPaths } from "./useSupportPaths";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 const AGENDA = [
   "지원 대상 여부: 관찰된 행동의 맥락 확인 (담임·상담교사 의견)",
@@ -36,7 +37,7 @@ export function MeetingDetailView({ id }: { id: string }) {
       <p className="text-[13px] print:hidden">
         <Link href={paths.meetings} className="font-semibold text-brand underline-offset-2 hover:underline">← 사례회의 목록</Link>
       </p>
-      {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">회의를 불러오는 중이에요…</p> : null}
+      {s.status === "loading" ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
       {s.status === "error" && s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>

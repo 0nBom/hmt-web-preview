@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MeetingDetailView } from "@/components/support/MeetingDetailView";
+import { LoadingBlock } from "@/components/ui/Skeleton";
 
 export const metadata = { title: "사례회의 · 학생맞춤통합지원" };
 
@@ -12,7 +13,7 @@ async function Meeting({ params }: { params: Promise<{ meetingId: string }> }) {
 export default function MeetingPage({ params }: { params: Promise<{ meetingId: string }> }) {
   return (
     <AppShell>
-      <Suspense fallback={<p role="status" className="py-16 text-center text-sm text-muted">불러오는 중이에요…</p>}>
+      <Suspense fallback={<LoadingBlock label="불러오는 중이에요" variant="list" />}>
         <Meeting params={params} />
       </Suspense>
     </AppShell>

@@ -6,11 +6,20 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { SortHeader } from "@/components/ui/SortHeader";
+import { useSort } from "@/hooks/useSort";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import { describeError } from "@/lib/school/errors";
 import { SCHOOL_ROLE_LABEL, RECORD_SCOPE_LABEL } from "@/lib/api/labels";
 import type { StaffAccess, StaffAccountBatchAction } from "@/lib/api/types";
 import type { StaffAccount } from "@/lib/school/types";
+
+const STATE_RANK: Record<string, number> = { ACTIVE: 0, PENDING: 1, SUSPENDED: 2 };
+const SORT = {
+  name: (a: StaffAccount) => a.name,
+  login: (a: StaffAccount) => a.login_id,
+  state: (a: StaffAccount) => [STATE_RANK[a.state] ?? 9, a.name],
+};
 
 /** 교직원 계정 목록. "권한 보기"를 누르면 그 줄 아래에 계정의 학교 역할과 열람 범위를 서버에서 불러와 보여 준다(읽기 전용). */
 export function StaffTable({
@@ -44,6 +53,8 @@ export function StaffTable({
   onFilter: (next: AccountFilterValue) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const { sorted, sort, toggle: toggleSort } = useSort<StaffAccount, keyof typeof SORT>(staff, SORT);
+  const dirOf = (k: keyof typeof SORT) => (sort?.key === k ? sort.dir : null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // 목록이 바뀌어 사라진 계정은 선택에서 빠진다.
   const selected = staff.filter((a) => picked.has(a.user_id));
@@ -89,15 +100,14 @@ export function StaffTable({
                 <th scope="col" className="w-10 px-4 py-2.5 text-left">
                   <input type="checkbox" aria-label="모든 계정 선택" checked={allPicked} disabled={busy} onChange={() => setPicked(allPicked ? new Set() : new Set(staff.map((a) => a.user_id)))} />
                 </th>
-                {["이름", "아이디", "상태", ""].map((h, i) => (
-                  <th key={i} scope="col" className="whitespace-nowrap px-4 py-2.5 text-left">
-                    {h || <span className="sr-only">관리</span>}
-                  </th>
-                ))}
+                <SortHeader label="이름" dir={dirOf("name")} onSort={() => toggleSort("name")} />
+                <SortHeader label="아이디" dir={dirOf("login")} onSort={() => toggleSort("login")} />
+                <SortHeader label="상태" dir={dirOf("state")} onSort={() => toggleSort("state")} />
+                <th scope="col" className="whitespace-nowrap px-4 py-2.5 text-left"><span className="sr-only">관리</span></th>
               </tr>
             </thead>
             <tbody>
-              {staff.map((a) => {
+              {sorted.map((a) => {
                 const isEditing = editing === a.user_id;
                 return (
                   <Fragment key={a.user_id}>

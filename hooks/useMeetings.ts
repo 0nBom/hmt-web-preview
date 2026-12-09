@@ -114,6 +114,13 @@ export function useConvocation(id: string) {
   const [actionError, setActionError] = useState<DescribedError | null>(null);
   const [notice, setNotice] = useState<ConvocationNotice | null>(null);
   const keyed = useRef<{ body: string; key: string } | null>(null);
+  // 값이 바뀌면 소집 정보를 다시 불러온다(다시 시도 버튼).
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => {
+    setStatus("loading");
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -140,7 +147,7 @@ export function useConvocation(id: string) {
       alive = false;
       clearTimeout(t);
     };
-  }, [id]);
+  }, [id, attempt]);
 
   const save = useCallback(
     async (input: Omit<ConvocationInput, "version">): Promise<boolean> => {
@@ -182,7 +189,7 @@ export function useConvocation(id: string) {
     }
   }, [busy, convocation, id]);
 
-  return { status, convocation, error, busy, actionError, notice, save, cancel, clearNotice: () => setNotice(null) };
+  return { status, convocation, error, busy, actionError, notice, save, cancel, reload, clearNotice: () => setNotice(null) };
 }
 
 /** 회의에 부를 수 있는 교직원(같은 학교에서 회의 열람 권한이 있는 활성 계정). 100명씩 이어서 읽는다. */
