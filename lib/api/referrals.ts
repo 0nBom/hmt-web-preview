@@ -1,4 +1,4 @@
-import { get, getForFile, post, postForFile } from "./http";
+import { get, getForFile, post, postForFile, put } from "./http";
 
 export type ReferralPrefill = {
   school_name: string; school_level: string; student_name: string; grade: number; class_no: number; submitted: boolean;
@@ -15,6 +15,8 @@ export type ReferralPayload = Record<
 /** REQUESTED: 학교가 보내 아직 교육청이 확인하지 않음 · CONFIRMED: 교육청이 접수를 확인함 */
 export type ReferralStatus = "REQUESTED" | "CONFIRMED";
 export type ReferralReceipt = { id: string; school_name: string; submitted_at: string; confirmed_at?: string | null; status?: ReferralStatus };
+/** 학교의 임시 저장본. 처음 쓰는 회의는 version 0, form null이다. */
+export type ReferralDraft = { version: number; updated_at: string | null; form: ReferralPayload | null };
 const meeting = (id: string) => `/api/meetings/${encodeURIComponent(id)}`;
 const inbox = "/api/education-admin/referrals";
 
@@ -22,6 +24,11 @@ export const fetchReferralForm = (id: string, signal?: AbortSignal) =>
   get<ReferralPrefill>(`${meeting(id)}/referral-form`, undefined, signal);
 export const submitReferral = (id: string, form: ReferralPayload) =>
   post<ReferralReceipt>(`${meeting(id)}/referral`, form);
+export const fetchReferralDraft = (id: string, signal?: AbortSignal) =>
+  get<ReferralDraft>(`${meeting(id)}/referral/draft`, undefined, signal);
+/** 읽은 version을 그대로 보낸다. 그 사이 다른 곳에서 저장했다면 409다. 저장하면 새 version을 돌려준다. */
+export const saveReferralDraft = (id: string, version: number, form: ReferralPayload) =>
+  put<ReferralDraft>(`${meeting(id)}/referral/draft`, { version, form });
 export const downloadReferral = (id: string, form: ReferralPayload) =>
   postForFile(`${meeting(id)}/referral/pdf`, form);
 export const fetchReferralInbox = async (signal?: AbortSignal) =>
