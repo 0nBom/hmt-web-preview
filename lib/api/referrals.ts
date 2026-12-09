@@ -1,4 +1,4 @@
-import { get, post, postForFile } from "./http";
+import { get, getForFile, post, postForFile } from "./http";
 
 export type ReferralPrefill = {
   school_name: string; school_level: string; student_name: string; grade: number; class_no: number; submitted: boolean;
@@ -26,6 +26,8 @@ export const downloadReferral = (id: string, form: ReferralPayload) =>
   postForFile(`${meeting(id)}/referral/pdf`, form);
 export const fetchReferralInbox = async (signal?: AbortSignal) =>
   (await get<{ referrals: ReferralReceipt[] }>(inbox, undefined, signal)).referrals;
+/** 접수된 의뢰서 PDF(전송 당시 내용과 제출일). 확인 상태는 그대로 유지된다. */
+export const downloadReceivedReferral = (id: string) => getForFile(`${inbox}/${encodeURIComponent(id)}/pdf`);
 /** 교육청이 접수를 확인한다. 이미 확인했으면 처음 확인한 시각 그대로 같은 결과를 돌려준다. */
 export const confirmReferral = (id: string) => post<ReferralReceipt>(`${inbox}/${encodeURIComponent(id)}/confirm`);
 export const fetchReferralDetail = (id: string, signal?: AbortSignal) =>

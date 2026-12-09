@@ -6,7 +6,7 @@ import { ReferralSheet } from "@/components/support/ReferralSheet";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { confirmReferral, fetchReferralDetail, type ReferralPrefill, type ReferralPayload, type ReferralStatus } from "@/lib/api/referrals";
+import { confirmReferral, downloadReceivedReferral, fetchReferralDetail, type ReferralPrefill, type ReferralPayload, type ReferralStatus } from "@/lib/api/referrals";
 import { Badge } from "@/components/ui/Badge";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 
@@ -42,6 +42,33 @@ export function ReferralDetail({ id }: { id: string }) {
     }
   }
 
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<DescribedError | null>(null);
+  async function savePdf() {
+    if (pdfBusy) return;
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      const blob = await downloadReceivedReferral(id);
+      if (blob.type.split(";")[0] !== "application/pdf" || !blob.size) {
+        setPdfError({ title: "PDF를 받지 못했어요", message: "서버에서 PDF 파일을 돌려주지 않았어요. 인쇄에서 PDF로 저장할 수도 있어요." });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "학생맞춤통합지원 연계 의뢰서.pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setPdfError(describeError(e));
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   async function open() {
     const request = ++generation.current;
     setView({ status: "loading" });
@@ -67,7 +94,12 @@ export function ReferralDetail({ id }: { id: string }) {
       {view.state === "CONFIRMED"
         ? <><Badge tone="brand">확인 완료</Badge>{view.confirmedAt ? <span className="text-sm text-muted"><time dateTime={view.confirmedAt}>{new Date(view.confirmedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</time> 확인</span> : null}</>
         : <><Badge tone="warn">접수 요청</Badge><Button variant="primary" disabled={confirming} onClick={confirm}>{confirming ? "확인하는 중…" : "접수 확인"}</Button></>}
+      <span className="ml-auto flex gap-2">
+        <Button disabled={pdfBusy} onClick={() => void savePdf()}>{pdfBusy ? "PDF 받는 중…" : "PDF 저장"}</Button>
+        <Button onClick={() => window.print()}>인쇄</Button>
+      </span>
     </div>}
+    {view.status === "open" && pdfError && <Notice tone="error" title={pdfError.title}>{pdfError.message}</Notice>}
     {view.status === "open" && confirmError && <Notice tone="error" title={confirmError.title}>{confirmError.message}</Notice>}
     {view.status === "open" && <ReferralSheet prefill={view.form} value={view.form} />}
   </>;
