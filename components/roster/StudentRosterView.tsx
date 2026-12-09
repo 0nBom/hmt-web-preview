@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 import { useStudentRoster } from "@/hooks/useStudentRoster";
 import type { LocalRosterIssue } from "@/lib/api/types";
 import { FileCard } from "./FileCard";
+import { StudentAddForm } from "./StudentAddForm";
 
 const PAGE = 100;
 const ISSUE_TEXT: Record<LocalRosterIssue["code"], string> = {
@@ -149,6 +150,8 @@ export function StudentRosterView() {
           </div>
         </Card>
       ) : null}
+
+      <StudentAddForm />
     </>
   );
 }

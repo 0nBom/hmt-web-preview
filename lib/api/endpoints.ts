@@ -5,7 +5,7 @@ import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
-  LocalRosterPreview, LocalRosterSaved, StudentSummary,
+  LocalRosterPreview, LocalRosterSaved, StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
@@ -80,6 +80,10 @@ export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =
  */
 export const previewRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterPreview>("/local/api/roster/imports/preview", form, signal);
 export const commitRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterSaved>("/local/api/roster/imports/commit", form, signal);
+
+/** 학생 직접 등록: 학년·반·번호·이름과 사진으로 학생 한 명(이상)을 학교에 등록한다. */
+export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
+  post<{ ids: string[] }>("/api/lifecycle/roster", { confirmed: true, entries });
 
 /** 교육청 담당: 관할 학교와 학교 관리자 계정 */
 export const getManagedSchools = (signal?: AbortSignal) =>

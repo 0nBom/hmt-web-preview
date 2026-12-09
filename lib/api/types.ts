@@ -249,6 +249,21 @@ export type LocalRosterPreview = {
 };
 export type LocalRosterSaved = { saved: number; photos_imported: number };
 
+/** 학생 한 명 등록(POST /api/lifecycle/roster). 학생 ID는 클라이언트가 만들고, 같은 값으로 다시 보내도 중복 등록되지 않는다. */
+export type StudentRosterEntry = {
+  student_id: string;
+  school_id: string;
+  academic_year: number;
+  grade: number;
+  class_no: number;
+  student_no: number;
+  /** 선택. 신규 학생은 생략하면 '학생'이 된다. */
+  name?: string;
+  valid_from: string;
+  /** 선택. 생략하면 기존 사진을 유지한다. PNG/JPEG, 200KiB 이하 */
+  photo?: { mime: "image/png" | "image/jpeg"; content_base64: string };
+};
+
 /** 학교 고정 역할(RBAC). 일반 교직원·담임·학맞통 담당자·학교 관리자 4가지이고, 학교가 만들거나 바꿀 수 없다. */
 export type SchoolRole = "STAFF" | "HOMEROOM" | "SUPPORT_COORDINATOR" | "SCHOOL_ADMIN";
 /** 학생 기록·진행 상황을 열람할 수 있는 범위 */
