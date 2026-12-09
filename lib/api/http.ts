@@ -3,6 +3,8 @@
  * 개발 서버(dev.hmt.kro.kr)로의 전달은 Next 프록시(next.config.ts의 rewrites)가 맡는다.
  * 세션·흐름 쿠키는 HttpOnly라서 JS가 읽지 않고, 브라우저가 같은 출처 요청에 알아서 붙인다.
  */
+import { hasReauthHandler, requestReauth } from "./reauth";
+
 /** 명세의 ErrorDetail: 어느 입력(field)이 왜 틀렸는지 */
 export type ErrorDetail = { field: string; code: string; message: string };
 
@@ -90,6 +92,20 @@ function loadCsrf(signal?: AbortSignal): Promise<string> {
 const SESSION_CODES = new Set(["AUTHENTICATION_REQUIRED", "PRIMARY_AUTH_REQUIRED", "MFA_REQUIRED"]);
 const sessionLost = (status: number, code: unknown) => status === 401 || (typeof code === "string" && SESSION_CODES.has(code));
 
+/** 패스키를 다시 확인하면 되는 응답 코드. 세션은 살아 있으므로 로그인 화면으로 보내지 않고 모달로 확인한 뒤 요청을 다시 보낸다. */
+const REAUTH_CODES = new Set(["FRESH_MFA_REQUIRED", "MFA_REQUIRED"]);
+/** 로그인·패스키 절차 자체의 요청은 재확인 모달을 거치지 않는다(자기 자신을 다시 부르는 것을 막는다). */
+const NO_REAUTH_PATHS = ["/api/auth/login", "/api/auth/logout", "/api/auth/passkey/", "/api/auth/activation", "/api/auth/session", "/api/auth/bootstrap"];
+
+/**
+ * 막힌 요청을 어떻게 할지: retry(재확인 끝, 다시 보냄) · declined(사용자가 취소, 오류 그대로) · none(재확인 대상 아님).
+ */
+async function recover(path: string, code: unknown): Promise<"retry" | "declined" | "none"> {
+  if (typeof code !== "string" || !REAUTH_CODES.has(code) || !hasReauthHandler()) return "none";
+  if (NO_REAUTH_PATHS.some((p) => path.startsWith(p))) return "none";
+  return (await requestReauth()) ? "retry" : "declined";
+}
+
 /** 이미 로그인 화면이면 다시 보내지 않는다. 그 밖의 화면에서 세션이 없으면(401) 로그인 화면으로 보낸다. */
 function redirectToLogin() {
   if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
@@ -114,7 +130,9 @@ async function send(method: string, path: string, options: RequestOptions, token
   });
 }
 
-export async function http<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+export const http = <T>(method: string, path: string, options: RequestOptions = {}) => request<T>(method, path, options, false);
+
+async function request<T>(method: string, path: string, options: RequestOptions, reauthed: boolean): Promise<T> {
   const unsafe = method !== "GET" && method !== "HEAD";
   let response: Response;
   try {
@@ -136,7 +154,9 @@ export async function http<T>(method: string, path: string, options: RequestOpti
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    if (sessionLost(response.status, payload?.code) && !path.startsWith("/api/auth/")) redirectToLogin();
+    const outcome = reauthed ? "none" : await recover(path, payload?.code);
+    if (outcome === "retry") return request<T>(method, path, options, true);
+    if (outcome === "none" && sessionLost(response.status, payload?.code) && !path.startsWith("/api/auth/")) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return payload as T;
@@ -146,7 +166,7 @@ export async function http<T>(method: string, path: string, options: RequestOpti
  * 파일(PDF 등)을 돌려주는 POST. 성공하면 바이너리와 서버가 정한 파일 이름·`X-Export-Id`를 돌려준다.
  * 실패 응답은 JSON `{code}`라서 다른 요청과 같은 ApiError로 던진다.
  */
-export async function postForFile(path: string, body: unknown): Promise<{ blob: Blob; exportId: string | null }> {
+export async function postForFile(path: string, body: unknown, reauthed = false): Promise<{ blob: Blob; exportId: string | null }> {
   let response: Response;
   try {
     const token = csrfToken ?? (await loadCsrf());
@@ -161,14 +181,16 @@ export async function postForFile(path: string, body: unknown): Promise<{ blob: 
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    if (sessionLost(response.status, payload?.code)) redirectToLogin();
+    const outcome = reauthed ? "none" : await recover(path, payload?.code);
+    if (outcome === "retry") return postForFile(path, body, true);
+    if (outcome === "none" && sessionLost(response.status, payload?.code)) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return { blob: await response.blob(), exportId: response.headers.get("x-export-id") };
 }
 
 /** 파일(XLSX 양식 등)을 돌려주는 GET. 실패 응답은 JSON `{code}`라서 ApiError로 던진다. */
-export async function getForFile(path: string): Promise<Blob> {
+export async function getForFile(path: string, reauthed = false): Promise<Blob> {
   let response: Response;
   try {
     response = await fetch(path, { cache: "no-store", credentials: "same-origin" });
@@ -177,7 +199,9 @@ export async function getForFile(path: string): Promise<Blob> {
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    if (sessionLost(response.status, payload?.code)) redirectToLogin();
+    const outcome = reauthed ? "none" : await recover(path, payload?.code);
+    if (outcome === "retry") return getForFile(path, true);
+    if (outcome === "none" && sessionLost(response.status, payload?.code)) redirectToLogin();
     throw toApiError(response.status, payload);
   }
   return response.blob();
