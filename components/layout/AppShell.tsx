@@ -1,22 +1,19 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 
 /** 넓은 화면(lg 이상)에서는 왼쪽 고정 사이드바, 좁은 화면에서는 위쪽 막대의 메뉴 버튼으로 여는 서랍. */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  // 서랍을 연 화면의 경로를 기억해 두면, 다른 화면으로 갈 때 따로 닫지 않아도 저절로 닫힌다.
-  const [openedAt, setOpenedAt] = useState<string | null>(null);
-  const open = openedAt === pathname;
-  const setOpen = (v: boolean) => setOpenedAt(v ? pathname : null);
+  // usePathname()은 동적 경로에서 Suspense 없이 쓰면 빌드가 막혀서 쓰지 않는다.
+  // 서랍은 메뉴를 눌러 이동할 때(onNavigate)·Esc로 닫고, 화면이 바뀌면 AppShell이 새로 그려져 닫힌 상태로 시작한다.
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenedAt(null);
+      if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
