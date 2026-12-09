@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, History, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
@@ -23,6 +23,7 @@ const GROUPS: Group[] = [
     visible: (a) => a.schoolAdmin,
     items: [
       { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "내 기록 히스토리", icon: History, href: "/record/history", show: canWrite },
       { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
@@ -39,6 +40,7 @@ const GROUPS: Group[] = [
     visible: (a) => a.role !== null && !a.schoolAdmin,
     items: [
       { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "내 기록 히스토리", icon: History, href: "/record/history", show: canWrite },
       { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],

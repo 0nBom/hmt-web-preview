@@ -16,7 +16,7 @@ const dateTime = (iso: string) => {
 };
 
 /** 코드 → 이름(관찰 양식에서). 양식을 못 불러오면 코드를 그대로 보인다. */
-function labels(form: ObservationForm | null) {
+export function labels(form: ObservationForm | null) {
   const item = new Map<string, string>();
   const strength = new Map<string, string>();
   const intensity = new Map<string, string>();
@@ -70,11 +70,11 @@ function Chips({ codes, names, tone }: { codes: string[]; names: Map<string, str
   );
 }
 
-function RecordCard({ record: r, l }: { record: ObservationRecord; l: ReturnType<typeof labels> }) {
+export function RecordCard({ record: r, l, student }: { record: ObservationRecord; l: ReturnType<typeof labels>; student?: string }) {
   return (
     <li>
       <Card className="space-y-2.5 p-4">
-        <p className="text-xs text-muted">{dateTime(r.created_at)}</p>
+        <p className="text-xs text-muted">{student ? <b className="mr-2 text-sm text-ink">{student}</b> : null}{dateTime(r.created_at)}</p>
         <div className="flex flex-wrap gap-1.5">
           <Chips codes={r.item_codes} names={l.item} tone="bg-brand-soft text-brand-dark" />
           <Chips codes={r.strength_codes} names={l.strength} tone="bg-lime-soft text-lime-deep" />
