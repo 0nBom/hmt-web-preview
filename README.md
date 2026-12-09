@@ -32,6 +32,8 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 진행 중인 회의에서 선택한 지원 단계가 아직 저장되지 않았다면 전송 확인 후 회의 결정 기록을 임시 저장합니다. 회의는 확정하지 않습니다. 회의당 한 건만 전송할 수 있으며 교육청 담당자는 `/platform/referrals`에서 수신 목록과 선택한 의뢰서를 열람합니다.
 
+PDF 다운로드나 전송을 기다리다가 다른 메뉴로 이동해도, 요청이 끝난 뒤 회의로 돌아오면 의뢰서와 회의 결정 버튼은 다시 조작할 수 있습니다. 이미 접수된 의뢰서는 다시 전송할 수 없습니다.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

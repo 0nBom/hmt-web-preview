@@ -103,7 +103,9 @@ function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }:
       if (active.current) setError(describeError(e));
     } finally {
       lock.current = false;
-      if (active.current) { setAction(null); onBusy(false); }
+      // A cached route retains both states even when its effects are disconnected.
+      setAction(null);
+      onBusy(false);
     }
   }
 
