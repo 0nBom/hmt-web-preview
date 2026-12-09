@@ -14,13 +14,12 @@ import { participantLabel } from "@/lib/support/participants";
 import type { Meeting, SupportLevel } from "@/lib/api/types";
 import { longDate } from "@/lib/support/derive";
 import {
-  STAGES, conclusionOf, emptyRow, filledRows, parseConclusion, parsePlan, serializePlan, type Decision, type PlanRow, type Stage,
+  STAGES, conclusionOf, parseConclusion, type Stage,
 } from "@/lib/support/plan";
 import { MeetingReferral } from "./MeetingReferral";
 import { useSupportPaths } from "./useSupportPaths";
 import { LoadingBlock } from "@/components/ui/Skeleton";
 
-const box = "h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
 const label = "mb-2 block text-sm font-semibold text-ink";
 
 /** 회의를 마치며 남기는 결정 기록 화면. 결정은 서버의 결론·지원 계획·메모 칸에 저장하고, 확정하면 더 고칠 수 없다. */
@@ -59,7 +58,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const [stage, setStage] = useState<Stage | null>(
     fromLevel === "UNIVERSAL" || fromLevel === "TARGETED" || fromLevel === "INTENSIVE" ? fromLevel : saved.stage,
   );
-  const [decision, setDecision] = useState<Decision>(() => parsePlan(meeting.support_plan));
   const [notes, setNotes] = useState(meeting.notes);
   const [problem, setProblem] = useState<string | null>(null);
   const [referralBusy, setReferralBusy] = useState(false);
@@ -84,18 +82,15 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
     return () => clearInterval(t);
   }, [startsAt, endsAt]);
 
-  const setRow = (i: number, patch: Partial<PlanRow>) =>
-    setDecision((d) => ({ ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const edited = (fn: () => void) => () => {
     setDirty(true);
     setProblem(null);
     fn();
   };
 
-  const buildPlan = () => serializePlan(decision);
   const conclusion = need === null ? "" : conclusionOf(need, stage);
 
-  const saveDecision = () => s.edit({ notes, conclusion, support_plan: buildPlan(), support_level: need === false ? "MONITOR" : stage && need ? stage : null });
+  const saveDecision = () => s.edit({ notes, conclusion, support_level: need === false ? "MONITOR" : stage && need ? stage : null });
   const temporarySave = async () => {
     if (await saveDecision()) {
       setDirty(false);
@@ -106,15 +101,13 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const finish = async () => {
     if (need === null) return setProblem("지원이 필요한지 먼저 골라 주세요.");
     if (need && !stage) return setProblem("지원 단계를 골라 주세요.");
-    if (need && filledRows(decision.rows).length === 0) return setProblem("지원 계획을 한 줄 이상 적어 주세요.");
     const ok = await confirm({
       title: "회의를 확정할까요?",
       message: "확정하면 결정 기록과 회의자료를 더 고치거나 다시 만들 수 없어요.",
       confirmLabel: "확정",
     });
     if (!ok) return;
-    const plan = buildPlan() || "관찰 유지";
-    await s.decide({ notes, conclusion: conclusionOf(need, stage), support_plan: plan, support_level: levelOf(need, stage) });
+    await s.decide({ notes, conclusion: conclusionOf(need, stage), support_level: levelOf(need, stage) });
   };
 
   const c = conv.convocation;
@@ -193,59 +186,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
                 </div>
               </div>
             ) : null}
-
-            <div>
-              <label htmlFor="d-owner" className={label}>3. 사례 담당자</label>
-              <input id="d-owner" className={`${box} max-w-[320px]`} maxLength={60} placeholder="상담교사 [이름]" value={decision.owner} onChange={(e) => edited(() => setDecision((d) => ({ ...d, owner: e.target.value })))()} />
-            </div>
-
-            <div>
-              <p className={label}>4. 지원 계획</p>
-              <div className="overflow-hidden rounded-[10px] border border-line-soft">
-                <div className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.1fr)] bg-th text-xs font-semibold text-muted">
-                  <span className="px-3 py-2.5">무엇을</span>
-                  <span className="px-3 py-2.5">누가</span>
-                  <span className="px-3 py-2.5">언제까지</span>
-                </div>
-                {decision.rows.map((r, i) => (
-                  <div key={i} className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.1fr)] border-t border-line-soft">
-                    {(["what", "who", "due"] as const).map((k) => (
-                      <input
-                        key={k}
-                        aria-label={`${i + 1}번째 계획 ${k === "what" ? "무엇을" : k === "who" ? "누가" : "언제까지"}`}
-                        className="h-[39px] min-w-0 bg-transparent px-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-                        maxLength={200}
-                        value={r[k]}
-                        onChange={(e) => edited(() => setRow(i, { [k]: e.target.value }))()}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={edited(() => setDecision((d) => ({ ...d, rows: [...d.rows, emptyRow()] })))}
-                  className="h-[38px] rounded-[9px] border border-dashed border-dash-line bg-surface px-[18px] text-[13px] font-semibold text-brand hover:bg-brand-row focus-visible:outline-2 focus-visible:outline-brand"
-                >
-                  + 계획 추가
-                </button>
-                {decision.rows.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={edited(() => setDecision((d) => ({ ...d, rows: d.rows.slice(0, -1) })))}
-                    className="h-[38px] rounded-[9px] px-3 text-[13px] text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
-                  >
-                    마지막 줄 지우기
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="d-next" className={label}>5. 다음 점검일</label>
-              <input id="d-next" type="date" className={`${box} max-w-[320px]`} value={decision.nextCheck} onChange={(e) => edited(() => setDecision((d) => ({ ...d, nextCheck: e.target.value })))()} />
-            </div>
 
             <div>
               <label htmlFor="d-notes" className={label}>회의 메모</label>

@@ -208,7 +208,7 @@ function pick(material: Record<string, unknown>, keys: string[]) {
 
 function MaterialSections({ meeting }: { meeting: Meeting }) {
   const m = meeting.material ?? {};
-  const used = new Set(["detection", "agenda", ...SECTIONS.flatMap((x) => x.keys)]);
+  const used = new Set(["agenda", ...SECTIONS.flatMap((x) => x.keys)]);
   const rest = Object.fromEntries(Object.entries(m).filter(([k]) => !used.has(k)));
   const agenda = Array.isArray(m.agenda) ? m.agenda : null;
   const shown = SECTIONS.filter((x) => Object.keys(pick(m, x.keys)).length > 0);
@@ -218,7 +218,6 @@ function MaterialSections({ meeting }: { meeting: Meeting }) {
       <section className="mt-6">
         <h2 className={heading}>1. 감지 사유</h2>
         <p className="mt-2 text-sm leading-[22px] text-ink">{meeting.reason || "적어 둔 사유가 없어요."}</p>
-        {"detection" in m ? <div className="mt-2"><MaterialTree value={m.detection} /></div> : null}
       </section>
       {shown.map(({ title, keys }, i) => {
         const part = pick(m, keys);

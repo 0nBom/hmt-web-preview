@@ -299,7 +299,7 @@ export function useMeeting(id: string) {
       run((version) => editMeeting(id, { version, ...input }), applyMeeting),
     refresh: () => run((version) => refreshMaterial(id, version), applyMeeting),
     /** 결정 기록 저장: 의견을 먼저 저장하고(version이 바뀜), 바뀐 version으로 확정까지 한 번에 한다. */
-    decide: (input: { notes: string; conclusion: string; support_plan: string; support_level: MeetingFinalize["support_level"] }) =>
+    decide: (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"] }) =>
       run(async (version) => {
         const { support_level, ...opinion } = input;
         const saved = await editMeeting(id, { version, ...opinion, support_level });
@@ -310,7 +310,6 @@ export function useMeeting(id: string) {
           version: saved.version,
           support_level,
           conclusion: opinion.conclusion,
-          ...(opinion.support_plan ? { support_plan: opinion.support_plan } : {}),
         });
         setOpinionSaved(false);
         return finalized;
