@@ -1,17 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { PageFrame } from "@/components/layout/PageFrame";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import { useStudents } from "@/hooks/useStudents";
+import { loadAccess } from "@/lib/api/access";
 import { STUDENT_LIST_LIMIT } from "@/lib/api/types";
 import { StudentTable } from "./StudentTable";
 
 export function StudentsView() {
   const s = useStudents();
+  // 학교 관리자는 본인이 쓴 기록만 볼 수 있어서 학생별 기록 보기를 숨긴다. 권한을 확인하기 전에도 숨긴다.
+  const [canViewRecords, setCanViewRecords] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadAccess().then((a) => alive && setCanViewRecords(a.role !== null && !a.schoolAdmin));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const ready = s.status === "ready";
 
   return (
@@ -67,7 +78,7 @@ export function StudentsView() {
               </p>
             </div>
           ) : (
-            <StudentTable students={s.students} />
+            <StudentTable students={s.students} canViewRecords={canViewRecords} />
           )}
         </>
       ) : null}
