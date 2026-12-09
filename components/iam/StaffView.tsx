@@ -107,6 +107,9 @@ export function StaffView() {
                 onClose={s.dismissIssued}
               />
             ) : null}
+            {mode === "bulk" && s.error ? (
+              <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
+            ) : null}
             {s.deviceReset ? (
               <Notice tone="success" title="기기를 해제했어요">
                 {`${s.deviceReset.name || s.deviceReset.login_id} 선생님의 로그인이 풀렸어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요. 등록 코드가 필요하면 '코드 재발급'을 쓰세요.`}
@@ -120,8 +123,6 @@ export function StaffView() {
               onSuspend={s.suspend}
               onResume={s.resume}
               onDelete={s.remove}
-              onDeleteOpen={s.clearError}
-              deleteError={s.error ? s.error.message : null}
               onReissue={s.reissueCode}
               onResetDevice={s.resetDevice}
               filter={s.filter}

@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
@@ -20,8 +19,6 @@ export function StaffTable({
   onSuspend,
   onResume,
   onDelete,
-  deleteError,
-  onDeleteOpen,
   onReissue,
   onResetDevice,
   filter,
@@ -33,11 +30,8 @@ export function StaffTable({
   onLoadAccess: (userId: string) => Promise<StaffAccess>;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
-  /** 계정을 삭제한다. 성공하면 true */
-  onDelete: (userId: string) => Promise<boolean>;
-  deleteError: string | null;
-  /** 삭제 모달을 열 때 이전 오류를 지운다 */
-  onDeleteOpen: () => void;
+  /** 정지된 계정을 삭제한다 */
+  onDelete: (userId: string) => void;
   onReissue: (account: StaffAccount) => void;
   /** 휴대폰을 바꾼 교사의 기기를 해제한다 */
   onResetDevice: (account: StaffAccount) => void;
@@ -46,7 +40,6 @@ export function StaffTable({
   onFilter: (next: AccountFilterValue) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<StaffAccount | null>(null);
 
   return (
     <Card className="overflow-hidden">
@@ -122,9 +115,11 @@ export function StaffTable({
                               재개
                             </Button>
                           ) : null}
-                          <Button size="sm" disabled={busy} onClick={() => { onDeleteOpen(); setDeleting(a); }} className="!border-danger !text-danger">
-                            삭제
-                          </Button>
+                          {a.state === "SUSPENDED" ? (
+                            <Button size="sm" disabled={busy} onClick={() => onDelete(a.user_id)} className="!border-danger !text-danger">
+                              삭제
+                            </Button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -142,24 +137,6 @@ export function StaffTable({
           </table>
         </div>
       )}
-      <ConfirmDialog
-        open={deleting !== null}
-        title="실제로 삭제하실 건가요?"
-        confirmLabel="삭제"
-        busy={busy}
-        error={deleteError}
-        onClose={() => setDeleting(null)}
-        onConfirm={async () => {
-          if (!deleting) return;
-          const ok = await onDelete(deleting.user_id);
-          if (ok) setDeleting(null);
-        }}
-      >
-        <p>
-          <strong>{deleting?.name ?? deleting?.login_id}</strong> 선생님의 계정을 삭제해요. 삭제한 계정은 다시 살릴 수 없어요.
-          이 계정으로 쓴 기록은 그대로 남아요.
-        </p>
-      </ConfirmDialog>
     </Card>
   );
 }
