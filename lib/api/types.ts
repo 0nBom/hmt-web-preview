@@ -235,7 +235,7 @@ export type MeetingPolicy = {
 };
 export type MeetingPolicyInput = Omit<MeetingPolicy, "version"> & { version: number };
 
-/** 교내 명렬 시연 API(/local/api/roster)의 미리보기 한 줄 */
+/** 교내 명렬 미리보기의 복호화된 한 줄 */
 export type LocalRosterRow = { grade: number; classroom: number; number: number; name: string; has_photo: boolean };
 /** 미리보기에서 걸린 문제: slot은 [학년, 반, 번호] */
 export type LocalRosterIssue = { slot: [number, number, number]; code: "NAME_MISMATCH" | "NOT_IN_PDF" };
