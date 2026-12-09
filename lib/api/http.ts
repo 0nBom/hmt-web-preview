@@ -40,8 +40,6 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 export type RequestOptions = {
   query?: Query;
   body?: unknown;
-  /** 파일을 담은 multipart 본문. Content-Type(boundary)은 브라우저가 정한다. */
-  form?: FormData;
   /** 중복 제출을 막는 멱등 키가 필요한 요청(명세의 idempotency-key 헤더) */
   idempotent?: boolean;
   /** 같은 요청을 다시 보낼 때 쓰는 멱등 키. 없으면 요청마다 새로 만든다. */
@@ -101,13 +99,13 @@ function redirectToLogin() {
 
 async function send(method: string, path: string, options: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (options.body !== undefined && !options.form) headers["content-type"] = "application/json";
+  if (options.body !== undefined) headers["content-type"] = "application/json";
   if (options.idempotent || options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey ?? crypto.randomUUID();
   if (token) headers["x-csrf-token"] = token;
   return fetch(withQuery(path, options.query), {
     method,
     headers,
-    body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
     cache: "no-store",
     credentials: "same-origin",
     signal: options.signal,
@@ -189,5 +187,3 @@ export const post = <T>(path: string, body?: unknown, options: Omit<RequestOptio
 export const put = <T>(path: string, body: unknown, options: Omit<RequestOptions, "body"> = {}) => http<T>("PUT", path, { ...options, body });
 export const patch = <T>(path: string, body: unknown) => http<T>("PATCH", path, { body });
 export const del = <T>(path: string) => http<T>("DELETE", path);
-/** 파일을 multipart/form-data로 보내는 POST. */
-export const postForm = <T>(path: string, form: FormData, signal?: AbortSignal) => http<T>("POST", path, { form, signal });

@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { TextField } from "@/components/ui/TextField";
 import { useStudentRoster } from "@/hooks/useStudentRoster";
 import type { LocalRosterIssue } from "@/lib/api/types";
@@ -19,8 +18,8 @@ const ISSUE_TEXT: Record<LocalRosterIssue["code"], string> = {
 const slotText = ([g, c, n]: LocalRosterIssue["slot"]) => `${g}학년 ${c}반 ${n}번`;
 
 /** 학교 관리자가 학생 명렬표(XLSX·PDF, 사진 포함)를 올려 미리보기로 확인하고 학교의 학생으로 확정하는 화면. */
-export function StudentRosterView() {
-  const s = useStudentRoster();
+export function StudentRosterView({ piKey }: { piKey: CryptoKey }) {
+  const s = useStudentRoster(piKey);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const p = s.preview;
@@ -39,16 +38,9 @@ export function StudentRosterView() {
 
   return (
     <>
-      <PageHeader
-        title="학생 명단"
-        description="학교의 명렬표 파일을 올려 학생과 사진을 한 번에 등록해요. 등록한 학생이 담임교사의 담당 학생과 사례회의 대상이 돼요."
-      />
-      <Notice title="개발 서버 시연용 기능이에요">
-        이 명단 등록은 개발 서버에서만 동작하는 시연 기능이에요. 시연에는 가상 명단을 써 주세요. 파일은 서버가 읽고, 이 브라우저에는 저장하지 않아요.
-      </Notice>
       {s.saved ? (
         <Notice tone="success" title={`${s.saved.saved.toLocaleString("ko-KR")}명을 등록했어요`}>
-          사진 {s.saved.photos_imported.toLocaleString("ko-KR")}장을 함께 가져왔어요. 사례회의에서 같은 학년·반·번호로 회의를 만들 수 있어요.
+          사진 {s.saved.photos_imported.toLocaleString("ko-KR")}장을 함께 등록했어요. ‘학생 한 명 조회’에서 학년도·학년·반·번호로 확인할 수 있어요.
         </Notice>
       ) : null}
       {s.error ? (
@@ -66,7 +58,7 @@ export function StudentRosterView() {
           <FileCard
             icon={FileSpreadsheet}
             title="명렬표 XLSX"
-            description="셀에 사진이 들어 있고 아래에 ‘번호번 성명’이 적힌 엑셀 · 16 MiB 이하"
+            description="셀에 사진이 들어 있고 아래에 ‘번호번 성명’이 적힌 엑셀"
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             file={s.xlsx}
             error={s.fileErrors.xlsx}
@@ -76,14 +68,14 @@ export function StudentRosterView() {
           <FileCard
             icon={FileText}
             title="학생 명렬 PDF (선택)"
-            description="텍스트형 PDF · XLSX와 함께 올리면 PDF 명단을 기준으로 사진을 이어 줘요 · 16 MiB 이하"
+            description="텍스트형 PDF · XLSX와 함께 올리면 PDF 명단을 기준으로 사진을 이어 줘요"
             accept=".pdf,application/pdf"
             file={s.pdf}
             error={s.fileErrors.pdf}
             disabled={disabled}
             onChange={(f) => s.choose("pdf", f)}
           />
-          <p className="text-xs text-muted">XLSX와 PDF 중 하나만 올려도 돼요. 사진은 XLSX 셀에 삽입된 사진을 가져와요.</p>
+          <p className="text-xs text-muted">XLSX와 PDF는 합해 2 MiB 이하로, 하나만 올려도 돼요. 사진은 XLSX 셀에 삽입된 사진을 가져와요.</p>
           <Button disabled={!s.canPreview} onClick={() => void s.runPreview()}>
             {s.busy === "preview" ? "확인하는 중…" : "미리보기"}
           </Button>
