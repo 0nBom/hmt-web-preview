@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  getManagedSchools, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
+  deleteSchoolAdmin, getManagedSchools, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { ApiError } from "@/lib/api/http";
@@ -173,6 +173,19 @@ export function usePlatformAdmins() {
       }),
     suspend: (userId: string) => mutate(() => suspendSchoolAdmin(schoolId!, userId)),
     resume: (userId: string) => mutate(() => resumeSchoolAdmin(schoolId!, userId)),
+    /** 삭제. 패스키 재확인이 필요해 멈추면 "reauth"(화면의 확인 안내가 보이도록 모달을 닫는다). */
+    remove: async (userId: string): Promise<"ok" | "reauth" | "error"> => {
+      let reauth = false;
+      const ok = await mutate(async () => {
+        try {
+          await deleteSchoolAdmin(schoolId!, userId);
+        } catch (e) {
+          if (e instanceof ApiError && e.code === "FRESH_MFA_REQUIRED") reauth = true;
+          throw e;
+        }
+      });
+      return ok ? "ok" : reauth ? "reauth" : "error";
+    },
     reissueCode: (userId: string, login_id: string, name: string) =>
       mutate(async () => {
         const r = await reissueSchoolAdminCode(schoolId!, userId);

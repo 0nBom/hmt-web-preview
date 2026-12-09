@@ -1,4 +1,4 @@
-import { get, getForFile, patch, post, postForFile, postForm, put } from "./http";
+import { del, get, getForFile, patch, post, postForFile, postForm, put } from "./http";
 import type {
   AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
@@ -49,6 +49,8 @@ export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
 export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>("/api/school-admin/accounts", input);
 const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
 export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
+/** 같은 학교에서 발급한 일반 교직원 계정 삭제. 쓴 기록은 남고 계정은 되살릴 수 없다. */
+export const deleteAccount = (userId: string) => del<unknown>(`/api/school-admin/accounts/${encodeURIComponent(userId)}`);
 export const resumeAccount = (userId: string) => post<AccountStatus>(account(userId, "resume"));
 /** 교사의 앱 기기를 해제한다(세션·미사용 코드도 폐기). 해제 뒤 교사가 새 휴대폰에서 다시 등록해야 한다. */
 export const resetStaffDevice = (userId: string) =>
@@ -88,6 +90,8 @@ export const issueSchoolAdmin = (schoolId: string, input: AccountContact) =>
 const eduAdmin = (schoolId: string, userId: string, action: string) =>
   `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
 export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));
+/** 관할 학교의 학교 관리자 계정 삭제. 최근 120초 안 MFA가 필요하고, 쓴 기록은 남고 계정은 되살릴 수 없다. */
+export const deleteSchoolAdmin = (schoolId: string, userId: string) => del<unknown>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}`);
 export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "resume"));
 export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
   post<AccountCode>(eduAdmin(schoolId, userId, "activation-code"));

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
+  deleteAccount, getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
   provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, suspendAccount,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
@@ -134,6 +134,7 @@ export function useSchoolIam() {
       }),
     deviceReset,
     dismissDeviceReset: useCallback(() => setDeviceReset(null), []),
+    remove: (userId: string) => mutate(() => deleteAccount(userId)),
     resume: (userId: string) => mutate(() => resumeAccount(userId)),
     reissueCode: (a: { user_id: string; login_id: string; name: string | null }) =>
       mutate(async () => {

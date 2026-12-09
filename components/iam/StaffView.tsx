@@ -119,6 +119,9 @@ export function StaffView() {
               onLoadAccess={s.loadAccess}
               onSuspend={s.suspend}
               onResume={s.resume}
+              onDelete={s.remove}
+              onDeleteOpen={s.clearError}
+              deleteError={s.error ? s.error.message : null}
               onReissue={s.reissueCode}
               onResetDevice={s.resetDevice}
               filter={s.filter}

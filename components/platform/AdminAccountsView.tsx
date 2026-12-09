@@ -71,6 +71,9 @@ export function AdminAccountsView() {
               schoolSelected={s.schoolId !== null}
               onSuspend={s.suspend}
               onResume={s.resume}
+              onDelete={s.remove}
+              deleteError={s.needsReauth || !s.error ? null : s.error.message}
+              onDeleteOpen={s.clearError}
               onReissue={(a) => s.reissueCode(a.user_id, a.login_id, a.name ?? "")}
               filter={s.filter}
               truncated={s.truncated}

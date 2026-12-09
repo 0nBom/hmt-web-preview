@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DashboardAccount } from "@/lib/api/types";
 
@@ -13,6 +15,9 @@ export function AccountTable({
   schoolSelected,
   onSuspend,
   onResume,
+  onDelete,
+  deleteError,
+  onDeleteOpen,
   onReissue,
   filter,
   truncated,
@@ -24,11 +29,15 @@ export function AccountTable({
   schoolSelected: boolean;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
+  onDelete: (userId: string) => Promise<"ok" | "reauth" | "error">;
+  deleteError: string | null;
+  onDeleteOpen: () => void;
   onReissue: (account: DashboardAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
 }) {
+  const [deleting, setDeleting] = useState<DashboardAccount | null>(null);
   return (
     <Card className="overflow-hidden">
       <CardHeader title="학교 관리자 계정" aside={schoolSelected ? `${accounts.length}개` : undefined} />
@@ -91,6 +100,9 @@ export function AccountTable({
                             재개
                           </Button>
                         ) : null}
+                        <Button size="sm" disabled={busy} onClick={() => { onDeleteOpen(); setDeleting(a); }} className="!border-danger !text-danger">
+                          삭제
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -100,6 +112,24 @@ export function AccountTable({
           </table>
         </div>
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title="실제로 삭제하실 건가요?"
+        confirmLabel="삭제"
+        busy={busy}
+        error={deleteError}
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          const r = await onDelete(deleting.user_id);
+          if (r !== "error") setDeleting(null);
+        }}
+      >
+        <p>
+          <strong>{deleting?.name ?? deleting?.login_id}</strong> 학교 관리자 계정을 삭제해요. 삭제한 계정은 다시 살릴 수 없어요.
+          이 계정으로 쓴 기록은 그대로 남아요. 삭제 전에 패스키 확인을 한 번 더 요구할 수 있어요.
+        </p>
+      </ConfirmDialog>
     </Card>
   );
 }
