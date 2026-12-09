@@ -31,6 +31,9 @@ export function SchoolRegistryView() {
       ) : null}
       {s.status === "ready" && s.officeCode !== null ? (
         <div className="space-y-4">
+          {s.schools.length === 0 && !s.added ? (
+            <Notice tone="info" title="관할 학교가 아직 없어요">아래에서 학교를 찾아 추가하면 그 학교가 관할 학교가 돼요. 학교를 추가해야 학교 관리자 계정을 발급할 수 있어요.</Notice>
+          ) : null}
           <Card>
             <CardHeader title="NEIS에서 학교 찾기" aside={`교육청 코드 ${s.officeCode}`} />
             <form
