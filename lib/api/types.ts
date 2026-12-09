@@ -142,6 +142,8 @@ export type Convocation = {
   ends_at: string;
   location: string;
   participant_ids: string[];
+  /** 참석자의 이름·직무·담임 반. 요청에는 participant_ids만 보낸다. */
+  participants: MeetingParticipant[];
   updated_at: string;
 };
 export type ConvocationInput = {
@@ -162,7 +164,17 @@ export type ConvocationNotice = {
   location: string;
   recipient_count: number;
 };
-export type ParticipantCandidatePage = { candidates: { user_id: string }[]; next_cursor: string | null };
+/** 회의 참석자(후보와 소집 내역이 같은 모양). 이름이 없으면 display_name이 "학교 관리자" 또는 "교직원"이다. */
+export type MeetingParticipant = {
+  user_id: string;
+  name: string | null;
+  display_name: string;
+  duty_codes: string[];
+  grade: number | null;
+  class_no: number | null;
+  is_school_admin: boolean;
+};
+export type ParticipantCandidatePage = { candidates: MeetingParticipant[]; next_cursor: string | null };
 
 export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
 export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };

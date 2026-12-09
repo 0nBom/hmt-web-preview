@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useConvocation, useMeeting } from "@/hooks/useMeetings";
 import { toast } from "@/lib/ui/toast";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { useStaffNames } from "@/hooks/useStaffNames";
+import { participantLabel } from "@/lib/support/participants";
 import type { Meeting, SupportLevel } from "@/lib/api/types";
 import { longDate } from "@/lib/support/derive";
 import {
@@ -48,7 +48,6 @@ const levelOf = (need: boolean, stage: Stage | null): SupportLevel => (need ? (s
 
 function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeting }) {
   const paths = useSupportPaths();
-  const nameOf = useStaffNames();
   const conv = useConvocation(meeting.id);
   const done = meeting.state === "FINALIZED";
 
@@ -119,7 +118,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   };
 
   const c = conv.convocation;
-  const who = c && c.participant_ids.length ? ` · 참석 ${c.participant_ids.map(nameOf).join(", ")}` : "";
+  const who = c && c.participant_ids.length ? ` · 참석 ${(c.participants ?? []).map(participantLabel).join(", ") || `${c.participant_ids.length}명`}` : "";
   const sub = c ? `${longDate(c.starts_at)} · ${c.location}${who}` : "아직 일정이 없어요. 회의자료 화면에서 일시·장소·참석자를 정할 수 있어요.";
   const live = !done && c?.state === "SCHEDULED" && elapsed !== null;
 

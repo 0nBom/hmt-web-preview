@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useMeetingList } from "@/hooks/useMeetings";
-import { useStaffNames } from "@/hooks/useStaffNames";
+import { participantLabel } from "@/lib/support/participants";
 import type { Convocation, MeetingSummary } from "@/lib/api/types";
 import { SUPPORT_LEVEL_LABEL, whenLabel } from "@/lib/support/derive";
 import { useSupportPaths } from "./useSupportPaths";
@@ -21,7 +21,6 @@ const linkButton =
 export function MeetingsView() {
   const paths = useSupportPaths();
   const s = useMeetingList();
-  const nameOf = useStaffNames();
   const [tab, setTab] = useState<Tab>("upcoming");
   const [query, setQuery] = useState("");
 
@@ -40,7 +39,8 @@ export function MeetingsView() {
   const attendees = (c: Convocation | null | undefined) => {
     if (c === undefined) return "…";
     if (!c || c.participant_ids.length === 0) return "-";
-    const names = c.participant_ids.map(nameOf);
+    const names = (c.participants ?? []).map(participantLabel);
+    if (names.length === 0) return `${c.participant_ids.length}명`;
     return names.length > 4 ? `${names.slice(0, 4).join(", ")} 외 ${names.length - 4}명` : names.join(", ");
   };
 

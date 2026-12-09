@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useConvocation, useParticipantCandidates } from "@/hooks/useMeetings";
-import { useStaffNames } from "@/hooks/useStaffNames";
+import { participantLabel } from "@/lib/support/participants";
 import type { Convocation } from "@/lib/api/types";
 import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -37,14 +37,15 @@ export function ConvocationCard({ id, startHref, startLabel, middle }: { id: str
 function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; middle?: ReactNode }) {
   const current = c.convocation;
   const candidates = useParticipantCandidates();
-  const nameOf = useStaffNames();
   const [startsAt, setStartsAt] = useState(current ? toLocalInput(current.starts_at) : "");
   const [location, setLocation] = useState(current?.location ?? "");
   const [minutes, setMinutes] = useState(() => (current ? Math.max(5, Math.round((Date.parse(current.ends_at) - Date.parse(current.starts_at)) / 60000)) : 60));
   const [picked, setPicked] = useState<string[]>(current?.participant_ids ?? []);
   const [touched, setTouched] = useState(false);
 
-  const people = [...new Set([...picked, ...candidates.ids])];
+  // 후보 목록을 먼저 쓰고, 후보에서 빠졌지만 이미 소집된 참석자는 소집 내역의 정보로 채운다.
+  const known = new Map([...(current?.participants ?? []), ...candidates.people].map((p) => [p.user_id, p]));
+  const people = [...new Set([...picked, ...candidates.people.map((p) => p.user_id)])];
   const startIso = fromLocalInput(startsAt);
   const errors = {
     startsAt: startIso ? undefined : "일시를 골라 주세요.",
@@ -105,7 +106,7 @@ function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useCo
                       on ? "border-2 border-brand bg-brand-soft" : "border-line bg-surface hover:bg-canvas"
                     }`}
                   >
-                    {nameOf(p)}
+                    {known.has(p) ? participantLabel(known.get(p)!) : "교직원"}
                   </button>
                 );
               })}

@@ -11,6 +11,7 @@ import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
   Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingEdit, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
+  MeetingParticipant,
   ParticipantCandidatePage,
 } from "@/lib/api/types";
 
@@ -194,22 +195,22 @@ export function useConvocation(id: string) {
 
 /** 회의에 부를 수 있는 교직원(같은 학교에서 회의 열람 권한이 있는 활성 계정). 100명씩 이어서 읽는다. */
 export function useParticipantCandidates() {
-  const [ids, setIds] = useState<string[]>([]);
+  const [people, setPeople] = useState<MeetingParticipant[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   useEffect(() => {
     let alive = true;
     const t = setTimeout(async () => {
       try {
-        const all: string[] = [];
+        const all: MeetingParticipant[] = [];
         let after: string | null = null;
         for (let i = 0; i < 10; i += 1) {
           const page: ParticipantCandidatePage = await getParticipantCandidates(after);
-          all.push(...page.candidates.map((c) => c.user_id));
+          all.push(...page.candidates);
           if (!page.next_cursor || page.next_cursor === after) break;
           after = page.next_cursor;
         }
         if (!alive) return;
-        setIds([...new Set(all)]);
+        setPeople([...new Map(all.map((p) => [p.user_id, p])).values()]);
         setStatus("ready");
       } catch {
         if (alive) setStatus("error");
@@ -220,7 +221,7 @@ export function useParticipantCandidates() {
       clearTimeout(t);
     };
   }, []);
-  return { ids, status };
+  return { people, status };
 }
 
 /**
