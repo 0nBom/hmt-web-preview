@@ -8,8 +8,7 @@ import type { StudentSummary } from "@/lib/api/types";
 import { StudentPhoto } from "./StudentPhoto";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
-/** `canViewRecords`가 false면(학교 관리자) 관찰 기록 열람 열을 보이지 않는다. */
-export function StudentTable({ students, canViewRecords }: { students: StudentSummary[]; canViewRecords: boolean }) {
+export function StudentTable({ students }: { students: StudentSummary[] }) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -51,7 +50,7 @@ export function StudentTable({ students, canViewRecords }: { students: StudentSu
               <th scope="col" className="px-4 py-3 text-left">이름</th>
               <th scope="col" className="px-4 py-3 text-left">학년·반·번호</th>
               <th scope="col" className="px-4 py-3 text-left">참조 번호</th>
-              {canViewRecords ? <th scope="col" className="px-4 py-3 text-right">관찰 기록</th> : null}
+              <th scope="col" className="px-4 py-3 text-right">관찰 기록</th>
             </tr>
           </thead>
           <tbody>
@@ -65,11 +64,9 @@ export function StudentTable({ students, canViewRecords }: { students: StudentSu
                 </th>
                 <td className="px-4 py-3 text-ink-2">{s.grade ? `${s.grade}학년 ${s.class_no}반 ${s.student_no}번` : "-"}</td>
                 <td className="px-4 py-3 font-mono text-xs text-ink-2">{s.reference}</td>
-                {canViewRecords ? (
-                  <td className="px-4 py-2.5 text-right">
-                    <Link href={`/students/${encodeURIComponent(s.id)}/observations`} aria-label={`${s.display_name} 관찰 기록 보기`} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-semibold text-brand-dark hover:bg-brand-row focus-visible:outline-2 focus-visible:outline-brand">기록 보기</Link>
-                  </td>
-                ) : null}
+                <td className="px-4 py-2.5 text-right">
+                  <Link href={`/students/${encodeURIComponent(s.id)}/observations`} aria-label={`${s.display_name} 관찰 기록 보기`} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-semibold text-brand-dark hover:bg-brand-row focus-visible:outline-2 focus-visible:outline-brand">기록 보기</Link>
+                </td>
               </tr>
             ))}
           </tbody>
