@@ -1,7 +1,7 @@
 /** 클라우드 OpenAPI 스키마(필요한 것만). 필드 이름은 명세와 같다. */
 
 export type AccountState = "PENDING" | "ACTIVE" | "SUSPENDED" | "PENDING_APPROVAL" | "REJECTED";
-export type DutyCode = "HOMEROOM" | "COUNSELOR" | "OTHER_STAFF" | "SCHOOL_VIOLENCE" | "CHILD_ABUSE";
+export type DutyCode = "HOMEROOM" | "COUNSELOR" | "OTHER_STAFF" | "SCHOOL_VIOLENCE" | "CHILD_ABUSE" | "HEAD_TEACHER";
 
 /** 학년·반·번호는 현재 학년도에 유효한 학적이 없으면 null이다. */
 export type StudentSummary = {
