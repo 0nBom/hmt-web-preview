@@ -1,6 +1,7 @@
 import { getManagedSchools, getMyStaffAccess } from "./endpoints";
 import { needsSession } from "./errors";
 import { ApiError, get } from "./http";
+import { resetMySchool } from "./mySchool";
 import type { SchoolRole, StaffAccess, StudentRecordScope } from "./types";
 
 /**
@@ -74,4 +75,5 @@ export function loadAccess(): Promise<Access> {
 
 export const resetAccess = () => {
   cached = null;
+  resetMySchool();
 };

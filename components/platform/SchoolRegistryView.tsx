@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { useSchoolRegistry } from "@/hooks/useSchoolRegistry";
 import type { NeisSchool } from "@/lib/api/types";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -84,7 +85,7 @@ export function SchoolRegistryView() {
               <p className="px-4 pb-5 text-sm text-muted">아직 등록된 학교가 없어요. 위에서 학교를 찾아 추가해 주세요.</p>
             ) : (
               <ul className="divide-y divide-line-soft">
-                {s.schools.map((sc) => <li key={sc.school_id} className="px-4 py-2.5 text-sm text-ink">{sc.name}</li>)}
+                {s.schools.map((sc) => <li key={sc.school_id} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink"><SchoolEmblem schoolId={sc.school_id} size={28} />{sc.name}</li>)}
               </ul>
             )}
           </Card>

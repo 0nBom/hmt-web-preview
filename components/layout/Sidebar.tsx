@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
+import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
+import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
 import { LogoutButton } from "./LogoutButton";
 
 type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
@@ -67,6 +69,7 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
   const [access, setAccess] = useState<Access | null>(null);
 
   const [tries, setTries] = useState(0);
+  const [school, setSchool] = useState<MySchool | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -80,6 +83,18 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
       alive = false;
     };
   }, [tries]);
+
+  // 학교 계정이면 교표(와 학교 관리자는 학교 이름)를 보여 준다. 교육청 담당은 학교가 없어서 건너뛴다.
+  const hasSchool = access !== null && access.role !== null;
+  const isSchoolAdmin = access?.schoolAdmin === true;
+  useEffect(() => {
+    if (!hasSchool) return;
+    let alive = true;
+    loadMySchool(isSchoolAdmin).then((r) => alive && setSchool(r));
+    return () => {
+      alive = false;
+    };
+  }, [hasSchool, isSchoolAdmin]);
 
   // 확인된 권한의 메뉴만 보인다. 기기 등록 전(권한을 알 수 없음)에만 모든 메뉴를 보여 준다.
   const matched = access ? GROUPS.filter((g) => g.visible(access)) : [];
@@ -114,7 +129,14 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
         />
       </div>
 
-      <nav aria-label="주 메뉴" className="mt-[18px] flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      {hasSchool && school ? (
+        <div className="mx-[6px] mt-3 flex items-center gap-2.5 rounded-[10px] bg-canvas px-2.5 py-2">
+          <SchoolEmblem schoolId={school.school_id} size={32} />
+          <span className="min-w-0 truncate text-[13px] font-semibold text-ink">{school.name ?? "우리 학교"}</span>
+        </div>
+      ) : null}
+
+      <nav aria-label="주 메뉴" className="mt-[14px] flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         {access === null ? (
           <p role="status" className="px-3 text-xs text-muted">메뉴를 불러오는 중…</p>
         ) : null}
