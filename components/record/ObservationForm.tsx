@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
-import { Notice } from "@/components/ui/Notice";
 import type { DescribedError } from "@/lib/api/errors";
 import type { ObservationForm as FormSpec, ObservationIntensity, ObservationPlace } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 export type Draft = { items: string[]; strengths: string[]; intensity: ObservationIntensity | null; place: ObservationPlace | null; memo: string };
 export const EMPTY_DRAFT: Draft = { items: [], strengths: [], intensity: null, place: null, memo: "" };
@@ -123,7 +123,7 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
           <input value={draft.memo} maxLength={LIMITS.memo} onChange={(e) => onChange({ ...draft, memo: e.target.value })} placeholder="한 줄로 적어도 돼요" className="mt-2 h-11 w-full rounded-xl border border-app-line bg-surface px-3 text-sm font-normal text-app-ink outline-none focus-visible:outline-2 focus-visible:outline-app-primary" />
         </label>
 
-        {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
+        <ToastOnChange tone="error" value={error} />
         {total > 0 || draft.memo ? (
           <button type="button" onClick={() => onChange(EMPTY_DRAFT)} className="text-xs font-semibold text-app-ink-3 underline">작성 중인 내용 지우기</button>
         ) : null}

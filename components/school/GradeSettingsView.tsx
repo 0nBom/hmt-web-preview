@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useGradeSettings } from "@/hooks/useGradeSettings";
 import type { SchoolGradeSetting } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 /** 자주 쓰는 체육복 색(앱 기본: 1 파랑·2 초록·3 연두). */
@@ -26,7 +27,7 @@ export function GradeSettingsView() {
       ) : null}
       {s.status === "ready" ? (
         <div className="space-y-3">
-          {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+          <ToastOnChange tone="error" value={s.error} />
           <Card>
             <CardHeader title="학년별 색" aside="색은 #RRGGBB 형식이에요" />
             <ul className="divide-y divide-line-soft">

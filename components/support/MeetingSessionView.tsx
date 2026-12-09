@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useConvocation, useMeeting } from "@/hooks/useMeetings";
+import { toast } from "@/lib/ui/toast";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import type { Meeting, SupportLevel } from "@/lib/api/types";
@@ -61,7 +62,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const [decision, setDecision] = useState<Decision>(() => parsePlan(meeting.support_plan));
   const [notes, setNotes] = useState(meeting.notes);
   const [problem, setProblem] = useState<string | null>(null);
-  const [tempSaved, setTempSaved] = useState(false);
   const [referralBusy, setReferralBusy] = useState(false);
   // 서버에 저장하지 않은 수정이 있으면 새로고침·탭 닫기 전에 경고한다.
   const [dirty, setDirty] = useState(false);
@@ -88,7 +88,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
     setDecision((d) => ({ ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const edited = (fn: () => void) => () => {
     setDirty(true);
-    setTempSaved(false);
     setProblem(null);
     fn();
   };
@@ -98,10 +97,9 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
   const saveDecision = () => s.edit({ notes, conclusion, support_plan: buildPlan(), support_level: need === false ? "MONITOR" : stage && need ? stage : null });
   const temporarySave = async () => {
-    setTempSaved(false);
     if (await saveDecision()) {
-      setTempSaved(true);
       setDirty(false);
+      toast.success("임시 저장했어요", "결정 기록을 서버에 저장했어요. 회의는 아직 확정되지 않았어요.");
     }
   };
 
@@ -299,7 +297,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
           </Card>
 
           {problem ? <Notice tone="error" title="확인해 주세요">{problem}</Notice> : null}
-          {tempSaved && !s.actionError ? <Notice tone="success" title="임시 저장했어요">결정 기록을 서버에 저장했어요. 회의는 아직 확정되지 않았어요.</Notice> : null}
 
           {!done ? (
             <>

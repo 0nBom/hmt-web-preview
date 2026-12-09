@@ -3,6 +3,7 @@
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -47,16 +48,12 @@ export function StudentRosterView() {
       <Notice title="개발 서버 시연용 기능이에요">
         이 명단 등록은 개발 서버에서만 동작하는 시연 기능이에요. 시연에는 가상 명단을 써 주세요. 파일은 서버가 읽고, 이 브라우저에는 저장하지 않아요.
       </Notice>
-      {s.saved ? (
-        <Notice tone="success" title={`${s.saved.saved.toLocaleString("ko-KR")}명을 등록했어요`}>
-          사진 {s.saved.photos_imported.toLocaleString("ko-KR")}장을 함께 가져왔어요. 사례회의에서 같은 학년·반·번호로 회의를 만들 수 있어요.
-        </Notice>
-      ) : null}
-      {s.error ? (
-        <Notice tone="error" title={s.error.title}>
-          {s.error.message}
-        </Notice>
-      ) : null}
+      <ToastOnChange
+        tone="success"
+        value={s.saved}
+        format={(r) => ({ title: `${r.saved.toLocaleString("ko-KR")}명을 등록했어요`, message: `사진 ${r.photos_imported.toLocaleString("ko-KR")}장을 함께 가져왔어요. 사례회의에서 같은 학년·반·번호로 회의를 만들 수 있어요.` })}
+      />
+      <ToastOnChange tone="error" value={s.error} />
 
       <Card>
         <CardHeader title="명렬표 파일" />

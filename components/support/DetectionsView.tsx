@@ -17,6 +17,7 @@ import { MonthlyDetections } from "./MonthlyDetections";
 import { StudentPanel } from "./StudentPanel";
 import { maskName } from "@/lib/support/mask";
 import { useSupportPaths } from "./useSupportPaths";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const selectClass =
   "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
@@ -97,7 +98,7 @@ export function DetectionsView() {
       {s.status === "loading" ? (
         <p role="status" className="py-16 text-center text-sm text-muted">감지 학생을 불러오는 중이에요…</p>
       ) : null}
-      {s.startError ? <Notice tone="error" title={s.startError.title}>{s.startError.message}</Notice> : null}
+      <ToastOnChange tone="error" value={s.startError} />
 
       {ready ? (
         <>

@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/Notice";
 import { useMyObservations } from "@/hooks/useMyObservations";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudents } from "@/hooks/useStudents";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 /** 내가 쓴 관찰 기록 히스토리. 학생 이름은 기록할 수 있는 학생 목록에서 찾고, 없으면 이름 없이 보인다. */
 export function MyHistoryView() {
@@ -38,7 +39,7 @@ export function MyHistoryView() {
         ) : (
           <>
             <ul className="space-y-3">{s.rows.map((r) => <RecordCard key={r.id} record={r} l={l} student={names.get(r.student_id)} />)}</ul>
-            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            <ToastOnChange tone="error" value={s.error} />
             {s.hasMore ? <Button disabled={s.loadingMore} onClick={() => void s.more()}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
           </>
         )

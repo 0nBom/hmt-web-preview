@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Notice } from "@/components/ui/Notice";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { SuggestLoginId } from "@/components/ui/SuggestLoginId";
 import { TextField } from "@/components/ui/TextField";
@@ -11,6 +10,7 @@ import { suggestSchoolAdminLoginId } from "@/lib/api/endpoints";
 import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/api/errors";
 import type { AccountContact, School } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 
 /** 관할 학교를 고르고 학교 관리자 계정(아이디·이름·이메일·연락처)을 발급한다. */
@@ -78,7 +78,7 @@ export function IssueForm({
         <TextField id="admin-email" label="이메일" type="email" autoComplete="off" maxLength={120} {...field("email")} />
         <TextField id="admin-phone" label="연락처" type="tel" autoComplete="off" maxLength={13} placeholder="01012345678" inputMode="numeric" {...field("phone")} />
 
-        {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
+        <ToastOnChange tone="error" value={error} />
 
         <Button type="submit" variant="primary" className="w-full" disabled={!schoolId || busy || loading}>
           {busy ? "발급하는 중…" : "계정 발급"}

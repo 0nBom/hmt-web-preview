@@ -13,6 +13,7 @@ import { downloadStaffImportSample } from "@/lib/api/endpoints";
 import { describeError } from "@/lib/school/errors";
 import { expiresText } from "@/lib/api/labels";
 import { STAFF_BATCH_MAX } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const SAMPLE_NAME = "교직원_발급_양식.xlsx";
 
@@ -183,7 +184,7 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
 
         <div className="space-y-3 border-t border-line-soft px-[18px] py-4">
           {b.tooMany ? <Notice tone="warn">한 번에 {STAFF_BATCH_MAX}명까지만 발급할 수 있어요. 일부를 해제해 주세요.</Notice> : null}
-          {b.error ? <Notice tone="error" title={b.error.title}>{b.error.message}</Notice> : null}
+          <ToastOnChange tone="error" value={b.error} />
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" disabled={b.busy !== null || b.selected.length === 0 || b.tooMany} onClick={b.issue}>
               {b.busy === "issue" ? "발급하는 중…" : `${b.selected.length}명 발급`}
@@ -228,7 +229,7 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
           disabled={b.busy !== null}
           onChange={b.choose}
         />
-        {b.error ? <Notice tone="error" title={b.error.title}>{b.error.message}</Notice> : null}
+        <ToastOnChange tone="error" value={b.error} />
         <div className="flex items-center gap-2">
           <Button type="submit" variant="primary" disabled={!b.file || !!b.fileError || b.busy !== null}>
             {b.busy === "preview" ? "읽는 중…" : "목록 뽑기"}

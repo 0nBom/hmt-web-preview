@@ -12,6 +12,9 @@ import type {
 } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
 import type { IssuedStaff, SchoolContext, StaffAccount } from "@/lib/school/types";
+import { toast } from "@/lib/ui/toast";
+
+const BATCH_DONE = { suspend: "정지", resume: "재개", delete: "삭제" } as const;
 
 type Status = "loading" | "ready" | "error";
 
@@ -80,13 +83,14 @@ export function useSchoolIam() {
 
   /** 변경을 한 번에 하나씩 실행한다. 성공하면 서버 목록을 다시 받는다. */
   const mutate = useCallback(
-    async (action: () => Promise<unknown>): Promise<boolean> => {
+    async (action: () => Promise<unknown>, done?: { title: string; message?: string }): Promise<boolean> => {
       if (busy) return false;
       setBusy(true);
       setError(null);
       try {
         await action();
         await load(false);
+        if (done) toast.success(done.title, done.message);
         return true;
       } catch (e) {
         setError(describeError(e));
@@ -130,12 +134,15 @@ export function useSchoolIam() {
         const r = await provisionStaff({ account: input });
         setIssued({ login_id: r.login_id, name: input.name, activation_code: r.activation_code, expires_in: r.expires_in });
       }),
-    suspend: (userId: string) => mutate(() => suspendAccount(userId)),
+    suspend: (userId: string) => mutate(() => suspendAccount(userId), { title: "계정을 정지했어요" }),
     /** 휴대폰을 바꾼 교사의 기기를 해제한다. 성공하면 안내용으로 계정을 기억한다. */
     resetDevice: (a: { user_id: string; login_id: string; name: string | null }) =>
       mutate(async () => {
         await resetStaffDevice(a.user_id);
         setDeviceReset({ login_id: a.login_id, name: a.name ?? "" });
+      }, {
+        title: "기기를 해제했어요",
+        message: `${a.name || a.login_id} 선생님의 로그인이 풀렸어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요. 등록 코드가 필요하면 '코드 재발급'을 쓰세요.`,
       }),
     deviceReset,
     dismissDeviceReset: useCallback(() => setDeviceReset(null), []),
@@ -161,9 +168,11 @@ export function useSchoolIam() {
           }
         }
         setBatchOutcome({ action, ok, failed });
+        // 실패가 있으면 화면의 결과 목록이 이유를 보여 주고, 전부 성공했을 때만 토스트로 알린다.
+        if (failed.length === 0) toast.success(`${BATCH_DONE[action]} ${ok}개를 처리했어요`);
       }),
-    remove: (userId: string) => mutate(() => deleteAccount(userId)),
-    resume: (userId: string) => mutate(() => resumeAccount(userId)),
+    remove: (userId: string) => mutate(() => deleteAccount(userId), { title: "계정을 삭제했어요" }),
+    resume: (userId: string) => mutate(() => resumeAccount(userId), { title: "계정을 재개했어요" }),
     reissueCode: (a: { user_id: string; login_id: string; name: string | null }) =>
       mutate(async () => {
         const r = await reissueActivationCode(a.user_id);

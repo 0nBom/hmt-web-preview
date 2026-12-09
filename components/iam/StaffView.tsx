@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { useSchoolIam, type BatchOutcome } from "@/hooks/useSchoolIam";
 import type { StaffAccount } from "@/lib/school/types";
 import { SchoolBadge } from "./SchoolBadge";
@@ -131,16 +132,8 @@ export function StaffView() {
                 onClose={s.dismissIssued}
               />
             ) : null}
-            {s.batchOutcome ? <BatchOutcomeNotice outcome={s.batchOutcome} staff={s.staff} onClose={s.dismissBatchOutcome} /> : null}
-            {mode === "bulk" && s.error ? (
-              <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-            ) : null}
-            {s.deviceReset ? (
-              <Notice tone="success" title="기기를 해제했어요">
-                {`${s.deviceReset.name || s.deviceReset.login_id} 선생님의 로그인이 풀렸어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요. 등록 코드가 필요하면 '코드 재발급'을 쓰세요.`}
-                <button type="button" onClick={s.dismissDeviceReset} className="ml-2 font-semibold underline">닫기</button>
-              </Notice>
-            ) : null}
+            {s.batchOutcome && (s.batchOutcome.failed.length > 0 || s.error) ? <BatchOutcomeNotice outcome={s.batchOutcome} staff={s.staff} onClose={s.dismissBatchOutcome} /> : null}
+            {mode === "bulk" ? <ToastOnChange tone="error" value={s.error} /> : null}
             <StaffTable
               staff={s.staff}
               busy={s.busy}

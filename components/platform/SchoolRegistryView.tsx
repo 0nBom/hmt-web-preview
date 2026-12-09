@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -54,7 +55,7 @@ export function SchoolRegistryView() {
               <Button size="sm" className="mt-2" disabled={s.reauthBusy || s.adding !== null} onClick={() => void s.confirmReauth()}>패스키로 확인하고 이어서 하기</Button>
             </Notice>
           ) : s.error ? (
-            <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
+            <ToastOnChange tone="error" value={s.error} />
           ) : null}
 
           {s.added ? (

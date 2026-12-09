@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -67,9 +68,7 @@ export function AdminAccountsView() {
                 </Button>
               </Notice>
             ) : null}
-            {s.schoolId && s.issued && s.error ? (
-              <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-            ) : null}
+            {s.schoolId && s.issued ? <ToastOnChange tone="error" value={s.error} /> : null}
             <AccountTable
               accounts={s.accounts}
               loading={s.accountsLoading}

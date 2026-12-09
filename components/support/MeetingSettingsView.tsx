@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { TextField } from "@/components/ui/TextField";
 import { useMeetingSettings } from "@/hooks/useMeetingSettings";
 import type { MeetingPolicy } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** 2월 29일과 없는 날짜는 서버가 거부한다. 같은 규칙으로 먼저 알려 준다. */
@@ -31,7 +32,7 @@ export function MeetingSettingsView() {
       ) : null}
       {s.status === "ready" && s.policy ? (
         <>
-          {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+          <ToastOnChange tone="error" value={s.error} />
           <PolicyCard key={s.policy.version} policy={s.policy} busy={s.busy} saved={s.savedKey === "policy"} onSave={s.savePolicy} />
         </>
       ) : null}

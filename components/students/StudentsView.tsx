@@ -14,6 +14,7 @@ import { deleteStudent } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { STUDENT_LIST_LIMIT } from "@/lib/api/types";
 import { StudentTable } from "./StudentTable";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 export function StudentsView() {
   const s = useStudents();
@@ -85,7 +86,7 @@ export function StudentsView() {
       ) : null}
 
       {dialog}
-      {removeError ? <Notice tone="error" title={removeError.title}>{removeError.message}</Notice> : null}
+      <ToastOnChange tone="error" value={removeError} />
       {ready ? (
         <>
           <Notice>

@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Notice } from "@/components/ui/Notice";
 import { SuggestLoginId } from "@/components/ui/SuggestLoginId";
 import { TextField } from "@/components/ui/TextField";
 import { suggestStaffLoginId } from "@/lib/api/endpoints";
 import type { AccountIssueRequest, Duty, DutyCode } from "@/lib/api/types";
 import { normalizePhone, validateContact } from "@/lib/api/validate";
 import type { DescribedError } from "@/lib/school/errors";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const EMPTY = { login_id: "", name: "", email: "", phone: "" };
 
@@ -139,7 +139,7 @@ export function StaffIssueForm({
             </fieldset>
           ) : null}
 
-          {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
+          <ToastOnChange tone="error" value={error} />
 
           <Button type="submit" variant="primary" className="w-full" disabled={busy}>
             {busy ? "발급하는 중…" : "계정 발급"}

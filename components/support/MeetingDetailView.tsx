@@ -14,6 +14,7 @@ import { SUPPORT_LEVEL_LABEL, longDate } from "@/lib/support/derive";
 import { ConvocationCard } from "./ConvocationCard";
 import { MaterialTree } from "./MaterialTree";
 import { useSupportPaths } from "./useSupportPaths";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const AGENDA = [
   "지원 대상 여부: 관찰된 행동의 맥락 확인 (담임·상담교사 의견)",
@@ -74,7 +75,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
           ) : null}
         </div>
       </div>
-      {s.actionError ? <Notice tone="error" title={s.actionError.title}>{s.actionError.message}</Notice> : null}
+      <ToastOnChange tone="error" value={s.actionError} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_333px] print:block">
         <Card className="px-8 py-7 print:border-0 print:p-0 print:shadow-none">

@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { getCandidateCriteria, saveCandidateCriteria } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { MeetingCandidateCriteria } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const box =
   "h-10 rounded-lg border border-line bg-surface text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
@@ -95,7 +96,7 @@ function CriteriaForm({ initial, onSaved }: { initial: MeetingCandidateCriteria;
       </label>
       <p className="text-xs leading-[18px] text-muted">바꾼 기준은 다음 기록부터 반영돼요. 이미 올라온 후보는 그대로예요.</p>
       {touchedInvalid(invalid, dirty)}
-      {error ? <Notice tone="error" title={error.title}>{error.message}</Notice> : null}
+      <ToastOnChange tone="error" value={error} />
       <div className="flex items-center gap-3">
         <Button type="submit" variant="primary" disabled={busy || !dirty || invalid !== null}>{busy ? "저장하는 중…" : "기준 저장"}</Button>
         {done && !dirty ? <span role="status" className="text-xs text-brand-dark">저장했어요.</span> : null}

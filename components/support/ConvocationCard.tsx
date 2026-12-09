@@ -9,6 +9,7 @@ import { useConvocation, useParticipantCandidates } from "@/hooks/useMeetings";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import type { Convocation } from "@/lib/api/types";
 import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const DURATIONS = [30, 60, 90, 120];
 const field =
@@ -124,12 +125,15 @@ function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useCo
       {current && !cancelled ? (
         <Button className="w-full" disabled={c.busy} onClick={() => void c.cancel()}>소집 취소</Button>
       ) : null}
-      {c.actionError ? <Notice tone="error" title={c.actionError.title}>{c.actionError.message}</Notice> : null}
-      {c.notice ? (
-        <Notice tone="success" title={c.notice.kind === "CANCELLED" ? "소집을 취소했어요" : c.notice.kind === "UPDATED" ? "변경 알림을 보냈어요" : "회의 알림을 보냈어요"}>
-          참석자 {c.notice.recipient_count}명에게 {c.notice.kind === "CANCELLED" ? "취소 안내가" : "알림이"} 갔어요.
-        </Notice>
-      ) : null}
+      <ToastOnChange tone="error" value={c.actionError} />
+      <ToastOnChange
+        tone="success"
+        value={c.notice}
+        format={(n) => ({
+          title: n.kind === "CANCELLED" ? "소집을 취소했어요" : n.kind === "UPDATED" ? "변경 알림을 보냈어요" : "회의 알림을 보냈어요",
+          message: `참석자 ${n.recipient_count}명에게 ${n.kind === "CANCELLED" ? "취소 안내가" : "알림이"} 갔어요.`,
+        })}
+      />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useAppHandoff } from "@/hooks/useAppHandoff";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 /** 앱 열기용 HTTPS 링크 도메인(환경별). 없으면 현재 주소로 만들어 테스트만 할 수 있다. */
 const CONFIGURED_ORIGIN = process.env.NEXT_PUBLIC_APP_LINK_ORIGIN?.replace(/\/$/, "");
@@ -78,7 +79,7 @@ export function AppConnectView() {
         )}
       </Card>
 
-      {h.error ? <Notice tone="error" title={h.error.title}>{h.error.message}</Notice> : null}
+      <ToastOnChange tone="error" value={h.error} />
 
       <p className="text-xs leading-[19px] text-muted">
         이미 다른 휴대폰이 등록돼 있으면 연결할 수 없어요. 휴대폰을 바꿨다면 학교 관리자에게 기기 초기화를 요청해 주세요.

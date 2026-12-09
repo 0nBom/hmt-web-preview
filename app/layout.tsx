@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { ReauthModal } from "@/components/auth/ReauthModal";
+import { Toaster } from "@/components/ui/Toaster";
 
 const plex = IBM_Plex_Sans_KR({
   variable: "--font-plex",
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <ReauthModal />
+        <Toaster />
       </body>
     </html>
   );

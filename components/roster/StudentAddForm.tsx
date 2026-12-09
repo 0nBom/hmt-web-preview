@@ -2,9 +2,9 @@
 
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
 import { useStudentAdd } from "@/hooks/useStudentAdd";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 /** 명렬표 파일 없이 학생 한 명을 직접 입력하고 사진과 함께 등록하는 폼. */
 export function StudentAddForm() {
@@ -20,12 +20,12 @@ export function StudentAddForm() {
           void s.submit();
         }}
       >
-        {s.added ? (
-          <Notice tone="success" title="학생을 등록했어요">
-            {`${s.added.grade}학년 ${s.added.class_no}반 ${s.added.student_no}번 ${s.added.name}${s.added.photo ? " · 사진 포함" : " · 사진 없음"}. 이어서 다음 학생을 입력할 수 있어요.`}
-          </Notice>
-        ) : null}
-        {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+        <ToastOnChange
+          tone="success"
+          value={s.added}
+          format={(a) => ({ title: "학생을 등록했어요", message: `${a.grade}학년 ${a.class_no}반 ${a.student_no}번 ${a.name}${a.photo ? " · 사진 포함" : " · 사진 없음"}. 이어서 다음 학생을 입력할 수 있어요.` })}
+        />
+        <ToastOnChange tone="error" value={s.error} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <TextField id="add-year" label="학년도" inputMode="numeric" maxLength={4} placeholder="2026" value={v.year} error={s.errors.year} disabled={s.busy} onChange={(e) => s.set("year", e.target.value)} />
           <TextField id="add-grade" label="학년" inputMode="numeric" maxLength={1} placeholder="1" value={v.grade} error={s.errors.grade} disabled={s.busy} onChange={(e) => s.set("grade", e.target.value)} />

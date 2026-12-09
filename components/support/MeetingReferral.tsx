@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Notice } from "@/components/ui/Notice";
+import { toast } from "@/lib/ui/toast";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { downloadReferral, fetchReferralForm, submitReferral, type ReferralPrefill } from "@/lib/api/referrals";
@@ -60,6 +61,7 @@ function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, 
   }, [id, attempt]);
 
   function clearSent() {
+    toast.success("의뢰서를 전송했어요", "관할 교육청에 접수됐어요. 이 회의에서는 다시 전송할 수 없어요.");
     setSubmitted(true);
     setValue(emptyReferral());
     setPrefill(null);

@@ -9,6 +9,7 @@ import { Notice } from "@/components/ui/Notice";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudentObservations } from "@/hooks/useStudentObservations";
 import type { ObservationForm, ObservationRecord } from "@/lib/api/types";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const dateTime = (iso: string) => {
   const d = new Date(iso);
@@ -53,7 +54,7 @@ export function StudentObservationsView({ studentId }: { studentId: string }) {
         ) : (
           <>
             <ul className="space-y-3">{s.rows.map((r) => <RecordCard key={r.id} record={r} l={l} />)}</ul>
-            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            <ToastOnChange tone="error" value={s.error} />
             {s.hasMore ? <Button disabled={s.loadingMore} onClick={() => void s.more()}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
           </>
         )

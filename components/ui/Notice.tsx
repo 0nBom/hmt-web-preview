@@ -1,8 +1,8 @@
 import { CircleAlert, CircleCheck, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 
-type Tone = "info" | "success" | "warn" | "error" | "dark";
+export type NoticeTone = "info" | "success" | "warn" | "error" | "dark";
 
-const TONE: Record<Tone, string> = {
+export const NOTICE_TONE: Record<NoticeTone, string> = {
   info: "bg-info-soft text-info-ink",
   success: "bg-brand-soft text-brand-dark",
   warn: "bg-warn-soft text-warn-ink",
@@ -10,7 +10,7 @@ const TONE: Record<Tone, string> = {
   dark: "bg-dark text-white",
 };
 
-const ICON = {
+export const NOTICE_ICON = {
   info: ShieldCheck,
   success: CircleCheck,
   warn: TriangleAlert,
@@ -23,15 +23,15 @@ export function Notice({
   title,
   children,
 }: {
-  tone?: Tone;
+  tone?: NoticeTone;
   title?: string;
   children?: React.ReactNode;
 }) {
-  const Icon = ICON[tone];
+  const Icon = NOTICE_ICON[tone];
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex items-start gap-3 rounded-[14px] px-4 py-3 text-[13px] leading-[19px] ${TONE[tone]}`}
+      className={`flex items-start gap-3 rounded-[14px] px-4 py-3 text-[13px] leading-[19px] ${NOTICE_TONE[tone]}`}
     >
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div>
