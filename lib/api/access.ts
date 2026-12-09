@@ -1,4 +1,4 @@
-import { getMyStaffAccess } from "./endpoints";
+import { getManagedSchools, getMyStaffAccess } from "./endpoints";
 import { needsSession } from "./errors";
 import { ApiError, get } from "./http";
 import type { SchoolRole, StaffAccess, StudentRecordScope } from "./types";
@@ -45,7 +45,12 @@ export function loadAccess(): Promise<Access> {
     const staff: Probe<StaffAccess> = await probe(getMyStaffAccess);
     // 학교 역할이 확인되면 education-admin 경로는 묻지 않는다(권한 오류가 남지 않게). 아니라면 교육청 담당인지만 묻는다.
     const hasRole = staff.state === "ok" && staff.value?.school_role != null;
-    const education: Probe<unknown> = hasRole ? { value: null, state: "denied" } : await probe(() => get("/api/education-admin/overview"));
+    let education: Probe<unknown> = hasRole ? { value: null, state: "denied" } : await probe(() => get("/api/education-admin/overview"));
+    // 관할 학교가 아직 없는 교육청 담당은 요약이 오류일 수 있어서, 학교 목록이 열리는지로 한 번 더 확인한다.
+    if (!hasRole && education.state !== "ok" && education.state !== "unauthenticated" && education.state !== "device") {
+      const schools = await probe(getManagedSchools);
+      if (schools.state === "ok") education = schools;
+    }
     const all = [staff.state, education.state];
     const result: Access = {
       role: staff.value?.school_role ?? null,
