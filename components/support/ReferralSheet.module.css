@@ -1,0 +1,76 @@
+.sheet {
+  --rule: var(--color-line);
+  --heading: var(--color-th);
+  margin: 0 auto;
+  max-width: 64rem;
+  min-width: 0;
+  padding: clamp(.75rem, 3vw, 2rem);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--rule);
+  line-height: 1.55;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.sheet header, .sheet footer { text-align: center; }
+.sheet header { margin-bottom: 1rem; }
+.sheet header p, .sheet small { font-size: .82em; color: var(--color-muted); }
+.sheet header p:first-child { text-align: left; }
+.sheet h2 { font-size: clamp(1.15rem, 3vw, 1.65rem); font-weight: 750; }
+.sheet h3 { background: var(--color-brand-soft); padding: .45em .7em; font-weight: 700; }
+.sheet h3 small { margin-inline-start: .65em; font-weight: 400; }
+.sheet footer { padding-top: 1.4em; }
+.sheet footer p + p { margin: .6em 0; }
+.sheet footer strong { font-size: 1.15em; }
+.meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
+.meta + .meta { margin-top: .7em; }
+.row { display: grid; grid-template-columns: 8.4em minmax(0,1fr); border: 1px solid var(--rule); border-top: 0; }
+.meta .row { grid-template-columns: minmax(4.3em, .8fr) minmax(0,1.4fr); }
+.label, .cell { min-width: 0; padding: .48em .64em; }
+.label { display: grid; align-content: center; text-align: center; background: var(--heading); border-inline-end: 1px solid var(--rule); font-weight: 600; }
+.cell { white-space: pre-wrap; }
+.input { display: block; width: 100%; padding: .25em .5em; border: 1px solid var(--color-line); border-radius: .25em; background: var(--color-surface); color: inherit; font: inherit; }
+textarea.input { resize: vertical; }
+.input:focus-visible, .choice input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.choices { display: flex; flex-wrap: wrap; gap: .18em 1em; }
+.choice { display: inline-block; max-width: 100%; }
+.choice input { margin-inline-end: .32em; accent-color: var(--color-brand); }
+.detail { margin-top: .25em; }
+.printOnly { display: none; }
+@media screen and (max-width: 850px) { .meta { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media screen and (max-width: 580px) {
+  .meta { grid-template-columns: 1fr; }
+  .row, .meta .row { grid-template-columns: 6em minmax(0,1fr); }
+}
+@page referral-sheet { size: A4 portrait; margin: 10mm; }
+@media print {
+  .sheet { page: referral-sheet; }
+  /* Remove sibling branches, not just their paint: hidden dashboard panels must not paginate. */
+  body:has(.sheet) :not(.sheet):not(:has(.sheet)):not(.sheet *) { display: none !important; }
+  html:has(.sheet), body:has(.sheet), body *:has(.sheet) {
+    display: block !important; position: static !important; overflow: visible !important;
+    width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; box-shadow: none !important; background: white !important; transform: none !important;
+  }
+  .sheet { --rule: #888; --heading: #eee; margin: 0; padding: 0; max-width: none; border: 0; color: black; background: white; color-scheme: light; font: 9pt/1.35 sans-serif; }
+  .sheet h2 { font-size: 16pt; }
+  .sheet header { margin-bottom: .6em; }
+  .sheet h3 { background: #eee; border: 1px solid var(--rule); padding: .18em .5em; break-after: avoid; }
+  .sheet small, .sheet header p { color: #333; }
+  .sheet input, .sheet textarea, .sheet select { display: none !important; }
+  .printOnly { display: inline; white-space: pre-wrap; }
+  .input + .printOnly { display: block; }
+  .label, .cell { padding: .18em .42em; }
+  .choices { display: block; }
+  .choice { margin-inline-end: .8em; }
+  .detail { margin-top: .1em; }
+  .detail .printOnly { display: inline; }
+  .meta + .meta { margin-top: .35em; }
+  .row { break-inside: avoid; }
+  /* A paragraph may contain hundreds of newlines: use normal fragmentable block flow. */
+  .paragraph { display: block; break-inside: auto; }
+  .paragraph .label { display: block; text-align: left; break-after: avoid; }
+  .paragraph .cell > span { display: block; }
+  .sheet footer { break-inside: avoid; }
+}

@@ -13,6 +13,7 @@ import { longDate } from "@/lib/support/derive";
 import {
   STAGES, conclusionOf, emptyRow, filledRows, parseConclusion, parsePlan, serializePlan, type Decision, type PlanRow, type Stage,
 } from "@/lib/support/plan";
+import { MeetingReferral } from "./MeetingReferral";
 import { useSupportPaths } from "./useSupportPaths";
 
 const box = "h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
@@ -34,7 +35,7 @@ export function MeetingSessionView({ id }: { id: string }) {
           <Button onClick={s.reload}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" && s.meeting ? <Body key={`${s.meeting.id}-${s.meeting.version}`} s={s} meeting={s.meeting} /> : null}
+      {s.status === "ready" && s.meeting?.id === id ? <Body key={id} s={s} meeting={s.meeting} /> : null}
     </>
   );
 }
@@ -50,15 +51,16 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const saved = parseConclusion(meeting.conclusion);
   const fromLevel = meeting.support_level;
   const [need, setNeed] = useState<boolean | null>(
-    done && fromLevel ? fromLevel !== "MONITOR" && fromLevel !== "NONE" : saved.need,
+    fromLevel ? fromLevel !== "MONITOR" && fromLevel !== "NONE" : saved.need,
   );
   const [stage, setStage] = useState<Stage | null>(
-    done && (fromLevel === "UNIVERSAL" || fromLevel === "TARGETED" || fromLevel === "INTENSIVE") ? fromLevel : saved.stage,
+    fromLevel === "UNIVERSAL" || fromLevel === "TARGETED" || fromLevel === "INTENSIVE" ? fromLevel : saved.stage,
   );
   const [decision, setDecision] = useState<Decision>(() => parsePlan(meeting.support_plan));
   const [notes, setNotes] = useState(meeting.notes);
   const [problem, setProblem] = useState<string | null>(null);
   const [tempSaved, setTempSaved] = useState(false);
+  const [referralBusy, setReferralBusy] = useState(false);
 
   // 진행 중 표시의 경과 시간: 현재 시각은 렌더가 아니라 이펙트에서만 읽는다.
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -87,9 +89,10 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const buildPlan = () => serializePlan(decision);
   const conclusion = need === null ? "" : conclusionOf(need, stage);
 
+  const saveDecision = () => s.edit({ notes, conclusion, support_plan: buildPlan(), support_level: need === false ? "MONITOR" : stage && need ? stage : null });
   const temporarySave = async () => {
     setTempSaved(false);
-    if (await s.edit({ notes, conclusion, support_plan: buildPlan() })) setTempSaved(true);
+    if (await saveDecision()) setTempSaved(true);
   };
 
   const finish = async () => {
@@ -134,7 +137,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
         <Card className="p-[22px]">
           <h2 className="text-[17px] font-bold leading-6 text-ink">회의 결정 기록</h2>
-          <fieldset disabled={done || s.busy} className="mt-5 space-y-6 border-0 p-0">
+          <fieldset disabled={done || s.busy || referralBusy} className="mt-5 space-y-6 border-0 p-0">
             <div>
               <p className={label}>1. 지원이 필요한가요?</p>
               <div className="flex flex-wrap gap-2">
@@ -153,6 +156,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
                 ))}
               </div>
             </div>
+            {need ? <a href="#meeting-referral" className="text-sm font-semibold text-brand underline">학생맞춤통합지원 연계 의뢰서 작성으로 이동</a> : null}
 
             {need ? (
               <div>
@@ -282,14 +286,18 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
           {!done ? (
             <>
-              <Button variant="primary" className="h-[52px] w-full rounded-xl text-[15px]" disabled={s.busy} onClick={() => void finish()}>
+              <Button variant="primary" className="h-[52px] w-full rounded-xl text-[15px]" disabled={s.busy || referralBusy} onClick={() => void finish()}>
                 {s.busy ? "저장하는 중…" : "회의 종료 · 결정 저장"}
               </Button>
-              <Button className="w-full" disabled={s.busy} onClick={() => void temporarySave()}>임시 저장</Button>
+              <Button className="w-full" disabled={s.busy || referralBusy} onClick={() => void temporarySave()}>임시 저장</Button>
             </>
           ) : null}
         </div>
       </div>
+      {need ? (
+        <MeetingReferral id={meeting.id} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
+          saveStage={saveDecision} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
+      ) : null}
     </>
   );
 }
