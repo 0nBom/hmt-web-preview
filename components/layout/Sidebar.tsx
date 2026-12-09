@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, History, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
-type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean };
+type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
 type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; footer: string; visible: (a: Access) => boolean; items: Item[] };
 
 const canWrite = (a: Access) => a.canWriteObservations;
@@ -48,9 +48,10 @@ const GROUPS: Group[] = [
   {
     key: "educationAdmin",
     title: "교육청 담당",
-    footer: "교육청 담당은 학생 정보를 볼 수 없어요. 관할 학교의 학교 관리자 계정만 관리해요.",
+    footer: "관할 학교가 보낸 연계 의뢰서만 열람할 수 있어요. 학생 관찰 기록은 공개되지 않아요.",
     visible: (a) => a.educationAdmin,
     items: [
+      { label: "연계 의뢰함", icon: Inbox, href: "/platform/referrals", verifiedOnly: true },
       { label: "관찰 통계", icon: ChartColumn, href: "/platform/stats" },
       { label: "학교 추가", icon: School, href: "/platform/schools" },
       { label: "학교 관리자 계정", icon: KeyRound, href: "/platform/admin-accounts" },
@@ -83,7 +84,7 @@ export function Sidebar() {
   const shown = access && matched.length === 0 && access.deviceRequired ? GROUPS : matched;
   // 묶음 안에서도 권한이 없는 메뉴는 숨긴다(기기 등록 전에는 모두 보인다).
   const groups = shown
-    .map((g) => ({ ...g, items: g.items.filter((i) => !access || !i.show || matched.length === 0 || i.show(access)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => matched.length === 0 ? !i.verifiedOnly : !i.show || (access && i.show(access))) }))
     .filter((g) => g.items.length > 0);
   const failed = access?.unknown === true && !access.deviceRequired;
   const showTitles = groups.length > 1;

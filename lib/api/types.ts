@@ -101,7 +101,7 @@ export type Meeting = MeetingSummary & {
 };
 export type ObservationStudent = { grade: number; class_no: number; student_no: number; name: string };
 export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
-export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string };
+export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string; support_level?: SupportLevel | null };
 export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
 /** 감지 통계(GET /api/school-admin/observations/stats) */
 export type StatsCodeCount = { code: string; record_count?: number | null };
