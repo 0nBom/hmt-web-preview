@@ -1,18 +1,56 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { PageFrame } from "@/components/layout/PageFrame";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useStudents } from "@/hooks/useStudents";
+import { loadAccess } from "@/lib/api/access";
+import { deleteStudent } from "@/lib/api/endpoints";
+import { describeError, type DescribedError } from "@/lib/api/errors";
 import { STUDENT_LIST_LIMIT } from "@/lib/api/types";
 import { StudentTable } from "./StudentTable";
 
 export function StudentsView() {
   const s = useStudents();
   const ready = s.status === "ready";
+  const { confirm, dialog } = useConfirm();
+  const [admin, setAdmin] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<DescribedError | null>(null);
+  // 학생 삭제는 학교 관리자만 한다. 권한을 확인하기 전에는 버튼을 숨긴다.
+  useEffect(() => {
+    let alive = true;
+    loadAccess().then((a) => alive && setAdmin(a.schoolAdmin));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function remove(student: { id: string; display_name: string }) {
+    if (busyId) return;
+    const ok = await confirm({
+      title: `${student.display_name} 학생을 삭제할까요?`,
+      message: "기록 열람·관찰 입력용 명단에서 빠져요. 학적과 관찰·회의 기록은 그대로 남아요.",
+      confirmLabel: "삭제",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId(student.id);
+    setRemoveError(null);
+    try {
+      await deleteStudent(student.id);
+      s.reload();
+    } catch (e) {
+      setRemoveError(describeError(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <PageFrame
@@ -46,6 +84,8 @@ export function StudentsView() {
         </div>
       ) : null}
 
+      {dialog}
+      {removeError ? <Notice tone="error" title={removeError.title}>{removeError.message}</Notice> : null}
       {ready ? (
         <>
           <Notice>
@@ -67,7 +107,7 @@ export function StudentsView() {
               </p>
             </div>
           ) : (
-            <StudentTable students={s.students} />
+            <StudentTable students={s.students} onDelete={admin ? remove : undefined} busyId={busyId} />
           )}
         </>
       ) : null}

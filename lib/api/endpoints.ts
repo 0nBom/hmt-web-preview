@@ -81,6 +81,9 @@ export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =
 export const previewRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterPreview>("/local/api/roster/imports/preview", form, signal);
 export const commitRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterSaved>("/local/api/roster/imports/commit", form, signal);
 
+/** 학교 관리자가 자기 학교 학생을 기록 열람·관찰 입력 명단에서 제외한다. 학적과 관찰·회의 기록은 남고, 반복해도 204다. */
+export const deleteStudent = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}`);
+
 /** 학생 직접 등록: 학년·반·번호·이름과 사진으로 학생 한 명(이상)을 학교에 등록한다. */
 export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
   post<{ ids: string[] }>("/api/lifecycle/roster", { confirmed: true, entries });

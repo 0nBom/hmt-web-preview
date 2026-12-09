@@ -8,7 +8,7 @@ import type { StudentSummary } from "@/lib/api/types";
 import { StudentPhoto } from "./StudentPhoto";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
-export function StudentTable({ students }: { students: StudentSummary[] }) {
+export function StudentTable({ students, onDelete, busyId }: { students: StudentSummary[]; /** 있으면 줄마다 "삭제" 버튼을 보인다(학교 관리자) */ onDelete?: (student: StudentSummary) => void; busyId?: string | null }) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -66,6 +66,9 @@ export function StudentTable({ students }: { students: StudentSummary[] }) {
                 <td className="px-4 py-3 font-mono text-xs text-ink-2">{s.reference}</td>
                 <td className="px-4 py-2.5 text-right">
                   <Link href={`/students/${encodeURIComponent(s.id)}/observations`} aria-label={`${s.display_name} 관찰 기록 보기`} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-semibold text-brand-dark hover:bg-brand-row focus-visible:outline-2 focus-visible:outline-brand">기록 보기</Link>
+                  {onDelete ? (
+                    <button type="button" disabled={busyId != null} onClick={() => onDelete(s)} aria-label={`${s.display_name} 학생 삭제`} className="ml-1.5 inline-flex h-8 items-center rounded-lg border border-danger px-3 text-xs font-semibold text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50">{busyId === s.id ? "삭제 중…" : "삭제"}</button>
+                  ) : null}
                 </td>
               </tr>
             ))}
