@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  deleteAccount, getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
+  batchStaffAccounts, deleteAccount, getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
   provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, suspendAccount,
 } from "@/lib/api/endpoints";
+import { STAFF_ACCOUNT_BATCH_MAX } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
-  AccountIssueRequest, AccountState, Duty, StaffAccess,
+  AccountIssueRequest, AccountState, Duty, StaffAccess, StaffAccountBatchAction, StaffAccountBatchFailureCode,
 } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
 import type { IssuedStaff, SchoolContext, StaffAccount } from "@/lib/school/types";
 
 type Status = "loading" | "ready" | "error";
+
+/** 일괄 처리 결과 요약: 처리한 계정 수와 실패한 계정(사유 포함) */
+export type BatchOutcome = { action: StaffAccountBatchAction; ok: number; failed: { user_id: string; code: StaffAccountBatchFailureCode }[] };
 
 /** 계정 목록 조건: 상태(빈 문자열이면 전체)와 아이디 검색어 */
 export type AccountFilter = { state: AccountState | ""; q: string };
@@ -30,6 +34,7 @@ export function useSchoolIam() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedStaff | null>(null);
+  const [batchOutcome, setBatchOutcome] = useState<BatchOutcome | null>(null);
   const [deviceReset, setDeviceReset] = useState<{ login_id: string; name: string } | null>(null);
   const [filter, setFilterState] = useState<AccountFilter>({ state: "", q: "" });
   const [truncated, setTruncated] = useState(false);
@@ -134,6 +139,29 @@ export function useSchoolIam() {
       }),
     deviceReset,
     dismissDeviceReset: useCallback(() => setDeviceReset(null), []),
+    batchOutcome,
+    dismissBatchOutcome: useCallback(() => setBatchOutcome(null), []),
+    /** 고른 계정을 한꺼번에 정지·재개·삭제한다. 서버 한도(100명)씩 나눠 보내고 계정별 결과를 모은다. */
+    batch: (action: StaffAccountBatchAction, userIds: string[]) =>
+      mutate(async () => {
+        setBatchOutcome(null);
+        let ok = 0;
+        const failed: BatchOutcome["failed"] = [];
+        for (let i = 0; i < userIds.length; i += STAFF_ACCOUNT_BATCH_MAX) {
+          try {
+            const r = await batchStaffAccounts(action, userIds.slice(i, i + STAFF_ACCOUNT_BATCH_MAX));
+            for (const x of r.results) {
+              if (x.ok) ok += 1;
+              else failed.push({ user_id: x.user_id, code: x.code });
+            }
+          } catch (e) {
+            // 앞서 처리된 결과는 남기고 화면에 보인 뒤 오류를 올린다.
+            setBatchOutcome({ action, ok, failed });
+            throw e;
+          }
+        }
+        setBatchOutcome({ action, ok, failed });
+      }),
     remove: (userId: string) => mutate(() => deleteAccount(userId)),
     resume: (userId: string) => mutate(() => resumeAccount(userId)),
     reissueCode: (a: { user_id: string; login_id: string; name: string | null }) =>

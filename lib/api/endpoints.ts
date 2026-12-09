@@ -6,7 +6,7 @@ import type {
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   LocalRosterPreview, LocalRosterSaved, StudentSummary,
-  StaffAccess, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
+  StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
   ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
@@ -69,6 +69,8 @@ export const provisionStaff = (input: StaffProvisionInput) =>
 export const previewStaffImport = (fileBase64: string) =>
   post<StaffImportPreview>("/api/school-admin/staff-imports/preview", { file_base64: fileBase64 });
 export const downloadStaffImportSample = () => getForFile("/api/school-admin/staff-imports/sample");
+export const batchStaffAccounts = (action: StaffAccountBatchAction, userIds: string[]) =>
+  post<StaffAccountBatchResult>(`/api/school-admin/accounts/batch-${action}`, { user_ids: userIds }, { idempotent: true });
 export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =>
   post<StaffBatchResult>("/api/school-admin/accounts/batch", { rows }, { idempotencyKey });
 

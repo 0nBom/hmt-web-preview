@@ -292,6 +292,14 @@ export type StaffImportPreview = { rows: StaffImportRow[]; row_count: number; se
 export const STAFF_BATCH_MAX = 100;
 export type StaffBatchRow = { row_id: string; account: AccountIssueRequest };
 export type StaffBatchAccount = StaffIssuedAccount & { row_id: string };
+/** 교직원 계정 일괄 정지·재개·삭제(최대 100명). 계정별 결과를 돌려준다. */
+export type StaffAccountBatchAction = "suspend" | "resume" | "delete";
+export const STAFF_ACCOUNT_BATCH_MAX = 100;
+export type StaffAccountBatchFailureCode = "NOT_FOUND" | "STATE_CONFLICT" | "ACCOUNT_SUSPENSION_REQUIRED";
+export type StaffAccountBatchResult = {
+  batch_id: string;
+  results: ({ user_id: string; ok: true } | { user_id: string; ok: false; code: StaffAccountBatchFailureCode })[];
+};
 export type StaffBatchResult = {
   batch_id: string;
   state: "ISSUED";

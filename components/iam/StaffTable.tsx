@@ -8,7 +8,7 @@ import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/Accou
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import { describeError } from "@/lib/school/errors";
 import { SCHOOL_ROLE_LABEL, RECORD_SCOPE_LABEL } from "@/lib/api/labels";
-import type { StaffAccess } from "@/lib/api/types";
+import type { StaffAccess, StaffAccountBatchAction } from "@/lib/api/types";
 import type { StaffAccount } from "@/lib/school/types";
 
 /** 교직원 계정 목록. "권한 보기"를 누르면 그 줄 아래에 계정의 학교 역할과 열람 범위를 서버에서 불러와 보여 준다(읽기 전용). */
@@ -19,6 +19,7 @@ export function StaffTable({
   onSuspend,
   onResume,
   onDelete,
+  onBatch,
   onReissue,
   onResetDevice,
   filter,
@@ -32,6 +33,8 @@ export function StaffTable({
   onResume: (userId: string) => void;
   /** 정지된 계정을 삭제한다 */
   onDelete: (userId: string) => void;
+  /** 고른 계정을 한꺼번에 처리한다 */
+  onBatch: (action: StaffAccountBatchAction, userIds: string[]) => Promise<boolean>;
   onReissue: (account: StaffAccount) => void;
   /** 휴대폰을 바꾼 교사의 기기를 해제한다 */
   onResetDevice: (account: StaffAccount) => void;
@@ -40,6 +43,16 @@ export function StaffTable({
   onFilter: (next: AccountFilterValue) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // 목록이 바뀌어 사라진 계정은 선택에서 빠진다.
+  const selected = staff.filter((a) => picked.has(a.user_id));
+  const activeIds = selected.filter((a) => a.state === "ACTIVE").map((a) => a.user_id);
+  const suspendedIds = selected.filter((a) => a.state === "SUSPENDED").map((a) => a.user_id);
+  const allPicked = staff.length > 0 && selected.length === staff.length;
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const run = async (action: StaffAccountBatchAction, ids: string[]) => {
+    if (await onBatch(action, ids)) setPicked(new Set());
+  };
 
   return (
     <Card className="overflow-hidden">
@@ -50,6 +63,15 @@ export function StaffTable({
           계정이 너무 많아 일부만 보여요. 아이디 검색이나 상태로 좁혀 주세요.
         </p>
       ) : null}
+      {selected.length > 0 ? (
+        <div role="region" aria-label="선택한 계정 일괄 처리" className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-brand-row px-4 py-2.5">
+          <span className="mr-auto text-[13px] font-semibold text-ink">{selected.length}개 선택</span>
+          <Button size="sm" disabled={busy || activeIds.length === 0} onClick={() => run("suspend", activeIds)}>정지 {activeIds.length}</Button>
+          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("resume", suspendedIds)}>재개 {suspendedIds.length}</Button>
+          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("delete", suspendedIds)} className="!border-danger !text-danger">삭제 {suspendedIds.length}</Button>
+          <Button size="sm" disabled={busy} onClick={() => setPicked(new Set())}>선택 해제</Button>
+        </div>
+      ) : null}
       {staff.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
           조건에 맞는 교직원 계정이 없어요.
@@ -59,6 +81,9 @@ export function StaffTable({
           <table className="w-full border-collapse text-[13px]">
             <thead className="sticky top-0 z-10">
               <tr className="bg-th text-xs font-semibold text-muted">
+                <th scope="col" className="w-10 px-4 py-2.5 text-left">
+                  <input type="checkbox" aria-label="모든 계정 선택" checked={allPicked} disabled={busy} onChange={() => setPicked(allPicked ? new Set() : new Set(staff.map((a) => a.user_id)))} />
+                </th>
                 {["이름", "아이디", "상태", ""].map((h, i) => (
                   <th key={i} scope="col" className="whitespace-nowrap px-4 py-2.5 text-left">
                     {h || <span className="sr-only">관리</span>}
@@ -72,6 +97,9 @@ export function StaffTable({
                 return (
                   <Fragment key={a.user_id}>
                     <tr className={`border-t border-line-soft ${isEditing ? "bg-brand-row" : ""}`}>
+                      <td className="px-4 py-3">
+                        <input type="checkbox" aria-label={`${a.name ?? a.login_id} 선택`} checked={picked.has(a.user_id)} disabled={busy} onChange={() => toggle(a.user_id)} />
+                      </td>
                       <th scope="row" className="whitespace-nowrap px-4 py-3 text-left text-sm font-bold text-ink">
                         {a.name ?? "-"}
                       </th>
@@ -125,7 +153,7 @@ export function StaffTable({
                     </tr>
                     {isEditing ? (
                       <tr className="bg-brand-row">
-                        <td colSpan={4} className="px-4 pb-4">
+                        <td colSpan={5} className="px-4 pb-4">
                           <AccessView account={a} onLoad={onLoadAccess} />
                         </td>
                       </tr>

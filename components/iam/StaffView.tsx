@@ -6,11 +6,34 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { useSchoolIam } from "@/hooks/useSchoolIam";
+import { useSchoolIam, type BatchOutcome } from "@/hooks/useSchoolIam";
+import type { StaffAccount } from "@/lib/school/types";
 import { SchoolBadge } from "./SchoolBadge";
 import { StaffBulkIssue } from "./StaffBulkIssue";
 import { StaffIssueForm } from "./StaffIssueForm";
 import { StaffTable } from "./StaffTable";
+
+const BATCH_LABEL = { suspend: "정지", resume: "재개", delete: "삭제" } as const;
+const BATCH_FAIL = {
+  NOT_FOUND: "계정을 찾을 수 없어요",
+  STATE_CONFLICT: "계정 상태가 맞지 않아요",
+  ACCOUNT_SUSPENSION_REQUIRED: "정지된 계정만 삭제할 수 있어요",
+} as const;
+
+function BatchOutcomeNotice({ outcome, staff, onClose }: { outcome: BatchOutcome; staff: StaffAccount[]; onClose: () => void }) {
+  const name = (id: string) => { const a = staff.find((x) => x.user_id === id); return a ? a.name ?? a.login_id : "알 수 없는 계정"; };
+  const label = BATCH_LABEL[outcome.action];
+  return (
+    <Notice tone={outcome.failed.length ? "warn" : "success"} title={`${label} ${outcome.ok}개를 처리했어요${outcome.failed.length ? `, ${outcome.failed.length}개는 못 했어요` : ""}`}>
+      {outcome.failed.length ? (
+        <ul className="list-disc pl-4">
+          {outcome.failed.map((f) => <li key={f.user_id}>{name(f.user_id)}: {BATCH_FAIL[f.code] ?? f.code}</li>)}
+        </ul>
+      ) : null}
+      <button type="button" onClick={onClose} className="mt-1 font-semibold underline">닫기</button>
+    </Notice>
+  );
+}
 
 type Mode = "single" | "bulk";
 const MODES: { id: Mode; label: string; help: string }[] = [
@@ -107,6 +130,7 @@ export function StaffView() {
                 onClose={s.dismissIssued}
               />
             ) : null}
+            {s.batchOutcome ? <BatchOutcomeNotice outcome={s.batchOutcome} staff={s.staff} onClose={s.dismissBatchOutcome} /> : null}
             {mode === "bulk" && s.error ? (
               <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
             ) : null}
@@ -123,6 +147,7 @@ export function StaffView() {
               onSuspend={s.suspend}
               onResume={s.resume}
               onDelete={s.remove}
+              onBatch={s.batch}
               onReissue={s.reissueCode}
               onResetDevice={s.resetDevice}
               filter={s.filter}
