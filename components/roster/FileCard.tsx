@@ -44,7 +44,10 @@ export function FileCard({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChange(null)}
+            onClick={() => {
+              if (inputRef.current) inputRef.current.value = "";
+              onChange(null);
+            }}
             aria-label={`${title} 선택 해제`}
             className="rounded-md p-1.5 text-muted hover:bg-chip focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
           >
@@ -63,11 +66,7 @@ export function FileCard({
           aria-label={title}
           aria-describedby={`${inputId}-desc`}
           className="sr-only"
-          onChange={(e) => {
-            const selected = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            if (selected) onChange(selected);
-          }}
+          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
         />
       </div>
       {error ? <p className="mt-1 text-xs text-danger">{error}</p> : null}

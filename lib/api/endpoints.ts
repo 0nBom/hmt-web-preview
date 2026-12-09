@@ -1,11 +1,11 @@
-import { del, get, getForFile, patch, post, postForFile, put } from "./http";
+import { del, get, getForFile, patch, post, postForFile, postForm, put } from "./http";
 import type {
   AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
-  StudentRosterEntry, StudentSummary,
+  LocalRosterPreview, LocalRosterSaved, StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
@@ -74,8 +74,12 @@ export const batchStaffAccounts = (action: StaffAccountBatchAction, userIds: str
 export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =>
   post<StaffBatchResult>("/api/school-admin/accounts/batch", { rows }, { idempotencyKey });
 
-/** 빈 학생 명렬 양식(student-roster-template.xlsx). 응답은 JSON이 아니라 XLSX Blob이다. */
-export const downloadRosterTemplate = () => getForFile("/api/secure-roster/template");
+/**
+ * 학생 명렬표 올리기(개발 서버 교내 명렬 시연 API). 파일을 서버가 직접 읽는다: XLSX(셀 사진 포함)나 텍스트 PDF.
+ * 미리보기로 학생 수·사진 수·불일치를 확인한 뒤, 같은 파일과 review_id로 확정한다.
+ */
+export const previewRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterPreview>("/local/api/roster/imports/preview", form, signal);
+export const commitRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterSaved>("/local/api/roster/imports/commit", form, signal);
 
 /** 학생 직접 등록: 학년·반·번호·이름과 사진으로 학생 한 명(이상)을 학교에 등록한다. */
 export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
