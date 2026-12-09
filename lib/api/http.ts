@@ -212,6 +212,7 @@ export const post = <T>(path: string, body?: unknown, options: Omit<RequestOptio
   http<T>("POST", path, { ...options, body: body ?? {} });
 export const put = <T>(path: string, body: unknown, options: Omit<RequestOptions, "body"> = {}) => http<T>("PUT", path, { ...options, body });
 export const patch = <T>(path: string, body: unknown) => http<T>("PATCH", path, { body });
-export const del = <T>(path: string) => http<T>("DELETE", path);
+/** 서버가 쓰기 요청에 application/json을 요구하므로 본문이 없어도 `{}`를 보낸다(없으면 415 JSON_REQUIRED). */
+export const del = <T>(path: string) => http<T>("DELETE", path, { body: {} });
 /** 파일을 multipart/form-data로 보내는 POST. */
 export const postForm = <T>(path: string, form: FormData, signal?: AbortSignal) => http<T>("POST", path, { form, signal });
