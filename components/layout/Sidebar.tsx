@@ -3,11 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
+import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/ui/sidebarWidth";
 import { LogoutButton } from "./LogoutButton";
 
 type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
@@ -63,7 +64,17 @@ const GROUPS: Group[] = [
 ];
 
 /** `open`/`onNavigate`는 좁은 화면(lg 미만)에서 서랍으로 열고 닫을 때 쓰고, `collapsed`/`onCollapse`는 넓은 화면에서 접을 때 쓴다. */
-export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigate }: { open?: boolean; collapsed?: boolean; onCollapse?: () => void; onNavigate?: () => void }) {
+export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAULT, onResize, onResizeEnd, onResizeReset, onCollapse, onNavigate }: {
+  open?: boolean;
+  collapsed?: boolean;
+  width?: number;
+  /** 넓은 화면에서 오른쪽 가장자리를 끌거나 방향키로 너비를 바꿀 때 */
+  onResize?: (width: number) => void;
+  onResizeEnd?: () => void;
+  onResizeReset?: () => void;
+  onCollapse?: () => void;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   // 확인 전에는 null이라 메뉴 영역을 비워 두고, 확인이 끝나면 채운다.
   const [access, setAccess] = useState<Access | null>(null);
@@ -107,7 +118,10 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
   const showTitles = groups.length > 1;
 
   return (
-    <aside id="app-sidebar" className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px] transition-transform print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${collapsed ? "lg:hidden" : ""} ${open ? "translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"}`}>
+    <aside id="app-sidebar" className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[221px] lg:w-(--sidebar-w) shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px] transition-transform print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${collapsed ? "lg:hidden" : ""} ${open ? "translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"}`}>
+      {onResize ? (
+        <ResizeHandle width={width} onResize={onResize} onResizeEnd={onResizeEnd} onReset={onResizeReset} />
+      ) : null}
       <div className="relative px-[6px]">
         {onCollapse ? (
           <button
@@ -182,5 +196,65 @@ export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigat
         <p className="mt-2 rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">{groups[0].footer}</p>
       ) : null}
     </aside>
+  );
+}
+
+/** 사이드바 오른쪽 가장자리의 너비 조절 손잡이. 끌거나 방향키(←→, Shift는 크게, Home/End는 최소·최대)로 조절하고, 두 번 누르면 기본 너비로 돌아간다. */
+function ResizeHandle({ width, onResize, onResizeEnd, onReset }: { width: number; onResize: (w: number) => void; onResizeEnd?: () => void; onReset?: () => void }) {
+  // 이벤트 처리는 ref로 판단하고(빠르게 이어지는 이벤트에도 어긋나지 않게), 모양만 state로 바꾼다.
+  const active = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    active.current = true;
+    setDragging(true);
+    // 끄는 동안 글자가 선택되거나 커서가 바뀌지 않게 한다.
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!active.current) return;
+    // 사이드바는 화면 왼쪽 끝에 붙어 있어서 포인터 x가 곧 너비다.
+    onResize(e.clientX);
+  };
+  const stop = () => {
+    if (!active.current) return;
+    active.current = false;
+    setDragging(false);
+    document.body.style.userSelect = "";
+    document.body.style.cursor = "";
+    onResizeEnd?.();
+  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 48 : 16;
+    const next = e.key === "ArrowLeft" ? width - step : e.key === "ArrowRight" ? width + step : e.key === "Home" ? SIDEBAR_MIN : e.key === "End" ? SIDEBAR_MAX : null;
+    if (next === null) return;
+    e.preventDefault();
+    onResize(next);
+    onResizeEnd?.();
+  };
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="사이드바 너비 조절"
+      aria-valuemin={SIDEBAR_MIN}
+      aria-valuemax={SIDEBAR_MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      title="끌어서 너비 조절 · 두 번 누르면 원래대로"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onDoubleClick={onReset}
+      onKeyDown={onKeyDown}
+      className={`group absolute inset-y-0 -right-[3px] z-10 hidden w-[7px] cursor-col-resize touch-none justify-center focus-visible:outline-none lg:flex`}
+    >
+      <span aria-hidden className={`h-full w-[3px] rounded-full transition-colors group-hover:bg-brand/40 group-focus-visible:bg-brand ${dragging ? "bg-brand" : ""}`} />
+    </div>
   );
 }

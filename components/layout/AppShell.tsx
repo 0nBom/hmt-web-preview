@@ -1,7 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Menu, PanelLeftOpen } from "lucide-react";
+import { commitWidth, getServerWidth, getWidth, resetWidth, setLiveWidth, subscribeWidth } from "@/lib/ui/sidebarWidth";
 import { Sidebar } from "./Sidebar";
 
 const KEY = "hmt.sidebar.collapsed";
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   // 서버 렌더링에서는 펼친 상태로 시작하고, 브라우저에서 저장된 값을 읽는다.
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
+  const width = useSyncExternalStore(subscribeWidth, getWidth, getServerWidth);
 
   useEffect(() => {
     if (!open) return;
@@ -44,9 +46,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   return (
-    <div className="flex min-h-screen">
-      <Suspense fallback={<aside aria-hidden className="hidden w-[221px] shrink-0 border-r border-line bg-surface print:hidden lg:block" />}>
-        <Sidebar open={open} collapsed={collapsed} onCollapse={() => setCollapsed(true)} onNavigate={() => setOpen(false)} />
+    <div className="flex min-h-screen" style={{ "--sidebar-w": `${width}px` } as CSSProperties}>
+      <Suspense fallback={<aside aria-hidden className="hidden w-(--sidebar-w) shrink-0 border-r border-line bg-surface print:hidden lg:block" />}>
+        <Sidebar open={open} collapsed={collapsed} width={width} onResize={setLiveWidth} onResizeEnd={commitWidth} onResizeReset={resetWidth} onCollapse={() => setCollapsed(true)} onNavigate={() => setOpen(false)} />
       </Suspense>
       {open ? <div aria-hidden className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} /> : null}
       <div className="min-w-0 flex-1">
