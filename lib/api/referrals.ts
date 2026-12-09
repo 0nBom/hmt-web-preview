@@ -12,7 +12,9 @@ export type ReferralPayload = Record<
   | "benefits" | "family" | "student_status" | "academic" | "emotional" | "care" | "economic" | "school_services"
   | "request_academic" | "request_emotional" | "request_care" | "request_economic" | "request_misc", string[]
 > & { consent: boolean };
-export type ReferralReceipt = { id: string; school_name: string; submitted_at: string };
+/** REQUESTED: 학교가 보내 아직 교육청이 확인하지 않음 · CONFIRMED: 교육청이 접수를 확인함 */
+export type ReferralStatus = "REQUESTED" | "CONFIRMED";
+export type ReferralReceipt = { id: string; school_name: string; submitted_at: string; confirmed_at?: string | null; status?: ReferralStatus };
 const meeting = (id: string) => `/api/meetings/${encodeURIComponent(id)}`;
 const inbox = "/api/education-admin/referrals";
 
@@ -24,5 +26,7 @@ export const downloadReferral = (id: string, form: ReferralPayload) =>
   postForFile(`${meeting(id)}/referral/pdf`, form);
 export const fetchReferralInbox = async (signal?: AbortSignal) =>
   (await get<{ referrals: ReferralReceipt[] }>(inbox, undefined, signal)).referrals;
+/** 교육청이 접수를 확인한다. 이미 확인했으면 처음 확인한 시각 그대로 같은 결과를 돌려준다. */
+export const confirmReferral = (id: string) => post<ReferralReceipt>(`${inbox}/${encodeURIComponent(id)}/confirm`);
 export const fetchReferralDetail = (id: string, signal?: AbortSignal) =>
   get<ReferralReceipt & { form: ReferralPrefill & ReferralPayload }>(`${inbox}/${encodeURIComponent(id)}`, undefined, signal);
