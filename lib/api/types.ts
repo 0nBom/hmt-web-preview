@@ -264,6 +264,17 @@ export type StudentRosterEntry = {
   photo?: { mime: "image/png" | "image/jpeg"; content_base64: string };
 };
 
+/** 직무 구분(학교 역할)별 권한 정책. 저장할 때는 읽은 version을 그대로 보내고, 다르면 409다. */
+export type CrisisAlertMode = "DEFAULT" | "ALL" | "NONE";
+export type RolePolicyInput = {
+  student_record_scope: StudentRecordScope;
+  can_write_observations: boolean;
+  can_convene_meetings: boolean;
+  crisis_alert_mode: CrisisAlertMode;
+  version: number;
+};
+export type RolePolicy = Omit<RolePolicyInput, never> & { school_role: SchoolRole };
+
 /** 학교 고정 역할(RBAC). 일반 교직원·담임·학맞통 담당자·학교 관리자 4가지이고, 학교가 만들거나 바꿀 수 없다. */
 export type SchoolRole = "STAFF" | "HOMEROOM" | "SUPPORT_COORDINATOR" | "SCHOOL_ADMIN";
 /** 학생 기록·진행 상황을 열람할 수 있는 범위 */

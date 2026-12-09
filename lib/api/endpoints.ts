@@ -5,7 +5,7 @@ import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
-  LocalRosterPreview, LocalRosterSaved, StudentRosterEntry, StudentSummary,
+  LocalRosterPreview, LocalRosterSaved, RolePolicy, RolePolicyInput, SchoolRole, StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
@@ -80,6 +80,11 @@ export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =
  */
 export const previewRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterPreview>("/local/api/roster/imports/preview", form, signal);
 export const commitRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterSaved>("/local/api/roster/imports/commit", form, signal);
+
+/** 직무 구분(일반 교직원·담임·학맞통 담당자·학교 관리자)별 권한 정책 조회·변경. */
+export const getRolePolicies = (signal?: AbortSignal) => get<RolePolicy[]>("/api/school-admin/role-permissions", undefined, signal);
+export const saveRolePolicy = (role: SchoolRole, input: RolePolicyInput) =>
+  put<RolePolicy>(`/api/school-admin/role-permissions/${role}`, input);
 
 /** 학교 관리자가 자기 학교 학생을 기록 열람·관찰 입력 명단에서 제외한다. 학적과 관찰·회의 기록은 남고, 반복해도 204다. */
 export const deleteStudent = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}`);

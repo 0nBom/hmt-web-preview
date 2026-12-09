@@ -1,4 +1,4 @@
-import type { SchoolRole, StudentRecordScope, AccountState } from "./types";
+import type { CrisisAlertMode, SchoolRole, StudentRecordScope, AccountState } from "./types";
 
 export const ACCOUNT_STATE: Record<AccountState, { label: string; tone: "warn" | "brand" | "danger" | "neutral" | "info" }> = {
   PENDING: { label: "활성화 대기", tone: "warn" },
@@ -19,6 +19,11 @@ export const SCHOOL_ROLE_LABEL: Record<SchoolRole, string> = {
   HOMEROOM: "담임",
   SUPPORT_COORDINATOR: "학맞통 담당자",
   SCHOOL_ADMIN: "학교 관리자",
+};
+export const CRISIS_ALERT_MODE_LABEL: Record<CrisisAlertMode, string> = {
+  DEFAULT: "기본 (담당 업무에 맞는 알림만)",
+  ALL: "모든 위기 알림 받기",
+  NONE: "받지 않기",
 };
 export const RECORD_SCOPE_LABEL: Record<StudentRecordScope, string> = {
   NONE: "열람 불가",

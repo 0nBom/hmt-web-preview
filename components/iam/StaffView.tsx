@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { IssuedResult } from "@/components/platform/IssuedResult";
 import { Button } from "@/components/ui/Button";
@@ -56,7 +57,7 @@ export function StaffView() {
       />
       <Notice>
         계정은 두 가지 방법으로 만들어요. 한 명씩 직접 입력하거나, 교직원 명렬(XLSX)에서 목록을 뽑아 한꺼번에 발급해요.
-        학교 역할(일반 교직원·담임·학맞통 담당자·학교 관리자)은 담당 업무로 정해지고 학교가 바꿀 수 없어요.
+        학교 역할(일반 교직원·담임·학맞통 담당자·학교 관리자)은 담당 업무로 정해져요. 역할별 권한은 <Link href="/school/role-permissions" className="font-semibold underline">직무별 권한</Link>에서 바꿀 수 있어요.
       </Notice>
 
       <div className="grid gap-3 sm:grid-cols-2">
