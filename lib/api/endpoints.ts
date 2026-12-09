@@ -1,11 +1,11 @@
-import { get, getForFile, patch, post, postForFile, put } from "./http";
+import { get, getForFile, patch, post, postForFile, postForm, put } from "./http";
 import type {
   AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
-  StudentRosterEntry, StudentSummary,
+  LocalRosterPreview, LocalRosterSaved, StudentSummary,
   StaffAccess, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
@@ -70,9 +70,12 @@ export const downloadStaffImportSample = () => getForFile("/api/school-admin/sta
 export const issueStaffBatch = (rows: StaffBatchRow[], idempotencyKey: string) =>
   post<StaffBatchResult>("/api/school-admin/accounts/batch", { rows }, { idempotencyKey });
 
-/** 학생 명단 확정: 학년·반·번호별 학생을 학교에 등록한다. 서버가 학교 관리자에게 허용하는지는 호출해 봐야 안다. */
-export const confirmStudentRoster = (entries: StudentRosterEntry[]) =>
-  post<{ ids: string[] }>("/api/lifecycle/roster", { confirmed: true, entries });
+/**
+ * 학생 명렬표 올리기(개발 서버 교내 명렬 시연 API). 파일을 서버가 직접 읽는다: XLSX(셀 사진 포함)나 텍스트 PDF.
+ * 미리보기로 학생 수·사진 수·불일치를 확인한 뒤, 같은 파일과 review_id로 확정한다.
+ */
+export const previewRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterPreview>("/local/api/roster/imports/preview", form, signal);
+export const commitRoster = (form: FormData, signal?: AbortSignal) => postForm<LocalRosterSaved>("/local/api/roster/imports/commit", form, signal);
 
 /** 교육청 담당: 관할 학교와 학교 관리자 계정 */
 export const getManagedSchools = (signal?: AbortSignal) =>

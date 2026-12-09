@@ -235,23 +235,19 @@ export type MeetingPolicy = {
 };
 export type MeetingPolicyInput = Omit<MeetingPolicy, "version"> & { version: number };
 
-/** 학생 명단 한 줄. 이름은 명단에 없고 학적(학년·반·번호)만 올린다. */
-export type StudentRosterEntry = {
-  student_id: string;
-  school_id: string;
-  academic_year: number;
-  grade: number;
-  class_no: number;
-  student_no: number;
-  /** 선택. 보내면 서버가 같은 학생 재전송 때 이름이 다른지 검사한다(다르면 409). */
-  name?: string;
-  valid_from: string;
-  previous_enrollment_id?: string | null;
-  /** 선택. 생략하면 기존 사진을 유지한다. PNG/JPEG, 요청당 사진 항목은 최대 STUDENT_ROSTER_PHOTO_MAX건. */
-  photo?: { mime: "image/png" | "image/jpeg"; content_base64: string };
+/** 교내 명렬 시연 API(/local/api/roster)의 미리보기 한 줄 */
+export type LocalRosterRow = { grade: number; classroom: number; number: number; name: string; has_photo: boolean };
+/** 미리보기에서 걸린 문제: slot은 [학년, 반, 번호] */
+export type LocalRosterIssue = { slot: [number, number, number]; code: "NAME_MISMATCH" | "NOT_IN_PDF" };
+export type LocalRosterPreview = {
+  review_id: string;
+  can_commit: boolean;
+  students: number;
+  photos: number;
+  rows: LocalRosterRow[];
+  issues: LocalRosterIssue[];
 };
-export const STUDENT_ROSTER_MAX = 500;
-export const STUDENT_ROSTER_PHOTO_MAX = 50;
+export type LocalRosterSaved = { saved: number; photos_imported: number };
 
 /** 학교 고정 역할(RBAC). 일반 교직원·담임·학맞통 담당자·학교 관리자 4가지이고, 학교가 만들거나 바꿀 수 없다. */
 export type SchoolRole = "STAFF" | "HOMEROOM" | "SUPPORT_COORDINATOR" | "SCHOOL_ADMIN";

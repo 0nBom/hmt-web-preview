@@ -8,7 +8,11 @@ const API_ORIGIN = (process.env.HMT_API_ORIGIN ?? "https://dev.hmt.kro.kr").repl
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` },
+      // 개발 서버의 교내 명렬 시연 API(운영에는 없다)
+      { source: "/local/api/:path*", destination: `${API_ORIGIN}/local/api/:path*` },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,
