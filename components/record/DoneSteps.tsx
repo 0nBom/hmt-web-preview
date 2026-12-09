@@ -6,7 +6,7 @@ import type { CrisisCreated, ObservationResult, StudentSummary } from "@/lib/api
 const big = "!h-12 w-full !rounded-xl !text-[15px] !font-bold";
 
 /** 저장 완료(앱의 홈 "저장했어요" 배너에 해당). */
-export function SavedStep({ student, result, onAgain, onOther }: { student: StudentSummary; result: ObservationResult; onAgain: () => void; onOther: () => void }) {
+export function SavedStep({ student, result, onDone }: { student: StudentSummary; result: ObservationResult; onDone: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
       <span className="flex size-14 items-center justify-center rounded-full bg-app-primary-soft text-app-primary"><Check aria-hidden className="size-7" /></span>
@@ -14,8 +14,7 @@ export function SavedStep({ student, result, onAgain, onOther }: { student: Stud
       <p className="text-[13px] text-app-ink-2">{student.display_name} · 어려움 {result.item_codes.length}개 · 강점 {result.strength_codes.length}개</p>
       <p className="text-xs text-app-ink-3">기록은 지원팀만 봐요</p>
       <div className="mt-4 flex w-full flex-col gap-2">
-        <Button variant="primary" className={big} onClick={onAgain}>같은 학생 한 번 더</Button>
-        <Button className={big} onClick={onOther}>다른 학생 기록</Button>
+        <Button variant="primary" className={big} onClick={onDone}>확인</Button>
       </div>
     </div>
   );

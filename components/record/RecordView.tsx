@@ -123,7 +123,7 @@ export function RecordView() {
       ) : null}
 
       {step === "saved" && student && saved ? (
-        <SavedStep student={student} result={saved} onAgain={() => { resetDraft(); setStep("form"); }} onOther={() => { resetDraft(); setStudent(null); setStep("find"); }} />
+        <SavedStep student={student} result={saved} onDone={() => { resetDraft(); setStudent(null); setStep("find"); }} />
       ) : null}
 
       {step === "crisis" && student ? (
