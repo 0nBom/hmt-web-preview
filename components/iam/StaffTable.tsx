@@ -68,7 +68,7 @@ export function StaffTable({
   };
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-clip">
       {dialog}
       <CardHeader title="교직원 계정" aside={`${staff.length}개`} />
       <AccountFilterBar value={filter} disabled={busy} onApply={onFilter} />
@@ -77,23 +77,14 @@ export function StaffTable({
           계정이 너무 많아 일부만 보여요. 아이디 검색이나 상태로 좁혀 주세요.
         </p>
       ) : null}
-      {selected.length > 0 ? (
-        <div role="region" aria-label="선택한 계정 일괄 처리" className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-brand-row px-4 py-2.5">
-          <span className="mr-auto text-[13px] font-semibold text-ink">{selected.length}개 선택</span>
-          <Button size="sm" disabled={busy || activeIds.length === 0} onClick={() => run("suspend", activeIds)}>정지 {activeIds.length}</Button>
-          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("resume", suspendedIds)}>재개 {suspendedIds.length}</Button>
-          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("delete", suspendedIds)} className="!border-danger !text-danger">삭제 {suspendedIds.length}</Button>
-          <Button size="sm" disabled={busy} onClick={() => setPicked(new Set())}>선택 해제</Button>
-        </div>
-      ) : null}
       {staff.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
           조건에 맞는 교직원 계정이 없어요.
         </p>
       ) : (
-        <div className="max-h-[640px] overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[13px]">
-            <thead className="sticky top-0 z-10">
+            <thead>
               <tr className="bg-th text-xs font-semibold text-muted">
                 <th scope="col" className="w-10 px-4 py-2.5 text-left">
                   <input type="checkbox" aria-label="모든 계정 선택" checked={allPicked} disabled={busy} onChange={() => setPicked(allPicked ? new Set() : new Set(staff.map((a) => a.user_id)))} />
@@ -184,6 +175,16 @@ export function StaffTable({
           </table>
         </div>
       )}
+      {selected.length > 0 ? (
+        // 목록이 길어도 화면 아래에 떠 있도록 카드 맨 끝에 sticky로 둔다. Card는 overflow-clip이라 스크롤 영역을 만들지 않는다.
+        <div role="region" aria-label="선택한 계정 일괄 처리" className="sticky bottom-4 z-30 mx-4 mb-4 mt-2 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 shadow-xl">
+          <span className="mr-auto text-[13px] font-semibold text-ink">{selected.length}개 선택</span>
+          <Button size="sm" disabled={busy || activeIds.length === 0} onClick={() => run("suspend", activeIds)}>정지 {activeIds.length}</Button>
+          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("resume", suspendedIds)}>재개 {suspendedIds.length}</Button>
+          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("delete", suspendedIds)} className="!border-danger !text-danger">삭제 {suspendedIds.length}</Button>
+          <Button size="sm" disabled={busy} onClick={() => setPicked(new Set())}>선택 해제</Button>
+        </div>
+      ) : null}
     </Card>
   );
 }

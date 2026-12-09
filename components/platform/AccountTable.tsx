@@ -54,9 +54,9 @@ export function AccountTable({
           조건에 맞는 계정이 없어요.
         </p>
       ) : (
-        <div className="max-h-[520px] overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse whitespace-nowrap text-[13px]">
-            <thead className="sticky top-0">
+            <thead>
               <tr className="bg-th text-xs font-semibold text-muted">
                 {["이름", "아이디", "상태", ""].map((h, i) => (
                   <th key={i} scope="col" className="px-4 py-2.5 text-left">

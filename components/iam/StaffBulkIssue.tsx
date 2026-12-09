@@ -87,15 +87,15 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
     const p = b.preview;
     const checkedAll = p.selectable_count > 0 && b.selected.length >= Math.min(p.selectable_count, STAFF_BATCH_MAX);
     return (
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <CardHeader title="미리보기" aside={`${p.row_count}줄 · 발급 가능 ${p.selectable_count}줄`} />
         <p className="px-[18px] pb-3 text-xs text-muted">
           아직 계정은 만들어지지 않았어요. 발급할 줄을 고르고 아이디와 담임 반을 정한 뒤 발급해 주세요. 한 번에 최대 {STAFF_BATCH_MAX}명까지 발급할 수 있어요.
         </p>
 
-        <div className="max-h-[520px] overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
-            <thead className="sticky top-0 z-10">
+            <thead>
               <tr className="bg-th text-xs font-semibold text-muted">
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <input type="checkbox" aria-label="발급할 수 있는 줄 모두 선택" className="size-4 accent-brand" checked={checkedAll} onChange={(e) => b.toggleAll(e.target.checked)} />
@@ -182,7 +182,7 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
           </table>
         </div>
 
-        <div className="space-y-3 border-t border-line-soft px-[18px] py-4">
+        <div className="sticky bottom-0 z-20 space-y-3 border-t border-line bg-surface px-[18px] py-4 shadow-[0_-6px_16px_rgba(31,42,40,0.08)]">
           {b.tooMany ? <Notice tone="warn">한 번에 {STAFF_BATCH_MAX}명까지만 발급할 수 있어요. 일부를 해제해 주세요.</Notice> : null}
           <ToastOnChange tone="error" value={b.error} />
           <div className="flex flex-wrap items-center gap-2">
