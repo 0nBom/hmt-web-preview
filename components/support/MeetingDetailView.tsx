@@ -32,7 +32,7 @@ export function MeetingDetailView({ id }: { id: string }) {
   const paths = useSupportPaths();
   return (
     <>
-      <p className="text-[13px]">
+      <p className="text-[13px] print:hidden">
         <Link href={paths.meetings} className="font-semibold text-brand underline-offset-2 hover:underline">← 사례회의 목록</Link>
       </p>
       {s.status === "loading" ? <p role="status" className="py-16 text-center text-sm text-muted">회의를 불러오는 중이에요…</p> : null}
@@ -53,12 +53,12 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
   const [includeMemo, setIncludeMemo] = useState(false);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [caption, setCaption] = useState("");
-  const out = (kind: "PDF" | "PRINT") => void s.exportMaterial({ kind, include_memo: includeMemo, include_photos: includePhotos });
+  const out = (kind: "PDF") => void s.exportMaterial({ kind, include_memo: includeMemo, include_photos: includePhotos });
   const hasDecision = meeting.conclusion.trim() !== "" || meeting.support_plan.trim() !== "";
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-brand-soft px-4 py-3 text-brand-dark">
+      <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-brand-soft px-4 py-3 text-brand-dark print:hidden">
         <ClipboardCheck aria-hidden className="size-[22px] shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-bold leading-[21px]">{done ? "확정된 회의자료예요" : "회의자료를 자동으로 만들었어요"}</p>
@@ -68,7 +68,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
         </div>
         <div className="flex gap-2">
           <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => out("PDF")}>PDF로 저장</Button>
-          <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => out("PRINT")}>인쇄용 PDF 받기</Button>
+          <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => window.print()}>인쇄</Button>
           {!done ? (
             <Button variant="outlineBrand" size="sm" className="h-[38px]" disabled={s.busy} onClick={() => void s.refresh()}>다시 생성</Button>
           ) : null}
@@ -76,8 +76,8 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
       </div>
       {s.actionError ? <Notice tone="error" title={s.actionError.title}>{s.actionError.message}</Notice> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_333px]">
-        <Card className="px-8 py-7">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_333px] print:block">
+        <Card className="px-8 py-7 print:border-0 print:p-0 print:shadow-none">
           <header className="border-b-2 border-ink pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -113,7 +113,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
           </section>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4 print:hidden">
           <ConvocationCard
             id={meeting.id}
             startHref={paths.session(meeting.id)}
