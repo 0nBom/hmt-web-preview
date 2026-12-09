@@ -48,10 +48,10 @@ export function studentsOfClass(list: StudentSummary[], grade: number, classNo: 
   return list.filter(isPlaced).filter((s) => s.grade === grade && s.class_no === classNo).sort(byPlace);
 }
 
-/** 화면에 보일 학년·반 목록. 1~3학년·1~3반은 항상 보이고, 학생 목록에 있는 것은 더한다. */
+/** 화면에 보일 학년·반 목록. 학년은 1~3학년이 항상 보이고 학생 목록에 있는 것을 더한다. 반은 학생 목록에 있는 반만 보인다. */
 export function gradesOf(list: StudentSummary[], configured: number[] = []): number[] {
   return [...new Set([1, 2, 3, ...configured, ...list.filter(isPlaced).map((s) => s.grade)])].sort((a, b) => a - b);
 }
 export function classesOf(list: StudentSummary[], grade: number): number[] {
-  return [...new Set([1, 2, 3, ...list.filter(isPlaced).filter((s) => s.grade === grade).map((s) => s.class_no)])].sort((a, b) => a - b);
+  return [...new Set([...list.filter(isPlaced).filter((s) => s.grade === grade).map((s) => s.class_no)])].sort((a, b) => a - b);
 }

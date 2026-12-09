@@ -128,6 +128,7 @@ export function FindStudent({ data, colors, configuredGrades, onPick }: { data: 
             <ChevronLeft aria-hidden className="size-4" />학년 다시 고르기
           </button>
           <p className="text-[15px] font-bold text-app-ink">{grade}학년 몇 반인가요?</p>
+          {classesOf(students, grade).length === 0 ? <p role="status" className="py-6 text-center text-[13px] text-app-ink-3">이 학년에 등록된 반이 없어요.</p> : null}
           <ul className="grid grid-cols-3 gap-2">
             {classesOf(students, grade).map((c) => (
               <li key={c}>
