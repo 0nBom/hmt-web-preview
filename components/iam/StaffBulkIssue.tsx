@@ -11,7 +11,7 @@ import { Notice } from "@/components/ui/Notice";
 import { useStaffBulk } from "@/hooks/useStaffBulk";
 import { downloadStaffImportSample } from "@/lib/api/endpoints";
 import { describeError } from "@/lib/school/errors";
-import { expiresText } from "@/lib/api/labels";
+import { DUTY_LABEL, expiresText } from "@/lib/api/labels";
 import { STAFF_BATCH_MAX } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
@@ -94,13 +94,13 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
         </p>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-[13px]">
+          <table className="w-full min-w-[1100px] border-collapse text-[13px]">
             <thead>
               <tr className="bg-th text-xs font-semibold text-muted">
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <input type="checkbox" aria-label="발급할 수 있는 줄 모두 선택" className="size-4 accent-brand" checked={checkedAll} onChange={(e) => b.toggleAll(e.target.checked)} />
                 </th>
-                {["줄", "이름", "이메일", "연락처", "아이디", "발급", "담임 반"].map((h) => (
+                {["줄", "이름", "이메일", "연락처", "직무", "아이디", "발급", "담임 반"].map((h) => (
                   <th key={h} scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">{h}</th>
                 ))}
               </tr>
@@ -126,6 +126,13 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
                       <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-ink">{r.name || "-"}</td>
                       <td className="px-3 py-2.5 text-xs">{r.email || "-"}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-xs">{r.phone || "-"}</td>
+                      <td className="px-3 py-2.5">
+                        <span className="flex flex-wrap gap-1">
+                          {v.homeroom ? <Badge tone="info">{v.grade && v.class_no ? `${v.grade}학년 ${v.class_no}반 ` : ""}담임</Badge> : null}
+                          {v.duties.map((c) => <Badge key={c} tone="neutral">{DUTY_LABEL[c] ?? c}</Badge>)}
+                          {!v.homeroom && v.duties.length === 0 ? <span className="text-xs text-muted">-</span> : null}
+                        </span>
+                      </td>
                       <td className="px-3 py-2.5">
                         <input
                           aria-label={`${r.row_number}번째 줄 아이디`}
@@ -164,7 +171,7 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
                     {!r.selectable && r.errors.length > 0 ? (
                       <tr className="bg-danger-row">
                         <td />
-                        <td colSpan={7} className="px-3 pb-2 text-xs text-danger">
+                        <td colSpan={8} className="px-3 pb-2 text-xs text-danger">
                           {r.errors.map((e) => e.message).join(" · ")}
                         </td>
                       </tr>
@@ -172,7 +179,7 @@ export function StaffBulkIssue({ onIssued }: { onIssued: () => void }) {
                     {problem ? (
                       <tr>
                         <td />
-                        <td colSpan={7} role="alert" className="px-3 pb-2 text-xs text-danger">{problem}</td>
+                        <td colSpan={8} role="alert" className="px-3 pb-2 text-xs text-danger">{problem}</td>
                       </tr>
                     ) : null}
                   </Fragment>

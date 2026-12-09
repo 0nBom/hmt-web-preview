@@ -2,13 +2,14 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { issueStaffBatch, previewStaffImport } from "@/lib/api/endpoints";
-import { STAFF_BATCH_MAX, type StaffBatchResult, type StaffBatchRow, type StaffImportPreview } from "@/lib/api/types";
+import { STAFF_BATCH_MAX, type StaffBatchResult, type StaffBatchRow, type StaffImportPreview, type DutyCode } from "@/lib/api/types";
 import { LOGIN_ID, normalizePhone } from "@/lib/api/validate";
 import { MAX_ROSTER_BYTES, toBase64 } from "@/lib/roster/format";
 import { describeError, type DescribedError } from "@/lib/school/errors";
 
 /** 미리보기 줄마다 관리자가 정하는 값: 발급 여부, 아이디, 담임 반 */
-export type BulkRow = { checked: boolean; login_id: string; homeroom: boolean; grade: string; class_no: string };
+/** `duties`는 명렬에 적힌 직무(담임 제외). 발급할 때 그대로 보낸다. */
+export type BulkRow = { checked: boolean; login_id: string; homeroom: boolean; grade: string; class_no: string; duties: DutyCode[] };
 type Step = "upload" | "review" | "done";
 
 const homeroomOk = (v: BulkRow) => /^[1-6]$/.test(v.grade) && /^\d{1,2}$/.test(v.class_no) && Number(v.class_no) >= 1 && Number(v.class_no) <= 50;
@@ -50,7 +51,17 @@ export function useStaffBulk(onIssued: () => void) {
       for (const r of data.rows) {
         const pick = r.selectable && count < STAFF_BATCH_MAX;
         if (pick) count += 1;
-        next[r.row_id] = { checked: pick, login_id: r.suggested_login_id, homeroom: false, grade: "", class_no: "" };
+        // 명렬에 직무와 담임 반이 적혀 있으면 미리 채운다(고칠 수 있다).
+        const a = r.account;
+        const homeroom = a?.duty_codes?.includes("HOMEROOM") ?? false;
+        next[r.row_id] = {
+          checked: pick,
+          login_id: r.suggested_login_id,
+          homeroom,
+          grade: homeroom && a?.grade != null ? String(a.grade) : "",
+          class_no: homeroom && a?.class_no != null ? String(a.class_no) : "",
+          duties: (a?.duty_codes ?? []).filter((c) => c !== "HOMEROOM"),
+        };
       }
       setPreview(data);
       setRows(next);
@@ -108,9 +119,10 @@ export function useStaffBulk(onIssued: () => void) {
         email: r.email.trim(),
         phone: normalizePhone(r.phone),
         // 담임 직무와 반을 보내면 서버가 학교 역할을 담임으로 정한다.
-        ...(rows[r.row_id].homeroom
-          ? { duty_codes: ["HOMEROOM" as const], grade: Number(rows[r.row_id].grade), class_no: Number(rows[r.row_id].class_no) }
+        ...(rows[r.row_id].homeroom || rows[r.row_id].duties.length
+          ? { duty_codes: [...(rows[r.row_id].homeroom ? ["HOMEROOM" as const] : []), ...rows[r.row_id].duties] }
           : {}),
+        ...(rows[r.row_id].homeroom ? { grade: Number(rows[r.row_id].grade), class_no: Number(rows[r.row_id].class_no) } : {}),
       },
     }));
     const text = JSON.stringify(body);

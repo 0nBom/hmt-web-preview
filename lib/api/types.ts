@@ -311,6 +311,9 @@ export type StaffImportRow = {
   email: string;
   phone: string;
   suggested_login_id: string;
+  /** 명렬에 적힌 직무·담임 반을 서버가 검증해 만든 발급용 계정. 줄에 문제가 있으면 null이다. */
+  account: AccountIssueRequest | null;
+  student_record_scope: StudentRecordScope | null;
   selectable: boolean;
   errors: StaffImportError[];
 };
