@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { LogoutButton } from "./LogoutButton";
 
@@ -60,8 +60,8 @@ const GROUPS: Group[] = [
   },
 ];
 
-/** `open`/`onNavigate`는 좁은 화면(lg 미만)에서 서랍으로 열고 닫을 때 쓴다. 넓은 화면에서는 늘 고정으로 보인다. */
-export function Sidebar({ open = false, onNavigate }: { open?: boolean; onNavigate?: () => void }) {
+/** `open`/`onNavigate`는 좁은 화면(lg 미만)에서 서랍으로 열고 닫을 때 쓰고, `collapsed`/`onCollapse`는 넓은 화면에서 접을 때 쓴다. */
+export function Sidebar({ open = false, collapsed = false, onCollapse, onNavigate }: { open?: boolean; collapsed?: boolean; onCollapse?: () => void; onNavigate?: () => void }) {
   const pathname = usePathname();
   // 확인 전에는 null이라 메뉴 영역을 비워 두고, 확인이 끝나면 채운다.
   const [access, setAccess] = useState<Access | null>(null);
@@ -92,8 +92,18 @@ export function Sidebar({ open = false, onNavigate }: { open?: boolean; onNaviga
   const showTitles = groups.length > 1;
 
   return (
-    <aside id="app-sidebar" className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px] transition-transform print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? "translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"}`}>
-      <div className="px-[6px]">
+    <aside id="app-sidebar" className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[221px] shrink-0 flex-col border-r border-line bg-surface px-3.5 pb-4 pt-[22px] transition-transform print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${collapsed ? "lg:hidden" : ""} ${open ? "translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"}`}>
+      <div className="relative px-[6px]">
+        {onCollapse ? (
+          <button
+            type="button"
+            aria-label="사이드바 접기"
+            onClick={onCollapse}
+            className="absolute -right-1 -top-2 hidden size-8 items-center justify-center rounded-[8px] text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand lg:flex"
+          >
+            <PanelLeftClose aria-hidden className="size-[18px]" />
+          </button>
+        ) : null}
         <Image src="/brand/logo.png" alt="학생맞춤통합지원" width={168} height={40} priority />
         <Image
           src="/brand/office-of-education.png"
