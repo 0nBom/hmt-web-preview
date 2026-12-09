@@ -2,7 +2,10 @@
 
 import type { ReactNode } from "react";
 import type { ReferralPayload, ReferralPrefill } from "@/lib/api/referrals";
-import s from "./ReferralSheet.module.css";
+import "./ReferralSheet.css";
+
+/** 전역 CSS(ReferralSheet.css)의 클래스 이름 */
+const s = Object.fromEntries(["sheet", "form", "title", "scroll", "table", "gap", "label", "c1", "c2", "c3", "c4", "c5", "footer", "input", "choices", "choice", "detail", "printOnly", "paragraph"].map(n => [n, `rf-${n}`])) as Record<"sheet" | "form" | "title" | "scroll" | "table" | "gap" | "label" | "c1" | "c2" | "c3" | "c4" | "c5" | "footer" | "input" | "choices" | "choice" | "detail" | "printOnly" | "paragraph", string>;
 
 const options = {
   benefits: ["기초생활수급자", "법정한부모", "법정차상위", "기타 저소득"],
@@ -64,9 +67,7 @@ export function emptyReferral(): ReferralPayload {
   };
 }
 
-function Row({ title, children, paragraph = false }: { title: string; children: ReactNode; paragraph?: boolean }) {
-  return <div role="group" aria-label={title} className={paragraph ? `${s.row} ${s.paragraph}` : s.row}><div className={s.label}>{title}</div><div className={s.cell}>{children}</div></div>;
-}
+const LEVEL: Record<string, string> = { ELEMENTARY: "초등학교", MIDDLE: "중학교", HIGH: "고등학교", SPECIAL: "특수학교" };
 
 export function ReferralSheet({ prefill, value, onChange }: {
   prefill: ReferralPrefill; value: ReferralPayload; onChange?: (value: ReferralPayload) => void;
@@ -84,28 +85,60 @@ export function ReferralSheet({ prefill, value, onChange }: {
     const checked = value[key].includes(item);
     return <label key={item} className={s.choice}>{onChange && <input type="checkbox" name={key} value={item} checked={checked} onChange={e => update(key, e.target.checked ? [...value[key], item] : value[key].filter(x => x !== item))} />}{paper(checked ? "☑ " : "□ ")}{item}</label>;
   })}</div>;
-  const group = (key: Group, title: string, other?: TextKey) => <Row title={title}>{choices(key)}{other && <div className={s.detail}>기타 내용: {text(other, `${title} 기타 내용`)}</div>}</Row>;
+  /** 구분 칸 + 항목 칸(체크 목록과 기타 내용). `lead`는 맨 앞의 묶음 제목 칸(rowSpan). */
+  const group = (key: Group, title: string, span: number, other?: TextKey, lead?: ReactNode) =>
+    <tr>{lead}<th scope="row" className={s.label}>{title}</th><td colSpan={span}>{choices(key)}{other && <div className={s.detail}>기타 내용: {text(other, `${title} 기타 내용`)}</div>}</td></tr>;
+  const h = (title: string, extra: { rowSpan?: number; colSpan?: number } = {}) => <th scope="col" className={s.label} {...extra}>{title}</th>;
+  const rowHead = (title: string, rowSpan: number) => <th scope="rowgroup" rowSpan={rowSpan} className={s.label}>{title}</th>;
+
   return <article className={s.sheet} aria-label="학생맞춤통합지원 연계 의뢰서">
-    <header><p>서식 6-5 · 학교 ⇒ 교육(지원)청</p><h2>학생맞춤통합지원 연계 의뢰서</h2><p>학교 → 교육지원청</p></header>
-    <section aria-label="학교 정보" className={s.meta}>
-      <Row title="학교명">{prefill.school_name}</Row><Row title="학교급">{({ ELEMENTARY: "초등학교", MIDDLE: "중학교", HIGH: "고등학교", SPECIAL: "특수학교" } as Record<string, string>)[prefill.school_level] ?? prefill.school_level}</Row><Row title="설립구분">{select("establishment", "설립구분", ["공립", "사립"])}</Row>
-      <Row title="주무부서명">{text("department", "주무부서명")}</Row><Row title="주무부장 성명">{text("department_head", "주무부장 성명")}</Row><Row title="연락처(사무실)">{text("office_phone", "연락처(사무실)")}</Row>
-    </section>
-    <section aria-label="대상 학생 정보" className={s.meta}>
-      <Row title="성명(대상 학생)">{prefill.student_name}</Row><Row title="학년/반">{prefill.grade}학년 {prefill.class_no}반</Row><Row title="생년월일">{text("birth_date", "생년월일")}</Row>
-      <Row title="성별">{select("gender", "성별", ["남", "여"])}</Row><Row title="학생 연락처">{text("student_phone", "학생 연락처")}</Row><Row title="보호자 연락처">{text("guardian_phone", "보호자 연락처")}</Row>
-    </section>
-    <Row title="주소">{text("address", "주소")}</Row>
-    <h3>학생 기본사항 <small>해당 시 체크, 중복 체크 가능</small></h3>
-    {group("benefits", "기초수급 보장현황")}{group("family", "가족현황", "family_other")}{group("student_status", "학생현황", "student_other")}
-    <h3>학생 어려움 <small>해당 시 체크, 중복 체크 가능</small></h3>
-    {group("academic", "학업", "academic_other")}{group("emotional", "심리·정서", "emotional_other")}{group("care", "돌봄·안전·건강", "care_other")}{group("economic", "경제·생활", "economic_other")}
-    <Row title="기타">{text("difficulty_other", "학생 어려움 기타 내용")}</Row>
-    <Row paragraph title="학교에서 지원한 서비스">{choices("school_services")}<div className={s.detail}>구체적 내용: {onChange && <small className="print:hidden">지원 이력이 없으면 ‘지원 이력 없음’으로 입력해 주세요.</small>}{text("school_service_detail", "학교에서 지원한 서비스 구체적 내용")}</div></Row>
-    <Row title="서비스 이용, 개인정보 수집·이용 및 제공 동의">서비스 이용, 개인정보 수집·이용 및 제공에 대한 동의를 받으셨습니까?<div><label className={s.choice}>{onChange && <input type="checkbox" name="consent" checked={value.consent} required onChange={e => update("consent", e.target.checked)} />}{paper(value.consent ? "☑ " : "□ ")}예</label>　동의자 성명(관계): {text("consenter", "동의자 성명(관계)")}</div><small>※ 동의서는 학교에서 보관</small></Row>
-    <Row paragraph title="의뢰 사유 및 학교 의견"><small>※ 학교 내 지원으로 해결이 어려운 복합적 위기에 있는 사안 의뢰</small>{text("opinion", "의뢰 사유 및 학교 의견")}</Row>
-    <h3>교육지원청 지원 요청 사항 <small>한 가지 이상 선택, 중복 체크 가능</small></h3>
-    {group("request_academic", "학업")}{group("request_emotional", "심리·정서")}{group("request_care", "돌봄·안전·건강")}{group("request_economic", "경제·생활")}{group("request_misc", "기타", "request_other")}
-    <footer><p>위와 같이 학생맞춤통합지원 연계 의뢰서를 제출합니다.</p><p>20　　 .　　 .　　 .</p><strong>{prefill.school_name}장　 (직인 생략)</strong></footer>
+    <p className={s.form}>[서식 6-5 학생맞춤통합지원 연계 의뢰서(예시), 학교 ⇨ 교육(지원)청]</p>
+    <h2 className={s.title}>학생맞춤통합지원 연계 의뢰서<small>(학교→교육지원청)</small></h2>
+    <div className={s.scroll}>
+      <table className={s.table}>
+        <caption className="sr-only">학교 정보</caption>
+        <colgroup><col className={s.c1} /><col /><col className={s.c1} /><col /><col className={s.c1} /><col /></colgroup>
+        <tbody>
+          <tr>{h("학교명")}<td>{prefill.school_name}</td>{h("학교급")}<td>{LEVEL[prefill.school_level] ?? prefill.school_level}</td>{h("설립구분")}<td>{select("establishment", "설립구분", ["공립", "사립"])}</td></tr>
+          <tr>{h("주무부서명")}<td>{text("department", "주무부서명")}</td>{h("주무부장 성명")}<td>{text("department_head", "주무부장 성명")}</td>{h("연락처(사무실)")}<td>{text("office_phone", "연락처(사무실)")}</td></tr>
+        </tbody>
+      </table>
+
+      <table className={`${s.table} ${s.gap}`}>
+        <caption className="sr-only">대상 학생 정보와 기본사항·어려움</caption>
+        <colgroup><col className={s.c1} /><col className={s.c2} /><col /><col className={s.c3} /><col /><col className={s.c4} /><col /><col className={s.c5} /><col /></colgroup>
+        <tbody>
+          <tr>{h("성명(대상 학생)")}<td colSpan={2}>{prefill.student_name}</td>{h("학년/반")}<td>{prefill.grade}학년 {prefill.class_no}반</td>{h("생년월일")}<td>{text("birth_date", "생년월일")}</td>{h("성별")}<td>{select("gender", "성별", ["남", "여"])}</td></tr>
+          <tr>{rowHead("연락처", 2)}{h("학생")}<td colSpan={3}>{text("student_phone", "학생 연락처")}</td>{h("주소", { rowSpan: 2 })}<td colSpan={3} rowSpan={2}>{text("address", "주소")}</td></tr>
+          <tr>{h("보호자")}<td colSpan={3}>{text("guardian_phone", "보호자 연락처")}</td></tr>
+
+          <tr>{rowHead("학생 기본사항", 4)}{h("구분")}<th scope="col" colSpan={7} className={s.label}>항목(해당 시 체크, 중복 체크 가능)</th></tr>
+          {group("benefits", "기초수급 보장현황", 7)}{group("family", "가족현황", 7, "family_other")}{group("student_status", "학생현황", 7, "student_other")}
+
+          <tr>{rowHead("학생 어려움", 6)}{h("구분")}<th scope="col" colSpan={7} className={s.label}>항목(해당 시 체크, 중복 체크 가능)</th></tr>
+          {group("academic", "학업", 7, "academic_other")}{group("emotional", "심리·정서", 7, "emotional_other")}{group("care", "돌봄·안전·건강", 7, "care_other")}{group("economic", "경제·생활", 7, "economic_other")}
+          <tr><th scope="row" className={s.label}>기타</th><td colSpan={7}>{text("difficulty_other", "학생 어려움 기타 내용")}</td></tr>
+
+          <tr className={s.paragraph}><th scope="row" colSpan={2} className={s.label}>학교에서 지원한 서비스</th><td colSpan={7}>{choices("school_services")}<div className={s.detail}>(구체적 내용 기재: {onChange && <small className="print:hidden">지원 이력이 없으면 ‘지원 이력 없음’으로 입력해 주세요.</small>}{text("school_service_detail", "학교에서 지원한 서비스 구체적 내용")})</div></td></tr>
+          <tr><th scope="row" colSpan={2} className={s.label}>서비스 이용, 개인정보 수집 이용 제공 동의</th><td colSpan={7}>서비스 이용, 개인정보 수집·이용 및 제공에 대한 동의를 받으셨습니까?<div><label className={s.choice}>{onChange && <input type="checkbox" name="consent" checked={value.consent} required onChange={e => update("consent", e.target.checked)} />}{paper(value.consent ? "☑ " : "□ ")}예</label>(동의자 성명(관계): {text("consenter", "동의자 성명(관계)")}) <small>※ 동의서는 학교에서 보관</small></div></td></tr>
+        </tbody>
+      </table>
+
+      <table className={`${s.table} ${s.gap}`}>
+        <caption className="sr-only">의뢰 사유와 교육지원청 지원 요청 사항</caption>
+        <colgroup><col className={s.c1} /><col className={s.c2} /><col /></colgroup>
+        <tbody>
+          <tr className={s.paragraph}><th scope="row" colSpan={2} className={s.label}>의뢰 사유 및 학교 의견</th><td><small>※ 학교 내 지원으로 해결이 어려운 복합적 위기에 있는 사안 의뢰</small>{text("opinion", "의뢰 사유 및 학교 의견")}</td></tr>
+          <tr>{rowHead("교육지원청 지원 요청 사항", 6)}{h("영역")}<th scope="col" className={s.label}>항목(해당 시 체크, 중복 체크 가능 · 한 가지 이상 선택)</th></tr>
+          {group("request_academic", "학업", 1)}{group("request_emotional", "심리·정서", 1)}{group("request_care", "돌봄·안전·건강", 1)}{group("request_economic", "경제·생활", 1)}{group("request_misc", "기타", 1, "request_other")}
+        </tbody>
+      </table>
+
+      <div className={s.footer}>
+        <p>위와 같이 학생맞춤통합지원 연계 의뢰서를 제출합니다.</p>
+        <p>20　　 .　　 .　　 .</p>
+        <strong>{prefill.school_name}장　　　 (직인 생략)</strong>
+      </div>
+    </div>
   </article>;
 }

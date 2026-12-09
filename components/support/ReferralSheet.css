@@ -1,0 +1,72 @@
+/* 이 저장소의 Turbopack 설정("*.css" → tailwind 로더)에서는 .module.css가 해시되지 않아 전역 CSS가 된다. 그래서 모듈 대신 rf- 접두사 전역 클래스를 쓴다. */
+.rf-sheet {
+  --rule: var(--color-line);
+  --heading: var(--color-th);
+  margin: 0 auto;
+  max-width: 64rem;
+  min-width: 0;
+  padding: clamp(.75rem, 3vw, 2rem);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--rule);
+  line-height: 1.55;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.rf-sheet small { font-size: .82em; color: var(--color-muted); }
+.rf-form { margin-bottom: .6rem; font-size: .82em; color: var(--color-muted); }
+.rf-title { margin-bottom: .8rem; padding: .5em 1em; background: var(--color-dark); color: #fff; text-align: center; font-size: clamp(1.1rem, 3vw, 1.55rem); font-weight: 750; }
+.rf-title small { margin-inline-start: .4em; font-size: .5em; font-weight: 400; color: #fff; }
+.rf-scroll { overflow-x: auto; }
+.rf-table { width: 100%; min-width: 40rem; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
+.rf-table th, .rf-table td { min-width: 0; padding: .45em .6em; border: 1px solid var(--rule); vertical-align: middle; text-align: left; white-space: pre-wrap; }
+.rf-gap { margin-top: .6em; }
+.rf-label { background: var(--heading); text-align: center !important; font-weight: 600; }
+.rf-c1 { width: 8.4em; }
+.rf-c2 { width: 7.4em; }
+.rf-c3 { width: 4.6em; }
+.rf-c4 { width: 5.6em; }
+.rf-c5 { width: 4em; }
+.rf-footer { margin-top: .6em; padding: 1.2em .8em; border: 2px solid var(--rule); text-align: center; }
+.rf-footer p + p { margin: .6em 0; }
+.rf-footer strong { font-size: 1.15em; }
+.rf-input { display: block; width: 100%; padding: .25em .5em; border: 1px solid var(--color-line); border-radius: .25em; background: var(--color-surface); color: inherit; font: inherit; }
+textarea.rf-input { resize: vertical; }
+.rf-input:focus-visible, .rf-choice input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.rf-choices { display: flex; flex-wrap: wrap; gap: .18em 1em; }
+.rf-choice { display: inline-block; max-width: 100%; }
+.rf-choice input { margin-inline-end: .32em; accent-color: var(--color-brand); }
+.rf-detail { margin-top: .25em; }
+.rf-printOnly { display: none; }
+@page referral-sheet { size: A4 portrait; margin: 10mm; }
+@media print {
+  .rf-sheet { page: referral-sheet; }
+  /* Remove sibling branches, not just their paint: hidden dashboard panels must not paginate. */
+  body:has(.rf-sheet) :not(.rf-sheet):not(:has(.rf-sheet)):not(.rf-sheet *) { display: none !important; }
+  html:has(.rf-sheet), body:has(.rf-sheet), body *:has(.rf-sheet) {
+    display: block !important; position: static !important; overflow: visible !important;
+    width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; box-shadow: none !important; background: white !important; transform: none !important;
+  }
+  .rf-sheet { --rule: #888; --heading: #eee; margin: 0; padding: 0; max-width: none; border: 0; color: black; background: white; color-scheme: light; font: 9pt/1.35 sans-serif; }
+  .rf-title { padding: .3em .8em; font-size: 15pt; background: #333; color: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rf-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rf-sheet small, .rf-form { color: #333; }
+  .rf-scroll { overflow: visible; }
+  .rf-table { min-width: 0; }
+  .rf-sheet input, .rf-sheet textarea, .rf-sheet select { display: none !important; }
+  .rf-printOnly { display: inline; white-space: pre-wrap; }
+  .rf-input + .rf-printOnly { display: block; }
+  .rf-table th, .rf-table td { padding: .18em .42em; }
+  .rf-choices { display: block; }
+  .rf-choice { margin-inline-end: .8em; }
+  .rf-detail { margin-top: .1em; }
+  .rf-detail .rf-printOnly { display: inline; }
+  .rf-gap { margin-top: .35em; }
+  .rf-table tr { break-inside: avoid; }
+  /* 긴 문단이 든 줄은 쪽을 넘겨도 되게 한다. */
+  .rf-table tr.rf-paragraph { break-inside: auto; }
+  .rf-paragraph td > span { display: block; }
+  .rf-footer { break-inside: avoid; }
+}

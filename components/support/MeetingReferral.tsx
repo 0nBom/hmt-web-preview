@@ -12,7 +12,7 @@ import type { Stage } from "@/lib/support/plan";
 import { emptyReferral, missingReferralFields, ReferralSheet } from "./ReferralSheet";
 
 type Props = {
-  id: string; stage: Stage | null; done: boolean; busy: boolean; stageSaved: boolean;
+  id: string; /** 회의를 만들 때 적은 사유. 의뢰 사유 및 학교 의견의 초안으로 채운다. */ reason: string; stage: Stage | null; done: boolean; busy: boolean; stageSaved: boolean;
   onBusy: (busy: boolean) => void; saveStage: () => Promise<boolean>;
 };
 
@@ -31,9 +31,11 @@ export function MeetingReferral(props: Props) {
   </Card>;
 }
 
-function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }: Props & { close: () => void }) {
+function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, close }: Props & { close: () => void }) {
   const [prefill, setPrefill] = useState<ReferralPrefill | null>(null);
-  const [value, setValue] = useState(emptyReferral);
+  // 회의 사유가 있으면 "의뢰 사유 및 학교 의견"의 초안으로 미리 채운다(고칠 수 있다).
+  const [initial] = useState(() => ({ ...emptyReferral(), opinion: reason.trim().slice(0, 2000) }));
+  const [value, setValue] = useState(initial);
   const [error, setError] = useState<DescribedError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [submitted, setSubmitted] = useState(false);
@@ -42,7 +44,7 @@ function Editor({ id, stage, done, stageSaved, saveStage, busy, onBusy, close }:
   const active = useRef(false);
   const { confirm, dialog } = useConfirm();
   // 의뢰서는 따로 저장되지 않으므로, 쓰다 만 내용이 있으면 새로고침·탭 닫기 전에 경고한다.
-  useUnsavedGuard(!!prefill && !submitted && JSON.stringify(value) !== JSON.stringify(emptyReferral()));
+  useUnsavedGuard(!!prefill && !submitted && JSON.stringify(value) !== JSON.stringify(initial));
   const missing = missingReferralFields(value);
   if (!stage) missing.unshift("회의 결정 기록에서 지원 단계 선택");
 

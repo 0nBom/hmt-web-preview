@@ -312,7 +312,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
         </div>
       </div>
       {need ? (
-        <MeetingReferral id={meeting.id} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
+        <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
           saveStage={saveDecision} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
       ) : null}
     </>
