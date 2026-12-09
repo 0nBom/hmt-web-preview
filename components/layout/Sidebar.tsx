@@ -29,7 +29,7 @@ const GROUPS: Group[] = [
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
       { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
       { label: "학년별 체육복 색", icon: Palette, href: "/school/grade-settings" },
-      { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
+      { label: "학생 명단 등록·조회", icon: GraduationCap, href: "/school/student-roster", verifiedOnly: true },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
     ],
   },
