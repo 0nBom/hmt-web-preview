@@ -11,7 +11,6 @@ import { CandidateAction } from "./CandidateAction";
 
 type Kind = "" | "CRISIS" | "SIGNAL" | "NONE";
 const KINDS = [{ value: "CRISIS", label: "위기 알림" }, { value: "SIGNAL", label: "교차 감지" }, { value: "NONE", label: "감지 사유 없음" }];
-const STATUSES = (Object.keys(CANDIDATE_STATUS) as (keyof typeof CANDIDATE_STATUS)[]).map((k) => ({ value: k, label: CANDIDATE_STATUS[k].label }));
 
 /** 감지 학생 목록: 학생 한 명당 한 줄. 교직원별 입력 건수는 집계하지 않는다. */
 export function DetectedStudentTable({
@@ -24,16 +23,14 @@ export function DetectedStudentTable({
   onStart: (reason: CandidateReason) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
   const [kind, setKind] = useState<Kind>("");
   const [strength, setStrength] = useState("");
-  const active = Boolean(query.trim() || status || kind || strength);
-  const reset = () => { setQuery(""); setStatus(""); setKind(""); setStrength(""); };
+  const active = Boolean(query.trim() || kind || strength);
+  const reset = () => { setQuery(""); setKind(""); setStrength(""); };
 
   const shown = useMemo(() => {
     const match = createMatcher(query);
     return students.filter((c) => {
-      if (status && c.status !== status) return false;
       if (kind === "CRISIS" && !c.reasons.some((r) => r.source === "CRISIS_ALERT")) return false;
       if (kind === "SIGNAL" && !c.reasons.some((r) => r.source !== "CRISIS_ALERT")) return false;
       if (kind === "NONE" && c.reasons.length > 0) return false;
@@ -41,14 +38,13 @@ export function DetectedStudentTable({
       if (strength === "NONE" && c.strength_count > 0) return false;
       return match([c.display_name, `${c.grade}학년 ${c.class_no}반`, ...c.reasons.map((r) => r.label)]);
     });
-  }, [students, query, status, kind, strength]);
+  }, [students, query, kind, strength]);
 
   return (
     <Card className="overflow-hidden">
       <CardHeader title="검토 후보 학생 목록" aside="학생 한 명당 한 줄 · 교직원별 입력 건수는 집계하지 않아요" />
       <FilterBar shown={shown.length} total={students.length} unit="명" active={active} onReset={reset}>
         <FilterSearch value={query} onChange={setQuery} label="학생 이름·감지 사유 검색" placeholder="이름·감지 사유 검색" />
-        <FilterSelect value={status} onChange={setStatus} label="회의 상태" allLabel="회의 상태 전체" options={STATUSES} />
         <FilterSelect value={kind} onChange={(v) => setKind(v as Kind)} label="감지 사유 종류" allLabel="감지 사유 전체" options={KINDS} />
         <FilterSelect value={strength} onChange={setStrength} label="강점 기록" allLabel="강점 전체" options={[{ value: "HAS", label: "강점 있음" }, { value: "NONE", label: "강점 없음" }]} />
       </FilterBar>
@@ -72,7 +68,7 @@ export function DetectedStudentTable({
             </thead>
             <tbody className="divide-y divide-line-soft">
               {shown.map((c) => {
-                const crisis = c.reasons.some((r) => r.source === "CRISIS_ALERT") && c.status === "WAITING";
+                const crisis = c.reasons.some((r) => r.source === "CRISIS_ALERT");
                 const status = CANDIDATE_STATUS[c.status];
                 const busy = c.reasons.some((r) => startingKey === `${r.source}:${r.id}`);
                 return (

@@ -119,6 +119,4 @@ export function yearRange(now: Date): { from: string; to: string } {
 
 export const CANDIDATE_STATUS = {
   WAITING: { label: "회의 대기", tone: "danger" },
-  SCHEDULED: { label: "회의 예정", tone: "warn" },
-  IN_SUPPORT: { label: "지원 중", tone: "info" },
 } as const;

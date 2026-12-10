@@ -89,6 +89,9 @@ export type MeetingSummary = {
   retention_type: "GENERAL" | "RETAINED";
   result: "SUPPORT_CONFIRMED" | "MONITORING_CONTINUED" | "NOT_CRITICAL" | null;
   created_at: string;
+  student_id: string;
+  /** 회의 당시 학생 이름·학년·반·번호. 예전 자료는 연결된 학적에서 채우고, 그것도 못 읽으면 null */
+  student: ObservationStudent | null;
 };
 export type Meeting = MeetingSummary & {
   reason: string;
@@ -125,7 +128,8 @@ export type MeetingCandidate = {
   class_no: number;
   student_no: number;
   reasons: CandidateReason[];
-  status: "WAITING" | "SCHEDULED" | "IN_SUPPORT";
+  /** 서버는 회의 대기 학생만 돌려준다(일정이 잡혔거나 진행·확정된 학생은 목록에서 빠진다). */
+  status: "WAITING";
   meeting_id: string | null;
   meeting_state: MeetingState | null;
   strength_count: number;

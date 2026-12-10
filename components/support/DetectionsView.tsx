@@ -9,7 +9,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { useDetections } from "@/hooks/useDetections";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { gradeCountOf } from "@/lib/record/grades";
-import type { CandidateReason, SupportLevel } from "@/lib/api/types";
+import type { CandidateReason, MeetingSummary, SupportLevel } from "@/lib/api/types";
 import { AREAS, type PeriodChoice } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
 import { CriteriaCard } from "./CriteriaCard";
@@ -42,18 +42,29 @@ export function DetectionsView() {
     [gradeCount, s.grades],
   );
   const isCrisis = (r: CandidateReason) => r.source === "CRISIS_ALERT";
-  const crisisStudent = candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
+  const crisisStudent = candidates.find((c) => c.reasons.some(isCrisis)) ?? null;
   const crisisReason = crisisStudent?.reasons.find(isCrisis) ?? null;
 
   const counts = useMemo(
     () => ({
-      waiting: list.filter((c) => c.status === "WAITING").length,
-      support: list.filter((c) => c.status === "IN_SUPPORT").length,
-      // 위기 알림 학생은 사례회의를 기다리는 학생만 센다. 회의가 잡혔거나 지원 중이면 뺀다.
-      crisis: list.filter((c) => c.status === "WAITING" && c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
+      // 후보 목록은 서버가 회의 대기 학생만 돌려준다.
+      waiting: list.length,
+      crisis: list.filter((c) => c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
     }),
     [list],
   );
+  // 지원 중 = 학생별로 가장 최근에 확정된 회의가 선별·집중 지원인 학생(회의 목록의 student_id로 센다).
+  const supporting = useMemo(() => {
+    const latest = new Map<string, MeetingSummary>();
+    for (const m of s.meetings) {
+      if (m.state !== "FINALIZED" || !m.support_level) continue;
+      const prev = latest.get(m.student_id);
+      if (!prev || m.created_at > prev.created_at) latest.set(m.student_id, m);
+    }
+    return [...latest.values()].filter(
+      (m) => (m.support_level === "TARGETED" || m.support_level === "INTENSIVE") && (s.grades === null || (m.student !== null && s.grades.includes(m.student.grade))),
+    ).length;
+  }, [s.meetings, s.grades]);
   const areas = useMemo(
     () => AREAS.map((code) => ({ code, count: s.stats?.domains.find((d) => d.code === code)?.record_count ?? 0 })),
     [s.stats],
@@ -127,7 +138,7 @@ export function DetectionsView() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="검토 후보 학생" value={dash(`${list.length}명`)} />
             <StatCard label="회의 대기" value={dash(`${counts.waiting}명`)} tone="danger" />
-            <StatCard label="지원 중 (선별·집중)" value={dash(`${counts.support}명`)} tone="warn" />
+            <StatCard label="지원 중 (선별·집중)" value={dash(`${supporting}명`)} tone="warn" />
             <StatCard label="위기 · 회의 대기" value={dash(`${counts.crisis}명`)} tone="danger" />
           </div>
 

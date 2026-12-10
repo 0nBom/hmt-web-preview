@@ -46,7 +46,7 @@ export function MeetingsView() {
     const start = (m: MeetingSummary) => s.convocations[m.id]?.starts_at ?? "";
     const list = inTab.filter((m) => {
       const c = s.convocations[m.id];
-      if (!match(m.title)) return false;
+      if (!match([m.title, m.student?.name ?? ""])) return false;
       if (year && String(m.academic_year) !== year) return false;
       if (level === "UNCONFIRMED" ? m.support_level !== null : level && m.support_level !== level) return false;
       // 소집을 아직 읽는 중(undefined)인 회의는 일정 유무를 알 수 없어서 걸러내지 않는다.
@@ -76,12 +76,12 @@ export function MeetingsView() {
         description="학교 전체 회의 목록이에요. 새 회의는 감지 통계에서 학생을 골라 열어요."
         aside={
           <label className="relative block w-[266px]">
-            <span className="sr-only">학생 이름으로 찾기</span>
+            <span className="sr-only">학생 이름·회의 제목으로 찾기</span>
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-placeholder" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="학생 이름으로 찾기"
+              placeholder="학생 이름·회의 제목 찾기"
               className="h-11 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand"
             />
           </label>
@@ -156,10 +156,17 @@ export function MeetingsView() {
                         <span className="block text-xs font-normal text-muted">{c?.location ?? ""}</span>
                       </th>
                       <td className="px-3 py-3 align-middle">
-                        <span className="block text-sm font-semibold text-ink">{m.title}</span>
-                        <span className="block text-xs text-muted">{m.academic_year}학년도</span>
+                        {m.student ? (
+                          <>
+                            <span className="block text-sm font-semibold text-ink">{m.student.name}</span>
+                            <span className="block text-xs text-muted">{m.student.grade}학년 {m.student.class_no}반 {m.student.student_no}번 · {m.academic_year}학년도</span>
+                          </>
+                        ) : (
+                          <span className="block text-xs text-muted">{m.academic_year}학년도</span>
+                        )}
                       </td>
                       <td className="px-3 py-3 align-middle">
+                        <span className="mb-1 block text-xs text-ink-2">{m.title}</span>
                         {m.state === "FINALIZED" ? (
                           <Badge tone="brand">{m.support_level ? SUPPORT_LEVEL_LABEL[m.support_level] : "확정"}</Badge>
                         ) : c?.state === "CANCELLED" ? (
