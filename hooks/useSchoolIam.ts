@@ -141,8 +141,8 @@ export function useSchoolIam() {
         await resetStaffDevice(a.user_id);
         setDeviceReset({ login_id: a.login_id, name: a.name ?? "" });
       }, {
-        title: "기기를 해제했어요",
-        message: `${a.name || a.login_id} 선생님의 로그인이 풀렸어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요. 등록 코드가 필요하면 '코드 재발급'을 쓰세요.`,
+        title: "기기를 초기화했어요",
+        message: `${a.name || a.login_id} 선생님의 기기가 초기화됐어요. 새 휴대폰에서 앱을 열어 기기를 다시 등록하도록 안내해 주세요.`,
       }),
     deviceReset,
     dismissDeviceReset: useCallback(() => setDeviceReset(null), []),
