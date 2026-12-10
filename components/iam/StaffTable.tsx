@@ -46,7 +46,7 @@ export function StaffTable({
   /** 고른 계정을 한꺼번에 처리한다 */
   onBatch: (action: StaffAccountBatchAction, userIds: string[]) => Promise<boolean>;
   onReissue: (account: StaffAccount) => void;
-  /** 휴대폰을 바꾼 교사의 기기를 해제한다 */
+  /** 휴대폰을 바꾼 교사의 기기를 초기화한다 */
   onResetDevice: (account: StaffAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
@@ -148,9 +148,9 @@ export function StaffTable({
                               disabled={busy}
                               onClick={() => {
                                 void confirm({
-                                  title: `${a.name ?? a.login_id} 선생님의 기기를 해제할까요?`,
+                                  title: `${a.name ?? a.login_id} 선생님의 기기를 초기화할까요?`,
                                   message: "로그인이 풀리고, 새 휴대폰에서 다시 등록해야 해요.",
-                                  confirmLabel: "기기 해제",
+                                  confirmLabel: "기기 초기화",
                                   tone: "danger",
                                 }).then((ok) => { if (ok) onResetDevice(a); });
                               }}
