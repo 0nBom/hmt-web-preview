@@ -13,6 +13,7 @@ import type { Convocation, MeetingSummary } from "@/lib/api/types";
 import { SUPPORT_LEVEL_LABEL, whenLabel } from "@/lib/support/derive";
 import { useSupportPaths } from "./useSupportPaths";
 import { LoadingBlock } from "@/components/ui/Skeleton";
+import { createMatcher } from "@/lib/search/hangul";
 
 type Tab = "upcoming" | "past";
 const linkButton =
@@ -25,11 +26,11 @@ export function MeetingsView() {
   const [query, setQuery] = useState("");
 
   const shown = useMemo(() => {
-    const q = query.trim();
+    const match = createMatcher(query);
     const start = (m: MeetingSummary) => s.convocations[m.id]?.starts_at ?? "";
     // 확정됐거나 소집이 취소된 회의는 "지난 회의"에 둔다. 아직 읽지 못한 소집은 예정으로 본다.
     const done = (m: MeetingSummary) => m.state === "FINALIZED" || s.convocations[m.id]?.state === "CANCELLED";
-    const list = s.meetings.filter((m) => (tab === "upcoming" ? !done(m) : done(m)) && (!q || m.title.includes(q)));
+    const list = s.meetings.filter((m) => (tab === "upcoming" ? !done(m) : done(m)) && match(m.title));
     // 예정은 가까운 일정부터(일정 없는 회의는 맨 뒤), 지난 회의는 최근에 만든 순.
     return tab === "upcoming"
       ? list.sort((a, b) => (start(a) || "9").localeCompare(start(b) || "9"))

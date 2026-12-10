@@ -1,4 +1,5 @@
 import type { StudentSummary } from "@/lib/api/types";
+import { createMatcher } from "@/lib/search/hangul";
 
 /** 체육복·명찰 색(앱과 같은 값). 학년 카드·띠·점에 쓴다. */
 export const GRADE_COLORS: Record<number, { name: string; bg: string; fg: string }> = {
@@ -38,8 +39,9 @@ const byPlace = (a: Placed, b: Placed) => a.grade - b.grade || a.class_no - b.cl
 export function searchStudents(list: StudentSummary[], query: string): Placed[] {
   const q = query.trim();
   if (!q) return [];
+  const match = createMatcher(q);
   const placed = list.filter(isPlaced);
-  const hits = /^\d+$/.test(q) ? placed.filter((s) => studentCode(s).startsWith(q)) : placed.filter((s) => s.display_name.includes(q));
+  const hits = /^\d+$/.test(q) ? placed.filter((s) => studentCode(s).startsWith(q)) : placed.filter((s) => match(s.display_name));
   return hits.sort(byPlace);
 }
 

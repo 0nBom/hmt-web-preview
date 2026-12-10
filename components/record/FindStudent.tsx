@@ -8,6 +8,7 @@ import { StudentPhoto } from "@/components/students/StudentPhoto";
 import type { DescribedError } from "@/lib/api/errors";
 import type { StudentSummary } from "@/lib/api/types";
 import { classesOf, gradeColor, gradesOf, isPlaced, placeLabel, searchStudents, studentsOfClass, type GradeColorMap } from "@/lib/record/grades";
+import { createMatcher } from "@/lib/search/hangul";
 
 type Load = { status: "loading" | "ready" | "unauthenticated" | "error"; students: StudentSummary[]; error: DescribedError | null; reload: () => void };
 
@@ -64,7 +65,8 @@ export function FindStudent({ data, colors, configuredGrades, onPick }: { data: 
     const color = gradeColor(grade, colors);
     const all = studentsOfClass(students, grade, classNo);
     const q = classQuery.trim();
-    const shown = q ? all.filter((s) => s.display_name.includes(q) || String(s.student_no) === q) : all;
+    const match = createMatcher(q);
+    const shown = q ? all.filter((s) => match(s.display_name) || String(s.student_no) === q) : all;
     return (
       <div>
         <div className="flex items-center gap-2 px-3 py-2.5" style={{ backgroundColor: color.bg, color: color.fg }}>

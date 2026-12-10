@@ -8,6 +8,7 @@ import { SortHeader } from "@/components/ui/SortHeader";
 import { useSort } from "@/hooks/useSort";
 import type { StudentSummary } from "@/lib/api/types";
 import { StudentPhoto } from "./StudentPhoto";
+import { createMatcher } from "@/lib/search/hangul";
 
 /** 학생별 영역 현황 표(Figma 9번)와 같은 카드·머리글 스타일의 담당 학생 목록. */
 const SORT = {
@@ -32,11 +33,12 @@ export function StudentTable({ students, onDelete, busyId }: { students: Student
 
   const matched = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const match = createMatcher(q);
     return students.filter(
       (s) =>
         (!grade || String(s.grade) === grade) &&
         (!classNo || String(s.class_no) === classNo) &&
-        (!q || s.display_name.toLowerCase().includes(q) || s.reference.toLowerCase().includes(q)),
+        (!q || match(s.display_name) || s.reference.toLowerCase().includes(q)),
     );
   }, [students, query, grade, classNo]);
   // 처음에는 학년·반·번호 순으로 보인다.

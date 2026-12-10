@@ -12,6 +12,7 @@ import { useStudentRoster } from "@/hooks/useStudentRoster";
 import type { LocalRosterIssue } from "@/lib/api/types";
 import { FileCard } from "./FileCard";
 import { StudentAddForm } from "./StudentAddForm";
+import { createMatcher } from "@/lib/search/hangul";
 
 const PAGE = 100;
 const ISSUE_TEXT: Record<LocalRosterIssue["code"], string> = {
@@ -33,7 +34,8 @@ export function StudentRosterView() {
     const rows = p?.rows ?? [];
     const q = query.trim();
     if (!q) return rows;
-    return rows.filter((r) => [`${r.grade}학년`, `${r.classroom}반`, `${r.number}번`, r.name].some((v) => v.includes(q)) || `${r.grade}-${r.classroom}-${r.number}` === q);
+    const match = createMatcher(q);
+    return rows.filter((r) => match([`${r.grade}학년`, `${r.classroom}반`, `${r.number}번`, r.name]) || `${r.grade}-${r.classroom}-${r.number}` === q);
   }, [p, query]);
   const pages = Math.max(1, Math.ceil(matched.length / PAGE));
   const at = Math.min(page, pages - 1);

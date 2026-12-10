@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { createMatcher } from "@/lib/search/hangul";
 
 export type SelectOption = {
   value: string;
@@ -12,8 +13,6 @@ export type SelectOption = {
   /** 비활성 이유(옵션 오른쪽에 표시) */
   disabledReason?: string;
 };
-
-const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, "");
 
 /**
  * 검색 가능한 select(ARIA combobox + listbox).
@@ -53,9 +52,8 @@ export function SearchableSelect({
   const selected = options.find((o) => o.value === value) ?? null;
 
   const filtered = useMemo(() => {
-    const q = normalize(query ?? "");
-    if (!q) return options;
-    return options.filter((o) => normalize(`${o.label} ${o.hint ?? ""}`).includes(q));
+    const match = createMatcher(query ?? "");
+    return options.filter((o) => match(`${o.label} ${o.hint ?? ""}`));
   }, [options, query]);
 
   useEffect(() => {
