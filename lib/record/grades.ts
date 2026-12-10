@@ -48,6 +48,13 @@ export function studentsOfClass(list: StudentSummary[], grade: number, classNo: 
   return list.filter(isPlaced).filter((s) => s.grade === grade && s.class_no === classNo).sort(byPlace);
 }
 
+/** 학교급별 학년 수: 초등학교 1~6학년, 중·고등학교 1~3학년. 학교급을 모르면 null. */
+export function gradeCountOf(schoolLevel: string | null | undefined): number | null {
+  if (schoolLevel === "ELEMENTARY") return 6;
+  if (schoolLevel === "MIDDLE" || schoolLevel === "HIGH") return 3;
+  return null;
+}
+
 /** 화면에 보일 학년·반 목록. 학년은 1~3학년이 항상 보이고 학생 목록에 있는 것을 더한다. 반은 학생 목록에 있는 반만 보인다. */
 export function gradesOf(list: StudentSummary[], configured: number[] = []): number[] {
   return [...new Set([1, 2, 3, ...configured, ...list.filter(isPlaced).map((s) => s.grade)])].sort((a, b) => a - b);

@@ -7,10 +7,13 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { useDetections } from "@/hooks/useDetections";
+import { useObservationForm } from "@/hooks/useObservationForm";
+import { gradeCountOf } from "@/lib/record/grades";
 import type { CandidateReason, SupportLevel } from "@/lib/api/types";
 import { AREAS, PERIODS, type PeriodId } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
 import { CriteriaCard } from "./CriteriaCard";
+import { GradeFilter } from "./GradeFilter";
 import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
@@ -25,6 +28,7 @@ const selectClass =
 
 export function DetectionsView() {
   const s = useDetections();
+  const { form } = useObservationForm();
   const router = useRouter();
   const paths = useSupportPaths();
   const [picked, setPicked] = useState<string | null>(null);
@@ -34,9 +38,14 @@ export function DetectionsView() {
   // 학년을 고르면 통계뿐 아니라 인원 카드와 학생 목록에도 같은 학년만 보인다. 위기 알림은 학년과 상관없이 위에 보인다.
   // 학생 이름은 가운데를 가려서 보여 준다(학년·반·번호는 그대로).
   const candidates = useMemo(() => s.candidates.map((c) => ({ ...c, display_name: maskName(c.display_name) })), [s.candidates]);
-  const list = useMemo(() => (s.grade === null ? candidates : candidates.filter((c) => c.grade === s.grade)), [candidates, s.grade]);
-  // 통계 API는 1~6학년을 받는다. 학교급을 알 수 없으므로 1~6학년과 실제 학생이 있는 학년을 보여 준다.
-  const gradeOptions = useMemo(() => [...new Set([1, 2, 3, 4, 5, 6, ...s.candidates.map((c) => c.grade)])].sort((a, b) => a - b), [s.candidates]);
+  const list = useMemo(() => (s.grades === null ? candidates : candidates.filter((c) => s.grades?.includes(c.grade))), [candidates, s.grades]);
+  // 학교급에 맞춰 초등학교는 1~6학년, 중·고등학교는 1~3학년만 보인다(학교급을 아직 모르면 1~6학년).
+  // 이미 고른 학년은 학교급을 늦게 알게 되어도 목록에서 사라지지 않게 남긴다.
+  const gradeCount = gradeCountOf(form?.school_level) ?? 6;
+  const gradeOptions = useMemo(
+    () => [...new Set([...Array.from({ length: gradeCount }, (_, i) => i + 1), ...(s.grades ?? [])])].sort((a, b) => a - b),
+    [gradeCount, s.grades],
+  );
   const selected = list.find((c) => c.enrollment_id === picked) ?? list[0] ?? null;
   const isCrisis = (r: CandidateReason) => r.source === "CRISIS_ALERT";
   const crisisStudent = candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
@@ -79,13 +88,8 @@ export function DetectionsView() {
                 <option key={p.id} value={p.id}>{p.label}</option>
               ))}
             </select>
-            <label htmlFor="grade" className="ml-2">학년</label>
-            <select id="grade" className={selectClass} value={s.grade ?? ""} onChange={(e) => s.setGrade(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">전체</option>
-              {gradeOptions.map((g) => (
-                <option key={g} value={g}>{g}학년</option>
-              ))}
-            </select>
+            <span className="ml-2">학년</span>
+            <GradeFilter options={gradeOptions} value={s.grades} onChange={(next) => s.setGrades(next, gradeOptions)} />
           </div>
         }
       />
@@ -139,8 +143,8 @@ export function DetectionsView() {
 
           {paths.detections === "/school/stats" ? <CriteriaCard /> : null}
 
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
-            <MonthlyDetections stats={s.stats} failed={Boolean(s.statsError)} />
+          <div aria-busy={s.statsLoading} className={`grid items-start gap-5 transition-opacity lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] ${s.statsLoading ? "opacity-60" : ""}`}>
+            <MonthlyDetections stats={s.stats} failed={Boolean(s.statsError)} loading={s.statsLoading} />
             <AreaDetections areas={areas} levels={levels} levelsUnavailable={s.meetingsFailed} />
           </div>
 

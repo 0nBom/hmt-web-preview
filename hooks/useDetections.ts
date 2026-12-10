@@ -6,6 +6,7 @@ import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CandidateReason, Meeting, MeetingCandidate, MeetingSummary, ObservationStats } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { periodRange, type PeriodId } from "@/lib/support/derive";
+import { mergeStats } from "@/lib/support/mergeStats";
 
 type Status = "loading" | "ready" | "error";
 const MAX_PAGES = 20;
@@ -13,10 +14,13 @@ const MAX_PAGES = 20;
 /**
  * 감지 학생 통계 화면 데이터(학교 관리자): 회의 후보(감지 학생)·기간별 관찰 통계·회의 목록을 불러온다.
  * 통계와 회의 목록은 못 읽어도 후보만으로 화면을 그린다.
+ * 기간·학년은 통계에만 영향을 주므로, 둘을 바꿀 때는 통계만 다시 받고 후보·회의 목록은 다시 받지 않는다.
+ * 통계 API는 학년을 하나만 받아서, 학년을 여러 개 고르면 학년마다 동시에 받아 합친다(null은 전체 학년, 한 번만 호출).
  */
 export function useDetections() {
   const [period, setPeriod] = useState<PeriodId>("month");
-  const [grade, setGrade] = useState<number | null>(null);
+  const [grades, setGradesState] = useState<number[] | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<DescribedError | null>(null);
   const [candidates, setCandidates] = useState<MeetingCandidate[]>([]);
@@ -30,7 +34,9 @@ export function useDetections() {
   const [meetingsFailed, setMeetingsFailed] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [startError, setStartError] = useState<DescribedError | null>(null);
+  const [statsReload, setStatsReload] = useState(0);
   const seq = useRef(0);
+  const statsSeq = useRef(0);
   // 같은 감지 사유로 다시 눌러도 회의가 하나만 생기도록, 사유마다 멱등 키를 하나씩 쓴다.
   const keys = useRef(new Map<string, string>());
 
@@ -38,15 +44,10 @@ export function useDetections() {
     const n = ++seq.current;
     setStatus("loading");
     setError(null);
-    const range = periodRange(period, new Date());
     try {
       const all: MeetingCandidate[] = [];
       let after: string | null = null;
-      const [statsResult, meetingsResult, first] = await Promise.all([
-        getSchoolObservationStats({ ...range, bucket: "month", grade }).then(
-          (value) => ({ value, error: null as DescribedError | null }),
-          (e: unknown) => ({ value: null, error: describeError(e) }),
-        ),
+      const [meetingsResult, first] = await Promise.all([
         getMeetings().then((m) => ({ list: m.meetings, failed: false }), () => ({ list: [] as MeetingSummary[], failed: true })),
         getMeetingCandidates(null),
       ]);
@@ -60,8 +61,6 @@ export function useDetections() {
       if (n !== seq.current) return;
       setCandidates(uniqueBy(all, (c) => c.enrollment_id));
       setMoreCursor(after);
-      setStats(statsResult.value);
-      setStatsError(statsResult.error);
       setMeetings(uniqueBy(meetingsResult.list, (m) => m.id));
       setMeetingsFailed(meetingsResult.failed);
       setStatus("ready");
@@ -70,16 +69,54 @@ export function useDetections() {
       setStatus("error");
       setError(describeError(e));
     }
-  }, [period, grade]);
+  }, []);
 
   useEffect(() => {
-    // 마운트·기간·학년이 바뀔 때 불러온다.
+    // 화면을 열 때 후보·회의 목록을 한 번 불러온다.
     const t = setTimeout(load, 0);
     return () => {
       clearTimeout(t);
       seq.current += 1;
     };
   }, [load]);
+
+  const gradesKey = grades === null ? "all" : grades.join(",");
+  useEffect(() => {
+    // 기간·학년이 바뀔 때마다 통계만 다시 받는다. 받는 동안에는 이전 통계를 그대로 둔다.
+    const n = ++statsSeq.current;
+    const range = periodRange(period, new Date());
+    const targets: (number | null)[] = grades === null ? [null] : grades;
+    const t = setTimeout(() => {
+      setStatsLoading(true);
+      Promise.all(targets.map((g) => getSchoolObservationStats({ ...range, bucket: "month", grade: g })))
+        .then((parts) => {
+          if (n !== statsSeq.current) return;
+          setStats(mergeStats(parts));
+          setStatsError(null);
+        })
+        .catch((e: unknown) => {
+          if (n !== statsSeq.current) return;
+          setStats(null);
+          setStatsError(describeError(e));
+        })
+        .finally(() => {
+          if (n === statsSeq.current) setStatsLoading(false);
+        });
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      statsSeq.current += 1;
+    };
+    // grades 배열 대신 gradesKey로 비교해 같은 선택이면 다시 받지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [period, gradesKey, statsReload]);
+
+  /** 고른 학년. 비어 있으면 무시하고, 모든 학년이면 null(전체)로 바꿔 한 번만 호출하게 한다. */
+  const setGrades = useCallback((next: number[] | null, all: number[]) => {
+    if (next !== null && next.length === 0) return;
+    const sorted = next === null ? null : [...new Set(next)].sort((a, b) => a - b);
+    setGradesState(sorted !== null && all.length > 0 && all.every((g) => sorted.includes(g)) ? null : sorted);
+  }, []);
 
   /** 상한 때문에 남은 후보를 이어서 불러온다. */
   const loadMore = useCallback(async () => {
@@ -126,7 +163,9 @@ export function useDetections() {
   );
 
   return {
-    period, setPeriod, grade, setGrade, status, error, reload: load,
+    period, setPeriod, grades, setGrades, status, error,
+    reload: useCallback(() => { void load(); setStatsReload((n) => n + 1); }, [load]),
+    statsLoading,
     candidates, hasMore: moreCursor !== null, loadMore, loadingMore, stats, statsError, meetings, meetingsFailed, starting, startError, startMeeting,
   };
 }
