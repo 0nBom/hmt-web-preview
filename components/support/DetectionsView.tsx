@@ -19,7 +19,6 @@ import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
 import { StudentPanel } from "./StudentPanel";
-import { maskName } from "@/lib/support/mask";
 import { useSupportPaths } from "./useSupportPaths";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -34,8 +33,8 @@ export function DetectionsView() {
   const ready = s.status === "ready";
   const dash = (text: string) => (ready ? text : "-");
   // 학년을 고르면 통계뿐 아니라 인원 카드와 학생 목록에도 같은 학년만 보인다. 위기 알림은 학년과 상관없이 위에 보인다.
-  // 학생 이름은 가운데를 가려서 보여 준다(학년·반·번호는 그대로).
-  const candidates = useMemo(() => s.candidates.map((c) => ({ ...c, display_name: maskName(c.display_name) })), [s.candidates]);
+  // 학생 이름은 서버가 가려서 내려주므로 받은 그대로 보여 준다.
+  const candidates = s.candidates;
   const list = useMemo(() => (s.grades === null ? candidates : candidates.filter((c) => s.grades?.includes(c.grade))), [candidates, s.grades]);
   // 학교급에 맞춰 초등학교는 1~6학년, 중·고등학교는 1~3학년만 보인다(학교급을 아직 모르면 1~6학년).
   // 이미 고른 학년은 학교급을 늦게 알게 되어도 목록에서 사라지지 않게 남긴다.
