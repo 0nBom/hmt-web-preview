@@ -11,7 +11,7 @@ const LABELS: Record<string, string> = {
   period: "기간", from: "시작", to: "끝", start: "시작", end: "끝", academic_year: "학년도",
   domains: "관찰 영역", domain: "관찰 영역", areas: "관찰 영역", area: "관찰 영역", code: "영역 코드", label: "이름", title: "제목",
   record_count: "관찰 횟수", records: "관찰 기록", count: "횟수", total: "합계", student_count: "학생 수",
-  last_observed_at: "마지막 관찰", last_recorded_at: "마지막 관찰", observed_at: "관찰 시각", recorded_at: "기록 시각", created_at: "저장 일시",
+  last_observed_at: "마지막 관찰", last_recorded_at: "마지막 관찰", observed_at: "관찰 시각", recorded_at: "기록 시각",
   strengths: "강점", strength: "강점", strength_count: "강점 수", items: "항목", item: "항목",
   history: "지원 이력", support_history: "지원 이력", previous_meetings: "이전 회의", meetings: "회의", support_level: "지원 단계",
   recorders: "기록자", recorder: "기록자", recorder_role: "기록자 직무", role: "직무", memo: "메모", notes: "메모", reason: "사유", reasons: "감지 사유",
@@ -21,8 +21,8 @@ const LABELS: Record<string, string> = {
   item_labels: "관찰 항목", strength_labels: "강점 항목", roles: "기록 당시 직무", intensity: "강도", place: "장소",
   conclusion: "결정", support_plan: "지원 계획", finalized_at: "확정 일시", agenda: "논의 안건",
 };
-/** 화면에 보이지 않는 내부 식별자와 내부 처리 정보(항목표 기준) */
-const HIDDEN = new Set(["id", "meeting_id", "catalog_source"]);
+/** 화면에 보이지 않는 내부 식별자와 내부 처리 정보(항목표 기준·저장 일시) */
+const HIDDEN = new Set(["id", "meeting_id", "catalog_source", "created_at"]);
 /** 키별 코드 값의 한글 표기. 관찰 입력 양식의 강도·장소 이름과 같게 맞춘다. */
 const VALUES: Record<string, Record<string, string>> = {
   intensity: { LOW: "약", MEDIUM: "중", HIGH: "강" },
@@ -46,7 +46,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isFlatRow = (v: unknown): v is Record<string, unknown> =>
   isRecord(v) && Object.values(v).every((x) => isScalar(x) || (Array.isArray(x) && x.every(isScalar)));
 /** 표 열의 앞쪽 순서(기록 일시 → 내용 → 부가 정보). 목록에 없는 키는 나온 순서대로 뒤에 둔다. */
-const COLUMN_ORDER = ["at", "item_labels", "strength_labels", "intensity", "place", "roles", "created_at", "memo"];
+const COLUMN_ORDER = ["at", "item_labels", "strength_labels", "intensity", "place", "roles", "memo"];
 
 const scalarText = (v: Scalar, key: string): string => {
   if (v === null || v === undefined || v === "") return "-";
