@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -18,7 +18,6 @@ import { PeriodFilter } from "./PeriodFilter";
 import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
-import { StudentPanel } from "./StudentPanel";
 import { useSupportPaths } from "./useSupportPaths";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -28,7 +27,6 @@ export function DetectionsView() {
   const { form } = useObservationForm();
   const router = useRouter();
   const paths = useSupportPaths();
-  const [picked, setPicked] = useState<string | null>(null);
 
   const ready = s.status === "ready";
   const dash = (text: string) => (ready ? text : "-");
@@ -43,7 +41,6 @@ export function DetectionsView() {
     () => [...new Set([...Array.from({ length: gradeCount }, (_, i) => i + 1), ...(s.grades ?? [])])].sort((a, b) => a - b),
     [gradeCount, s.grades],
   );
-  const selected = list.find((c) => c.enrollment_id === picked) ?? list[0] ?? null;
   const isCrisis = (r: CandidateReason) => r.source === "CRISIS_ALERT";
   const crisisStudent = candidates.find((c) => c.status === "WAITING" && c.reasons.some(isCrisis)) ?? null;
   const crisisReason = crisisStudent?.reasons.find(isCrisis) ?? null;
@@ -52,7 +49,8 @@ export function DetectionsView() {
     () => ({
       waiting: list.filter((c) => c.status === "WAITING").length,
       support: list.filter((c) => c.status === "IN_SUPPORT").length,
-      crisis: list.filter((c) => c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
+      // 위기 알림 학생은 사례회의를 기다리는 학생만 센다. 회의가 잡혔거나 지원 중이면 뺀다.
+      crisis: list.filter((c) => c.status === "WAITING" && c.reasons.some((r) => r.source === "CRISIS_ALERT")).length,
     }),
     [list],
   );
@@ -130,7 +128,7 @@ export function DetectionsView() {
             <StatCard label="검토 후보 학생" value={dash(`${list.length}명`)} />
             <StatCard label="회의 대기" value={dash(`${counts.waiting}명`)} tone="danger" />
             <StatCard label="지원 중 (선별·집중)" value={dash(`${counts.support}명`)} tone="warn" />
-            <StatCard label="위기 알림 학생" value={dash(`${counts.crisis}명`)} tone="danger" />
+            <StatCard label="위기 · 회의 대기" value={dash(`${counts.crisis}명`)} tone="danger" />
           </div>
 
           {paths.detections === "/school/stats" ? <CriteriaCard /> : null}
@@ -140,16 +138,7 @@ export function DetectionsView() {
             <AreaDetections areas={areas} levels={levels} levelsUnavailable={s.meetingsFailed} />
           </div>
 
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_425px]">
-            <DetectedStudentTable
-              students={list}
-              selectedId={selected?.enrollment_id ?? null}
-              onSelect={setPicked}
-              startingKey={startingKey}
-              onStart={begin}
-            />
-            <StudentPanel student={selected} startingKey={startingKey} onStart={begin} />
-          </div>
+          <DetectedStudentTable students={list} startingKey={startingKey} onStart={begin} />
         </>
       ) : null}
     </>
