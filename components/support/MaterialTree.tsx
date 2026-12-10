@@ -17,17 +17,16 @@ const LABELS: Record<string, string> = {
   recorders: "기록자", recorder: "기록자", recorder_role: "기록자 직무", role: "직무", memo: "메모", notes: "메모", reason: "사유", reasons: "감지 사유",
   crisis: "위기 신호", crisis_alerts: "위기 알림", summary: "요약",
   // 시간순 기록·영역 요약·지원 이력
-  timeline: "시간순 기록", at: "기록 일시", observer_count: "관찰자 수", catalog_source: "항목표 기준",
+  timeline: "시간순 기록", at: "기록 일시", observer_count: "관찰자 수",
   item_labels: "관찰 항목", strength_labels: "강점 항목", roles: "기록 당시 직무", intensity: "강도", place: "장소",
   conclusion: "결정", support_plan: "지원 계획", finalized_at: "확정 일시", agenda: "논의 안건",
 };
-/** 화면에 보이지 않는 내부 식별자 */
-const HIDDEN = new Set(["id", "meeting_id"]);
+/** 화면에 보이지 않는 내부 식별자와 내부 처리 정보(항목표 기준) */
+const HIDDEN = new Set(["id", "meeting_id", "catalog_source"]);
 /** 키별 코드 값의 한글 표기. 관찰 입력 양식의 강도·장소 이름과 같게 맞춘다. */
 const VALUES: Record<string, Record<string, string>> = {
   intensity: { LOW: "약", MEDIUM: "중", HIGH: "강" },
   place: { CLASSROOM: "교실", HALLWAY: "복도", CAFETERIA: "급식실", HEALTH_ROOM: "보건실", OTHER: "기타" },
-  catalog_source: { snapshot: "기록 당시 항목표", legacy_fallback: "현재 항목표 (과거 기록)" },
   support_level: SUPPORT_LEVEL_LABEL,
   role: { ...SCHOOL_ROLE_LABEL, ...DUTY_LABEL },
   roles: { ...SCHOOL_ROLE_LABEL, ...DUTY_LABEL },
@@ -47,7 +46,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isFlatRow = (v: unknown): v is Record<string, unknown> =>
   isRecord(v) && Object.values(v).every((x) => isScalar(x) || (Array.isArray(x) && x.every(isScalar)));
 /** 표 열의 앞쪽 순서(기록 일시 → 내용 → 부가 정보). 목록에 없는 키는 나온 순서대로 뒤에 둔다. */
-const COLUMN_ORDER = ["at", "item_labels", "strength_labels", "intensity", "place", "roles", "created_at", "catalog_source", "memo"];
+const COLUMN_ORDER = ["at", "item_labels", "strength_labels", "intensity", "place", "roles", "created_at", "memo"];
 
 const scalarText = (v: Scalar, key: string): string => {
   if (v === null || v === undefined || v === "") return "-";
