@@ -120,6 +120,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
             id={meeting.id}
             startHref={paths.session(meeting.id)}
             startLabel={done ? "결정 기록 보기" : "회의 시작"}
+            saveBeforeStart={!done}
             middle={
               <Card className="p-[18px]">
                 <h2 className="text-base font-semibold text-ink">자료에 넣을 내용</h2>

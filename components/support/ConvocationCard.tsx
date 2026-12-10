@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
 import { Card } from "@/components/ui/Card";
@@ -19,8 +19,9 @@ const field =
 /**
  * 회의 설정(일시·장소·참석자)과 소집 알림. 알림을 보내면 참석자에게 소집이 가고, 이미 소집한 회의는 변경 알림이 간다.
  * 가운데 칸(middle)에는 자료에 넣을 내용 같은 다른 카드를 끼워 넣을 수 있다.
+ * saveBeforeStart가 켜져 있으면 [시작] 버튼이 바뀐 일정·참석자를 먼저 저장(소집·변경 알림)하고 나서 이동한다.
  */
-export function ConvocationCard({ id, startHref, startLabel, middle }: { id: string; startHref: string; startLabel: string; middle?: ReactNode }) {
+export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; middle?: ReactNode }) {
   const c = useConvocation(id);
   if (c.status === "loading") return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
   if (c.status === "error" && c.error) {
@@ -31,10 +32,11 @@ export function ConvocationCard({ id, startHref, startLabel, middle }: { id: str
       </div>
     );
   }
-  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} middle={middle} />;
+  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} saveBeforeStart={saveBeforeStart} middle={middle} />;
 }
 
-function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; middle?: ReactNode }) {
+function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; saveBeforeStart: boolean; middle?: ReactNode }) {
+  const router = useRouter();
   const current = c.convocation;
   const candidates = useParticipantCandidates();
   const [startsAt, setStartsAt] = useState(current ? toLocalInput(current.starts_at) : "");
@@ -50,18 +52,38 @@ function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useCo
   const errors = {
     startsAt: startIso ? undefined : "일시를 골라 주세요.",
     location: location.trim() ? undefined : "장소를 적어 주세요.",
+    participants: picked.length > 0 ? undefined : "참석자를 한 명 이상 골라 주세요.",
   };
   const cancelled = current?.state === "CANCELLED";
 
+  const input = () => ({
+    starts_at: startIso ?? "",
+    ends_at: new Date(Date.parse(startIso ?? "") + minutes * 60_000).toISOString(),
+    location: location.trim(),
+    participant_ids: picked,
+  });
   const send = async () => {
     setTouched(true);
-    if (!startIso || errors.location) return;
-    await c.save({
-      starts_at: startIso,
-      ends_at: new Date(Date.parse(startIso) + minutes * 60_000).toISOString(),
-      location: location.trim(),
-      participant_ids: picked,
-    });
+    if (!startIso || errors.location || errors.participants) return false;
+    return c.save(input());
+  };
+  /** 저장된 소집과 화면의 일정·장소·시간·참석자가 같은지 */
+  const unchanged = Boolean(current)
+    && startIso !== null && Date.parse(current!.starts_at) === Date.parse(startIso)
+    && Date.parse(current!.ends_at) === Date.parse(input().ends_at)
+    && current!.location === location.trim()
+    && current!.participant_ids.length === picked.length
+    && current!.participant_ids.every((x) => picked.includes(x));
+  const blank = !current && !startsAt && !location.trim() && picked.length === 0;
+
+  /**
+   * [회의 시작]: 일정을 정해 둔 회의는 바뀐 일정·참석자를 먼저 저장한 뒤 진행 화면으로 간다(저장하면 참석자에게 알림이 간다).
+   * 저장된 것과 같으면 다시 저장하지 않고, 일정을 아직 하나도 정하지 않았으면 저장 없이 바로 간다.
+   * 저장이 실패하면(필수 항목 누락, 지난 시각 등) 이동하지 않고 오류를 보여 준다.
+   */
+  const start = async () => {
+    if (!saveBeforeStart || blank || unchanged) return router.push(startHref);
+    if (await send()) router.push(startHref);
   };
 
   return (
@@ -111,6 +133,7 @@ function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useCo
                 );
               })}
             </div>
+            {touched && errors.participants ? <p className="mt-1 text-xs text-danger">{errors.participants}</p> : null}
           </fieldset>
         </div>
         {current ? (
@@ -122,12 +145,14 @@ function Form({ c, startHref, startLabel, middle }: { c: ReturnType<typeof useCo
 
       {middle}
 
-      <Link
-        href={startHref}
-        className="flex h-[50px] items-center justify-center rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      <button
+        type="button"
+        disabled={c.busy}
+        onClick={() => void start()}
+        className="flex h-[50px] items-center justify-center rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
       >
-        {startLabel}
-      </Link>
+        {c.busy ? "저장하는 중…" : startLabel}
+      </button>
       <Button className="h-[46px] w-full rounded-xl" disabled={c.busy} onClick={() => void send()}>
         {c.busy ? "보내는 중…" : current && !cancelled ? "참석자에게 변경 알림 보내기" : "참석자에게 회의 알림 보내기"}
       </Button>
