@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/Button";
-import { customRangeError, kstToday, MAX_RANGE_DAYS, PERIODS, type CustomRange, type PeriodChoice } from "@/lib/support/derive";
+import { customRangeError, kstToday, MAX_RANGE_DAYS, PERIODS, type CustomRange } from "@/lib/support/derive";
 
 const field =
   "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
@@ -11,18 +11,20 @@ const noop = () => () => {};
 const useToday = () => useSyncExternalStore(noop, () => kstToday(new Date()), () => null);
 
 /**
- * 통계 기간 선택: 미리 정한 기간 또는 "직접 설정"(달력으로 시작일~종료일).
+ * 통계 기간 선택: 미리 정한 기간(presets, 기본은 이번 달·지난 달·이번 학기) 또는 "직접 설정"(달력으로 시작일~종료일).
+ * period가 "custom"이면 직접 설정이다.
  * 직접 설정은 고르는 동안에는 반영하지 않고 [적용]을 눌러야 통계에 반영된다.
  * 종료일은 사용하는 날(오늘)까지만 고를 수 있고, 기간은 최대 366일이다.
  */
-export function PeriodFilter({ period, custom, onPeriod, onCustom }: {
-  period: PeriodChoice; custom: CustomRange | null; onPeriod: (next: PeriodChoice) => void; onCustom: (next: CustomRange) => void;
+export function PeriodFilter({ period, custom, onPeriod, onCustom, presets = PERIODS, id = "period" }: {
+  period: string; custom: CustomRange | null; onPeriod: (next: string) => void; onCustom: (next: CustomRange) => void;
+  presets?: { id: string; label: string }[]; id?: string;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="period">기간</label>
-      <select id="period" className={field} value={period} onChange={(e) => onPeriod(e.target.value as PeriodChoice)}>
-        {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      <label htmlFor={id}>기간</label>
+      <select id={id} className={field} value={period} onChange={(e) => onPeriod(e.target.value)}>
+        {presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         <option value="custom">직접 설정</option>
       </select>
       {period === "custom" && custom ? <CustomRangeForm applied={custom} onApply={onCustom} /> : null}

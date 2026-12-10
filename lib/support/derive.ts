@@ -100,6 +100,11 @@ export function customRangeError({ from, to }: CustomRange, today: string): stri
   if (dayNo(to) - dayNo(from) + 1 > MAX_RANGE_DAYS) return `기간은 최대 ${MAX_RANGE_DAYS}일까지 고를 수 있어요.`;
   return null;
 }
+/** "직접 설정"을 처음 고를 때 채우는 기간: 이번 달 1일부터 오늘까지 */
+export function defaultCustomRange(now: Date): CustomRange {
+  const today = kstToday(now);
+  return { from: `${today.slice(0, 8)}01`, to: today };
+}
 /** 화면의 종료일은 그날을 포함하지만 서버의 `to`는 포함하지 않아서 하루를 더해 보낸다. */
 export function customQuery({ from, to }: CustomRange): { from: string; to: string } {
   const t = new Date((dayNo(to) + 1) * 86_400_000);

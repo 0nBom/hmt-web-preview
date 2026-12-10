@@ -10,7 +10,7 @@ import { useDetections } from "@/hooks/useDetections";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { gradeCountOf } from "@/lib/record/grades";
 import type { CandidateReason, SupportLevel } from "@/lib/api/types";
-import { AREAS } from "@/lib/support/derive";
+import { AREAS, type PeriodChoice } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
 import { CriteriaCard } from "./CriteriaCard";
 import { GradeFilter } from "./GradeFilter";
@@ -80,7 +80,7 @@ export function DetectionsView() {
         description="교차 감지와 위기 알림으로 올라온 학생을 한눈에 보고, 회의가 필요한 학생을 바로 사례회의로 넘겨요."
         aside={
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
-            <PeriodFilter period={s.period} custom={s.custom} onPeriod={s.setPeriod} onCustom={s.setCustom} />
+            <PeriodFilter period={s.period} custom={s.custom} onPeriod={(next) => s.setPeriod(next as PeriodChoice)} onCustom={s.setCustom} />
             <span className="ml-2">학년</span>
             <GradeFilter options={gradeOptions} value={s.grades} onChange={(next) => s.setGrades(next, gradeOptions)} />
           </div>

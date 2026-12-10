@@ -5,7 +5,8 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { EDUCATION_PERIODS, useEducationStats, type EducationPeriod } from "@/hooks/useEducationStats";
+import { EDUCATION_PERIODS, useEducationStats, type EducationPeriodChoice } from "@/hooks/useEducationStats";
+import { PeriodFilter } from "@/components/support/PeriodFilter";
 import { AREAS, AREA_SHORT } from "@/lib/support/derive";
 import { MonthlyDetections } from "@/components/support/MonthlyDetections";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -29,11 +30,8 @@ export function EducationStatsView() {
         title="관찰 통계"
         description="관할 학교의 관찰 기록을 집계해서 보여 줘요. 학생 개인 정보는 볼 수 없어요."
         aside={
-          <div className="flex items-center gap-2 text-[13px] text-ink-2">
-            <label htmlFor="edu-period">기간</label>
-            <select id="edu-period" className={selectClass} value={s.period} onChange={(e) => s.setPeriod(e.target.value as EducationPeriod)}>
-              {EDUCATION_PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+            <PeriodFilter id="edu-period" presets={EDUCATION_PERIODS} period={s.period} custom={s.custom} onPeriod={(next) => s.setPeriod(next as EducationPeriodChoice)} onCustom={s.setCustom} />
             <label htmlFor="edu-school" className="ml-2">학교</label>
             <select id="edu-school" className={selectClass} value={s.schoolId ?? ""} onChange={(e) => s.setSchoolId(e.target.value || null)}>
               <option value="">전체</option>

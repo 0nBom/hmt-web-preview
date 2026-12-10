@@ -5,7 +5,7 @@ import { createMeetingFromDetection, getMeetingCandidates, getMeetings, getSchoo
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CandidateReason, Meeting, MeetingCandidate, MeetingSummary, ObservationStats } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
-import { customQuery, customRangeError, kstToday, periodRange, type CustomRange, type PeriodChoice } from "@/lib/support/derive";
+import { customQuery, customRangeError, defaultCustomRange, kstToday, periodRange, type CustomRange, type PeriodChoice } from "@/lib/support/derive";
 import { mergeStats } from "@/lib/support/mergeStats";
 
 type Status = "loading" | "ready" | "error";
@@ -126,11 +126,7 @@ export function useDetections() {
   const setPeriod = useCallback((next: PeriodChoice) => {
     setPeriodState(next);
     if (next === "custom") {
-      setCustom((c) => {
-        if (c) return c;
-        const today = kstToday(new Date());
-        return { from: `${today.slice(0, 8)}01`, to: today };
-      });
+      setCustom((c) => c ?? defaultCustomRange(new Date()));
     }
   }, []);
 
