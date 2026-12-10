@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import { useToday } from "@/hooks/useToday";
 import { Button } from "@/components/ui/Button";
-import { customRangeError, kstToday, MAX_RANGE_DAYS, PERIODS, type CustomRange } from "@/lib/support/derive";
+import { customRangeError, MAX_RANGE_DAYS, PERIODS, type CustomRange } from "@/lib/support/derive";
 
 const field =
   "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
-const noop = () => () => {};
-/** 오늘 날짜(한국 시간). 서버 렌더링 때는 null이라 브라우저에서 그릴 때 채워진다. */
-const useToday = () => useSyncExternalStore(noop, () => kstToday(new Date()), () => null);
 
 /**
  * 통계 기간 선택: 미리 정한 기간(presets, 기본은 이번 달·지난 달·이번 학기) 또는 "직접 설정"(달력으로 시작일~종료일).

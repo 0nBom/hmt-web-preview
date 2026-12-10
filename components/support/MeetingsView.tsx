@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { EMPTY_RANGE, FilterBar, FilterDateRange, FilterSelect, inDateRange, type DateRangeValue } from "@/components/ui/FilterBar";
 import { useMeetingList } from "@/hooks/useMeetings";
 import { participantLabel } from "@/lib/support/participants";
 import type { Convocation, MeetingSummary } from "@/lib/api/types";
@@ -24,18 +25,41 @@ export function MeetingsView() {
   const s = useMeetingList();
   const [tab, setTab] = useState<Tab>("upcoming");
   const [query, setQuery] = useState("");
+  const [year, setYear] = useState("");
+  const [level, setLevel] = useState("");
+  const [scheduled, setScheduled] = useState("");
+  const [range, setRange] = useState<DateRangeValue>(EMPTY_RANGE);
+  const active = Boolean(query.trim() || year || level || scheduled || range.from || range.to);
+  const reset = () => { setQuery(""); setYear(""); setLevel(""); setScheduled(""); setRange(EMPTY_RANGE); };
+  // 탭을 바꾸면 그 탭에서 쓰지 않는 조건은 빼 둔다(지원 단계는 지난 회의만, 일정 유무는 예정된 회의만).
+  const changeTab = (next: Tab) => { setTab(next); setLevel(""); setScheduled(""); };
+  const years = useMemo(() => [...new Set(s.meetings.map((m) => m.academic_year))].sort((a, b) => b - a), [s.meetings]);
+
+  // 확정됐거나 소집이 취소된 회의는 "지난 회의"에 둔다. 아직 읽지 못한 소집은 예정으로 본다.
+  const inTab = useMemo(() => {
+    const done = (m: MeetingSummary) => m.state === "FINALIZED" || s.convocations[m.id]?.state === "CANCELLED";
+    return s.meetings.filter((m) => (tab === "upcoming" ? !done(m) : done(m)));
+  }, [s.meetings, s.convocations, tab]);
 
   const shown = useMemo(() => {
     const match = createMatcher(query);
     const start = (m: MeetingSummary) => s.convocations[m.id]?.starts_at ?? "";
-    // 확정됐거나 소집이 취소된 회의는 "지난 회의"에 둔다. 아직 읽지 못한 소집은 예정으로 본다.
-    const done = (m: MeetingSummary) => m.state === "FINALIZED" || s.convocations[m.id]?.state === "CANCELLED";
-    const list = s.meetings.filter((m) => (tab === "upcoming" ? !done(m) : done(m)) && match(m.title));
+    const list = inTab.filter((m) => {
+      const c = s.convocations[m.id];
+      if (!match(m.title)) return false;
+      if (year && String(m.academic_year) !== year) return false;
+      if (level === "UNCONFIRMED" ? m.support_level !== null : level && m.support_level !== level) return false;
+      // 소집을 아직 읽는 중(undefined)인 회의는 일정 유무를 알 수 없어서 걸러내지 않는다.
+      if (scheduled === "SET" && c === null) return false;
+      if (scheduled === "UNSET" && c !== null && c !== undefined) return false;
+      // 일정 기간은 소집된 시작 시각, 소집이 없으면 만든 날짜로 본다.
+      return inDateRange(c?.starts_at ?? m.created_at, range);
+    });
     // 예정은 가까운 일정부터(일정 없는 회의는 맨 뒤), 지난 회의는 최근에 만든 순.
     return tab === "upcoming"
       ? list.sort((a, b) => (start(a) || "9").localeCompare(start(b) || "9"))
       : list.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [s.meetings, s.convocations, tab, query]);
+  }, [inTab, s.convocations, tab, query, year, level, scheduled, range]);
 
   const attendees = (c: Convocation | null | undefined) => {
     if (c === undefined) return "…";
@@ -71,7 +95,7 @@ export function MeetingsView() {
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => changeTab(id)}
             className={`h-10 rounded-full border px-[22px] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
               tab === id ? "border-dark bg-dark text-white" : "border-line bg-surface text-ink hover:bg-canvas"
             }`}
@@ -91,9 +115,19 @@ export function MeetingsView() {
 
       {s.status === "ready" ? (
         <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <FilterBar shown={shown.length} total={inTab.length} unit="건" active={active} onReset={reset}>
+            <FilterSelect value={year} onChange={setYear} label="학년도" allLabel="학년도 전체" options={years.map((y) => ({ value: String(y), label: `${y}학년도` }))} />
+            {tab === "past" ? (
+              <FilterSelect value={level} onChange={setLevel} label="지원 단계" allLabel="지원 단계 전체"
+                options={[...Object.entries(SUPPORT_LEVEL_LABEL).map(([value, label]) => ({ value, label })), { value: "UNCONFIRMED", label: "단계 미정" }]} />
+            ) : (
+              <FilterSelect value={scheduled} onChange={setScheduled} label="일정 유무" allLabel="일정 전체" options={[{ value: "SET", label: "일정 있음" }, { value: "UNSET", label: "일정 미정" }]} />
+            )}
+            <FilterDateRange label="일정 기간" value={range} onChange={setRange} allowFuture />
+          </FilterBar>
           {shown.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
-              {query.trim() ? "찾는 회의가 없어요." : tab === "upcoming" ? "예정된 회의가 없어요." : "지난 회의가 없어요."}{" "}
+            <p className="border-t border-line-soft px-4 py-10 text-center text-[13px] text-muted">
+              {active ? "조건에 맞는 회의가 없어요." : tab === "upcoming" ? "예정된 회의가 없어요." : "지난 회의가 없어요."}{" "}
               <Link href={paths.detections} className="font-semibold text-brand underline-offset-2 hover:underline">감지 통계 보기</Link>
             </p>
           ) : (
