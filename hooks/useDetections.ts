@@ -5,7 +5,7 @@ import { createMeetingFromDetection, getMeetingCandidates, getMeetings, getSchoo
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CandidateReason, Meeting, MeetingCandidate, MeetingSummary, ObservationStats } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
-import { periodRange, type PeriodId } from "@/lib/support/derive";
+import { customQuery, customRangeError, kstToday, periodRange, type CustomRange, type PeriodChoice } from "@/lib/support/derive";
 import { mergeStats } from "@/lib/support/mergeStats";
 
 type Status = "loading" | "ready" | "error";
@@ -18,7 +18,9 @@ const MAX_PAGES = 20;
  * 통계 API는 학년을 하나만 받아서, 학년을 여러 개 고르면 학년마다 동시에 받아 합친다(null은 전체 학년, 한 번만 호출).
  */
 export function useDetections() {
-  const [period, setPeriod] = useState<PeriodId>("month");
+  const [period, setPeriodState] = useState<PeriodChoice>("month");
+  /** 직접 정한 기간(시작일·종료일 모두 포함). 처음 "직접 설정"을 고르면 이번 달 1일~오늘로 채운다. */
+  const [custom, setCustom] = useState<CustomRange | null>(null);
   const [grades, setGradesState] = useState<number[] | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [status, setStatus] = useState<Status>("loading");
@@ -81,10 +83,20 @@ export function useDetections() {
   }, [load]);
 
   const gradesKey = grades === null ? "all" : grades.join(",");
+  const customKey = custom ? `${custom.from}~${custom.to}` : "";
   useEffect(() => {
     // 기간·학년이 바뀔 때마다 통계만 다시 받는다. 받는 동안에는 이전 통계를 그대로 둔다.
     const n = ++statsSeq.current;
-    const range = periodRange(period, new Date());
+    const now = new Date();
+    // 직접 정한 기간이 맞지 않으면(오늘 이후·뒤바뀜·366일 초과) 받지 않고 화면의 안내 문구만 보이게 둔다.
+    if (period === "custom" && (!custom || customRangeError(custom, kstToday(now)))) {
+      const t = setTimeout(() => setStatsLoading(false), 0);
+      return () => {
+        clearTimeout(t);
+        statsSeq.current += 1;
+      };
+    }
+    const range = period === "custom" && custom ? customQuery(custom) : periodRange(period === "custom" ? "month" : period, now);
     const targets: (number | null)[] = grades === null ? [null] : grades;
     const t = setTimeout(() => {
       setStatsLoading(true);
@@ -109,7 +121,18 @@ export function useDetections() {
     };
     // grades 배열 대신 gradesKey로 비교해 같은 선택이면 다시 받지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, gradesKey, statsReload]);
+  }, [period, customKey, gradesKey, statsReload]);
+
+  const setPeriod = useCallback((next: PeriodChoice) => {
+    setPeriodState(next);
+    if (next === "custom") {
+      setCustom((c) => {
+        if (c) return c;
+        const today = kstToday(new Date());
+        return { from: `${today.slice(0, 8)}01`, to: today };
+      });
+    }
+  }, []);
 
   /** 고른 학년. 비어 있으면 무시하고, 모든 학년이면 null(전체)로 바꿔 한 번만 호출하게 한다. */
   const setGrades = useCallback((next: number[] | null, all: number[]) => {
@@ -163,7 +186,7 @@ export function useDetections() {
   );
 
   return {
-    period, setPeriod, grades, setGrades, status, error,
+    period, setPeriod, custom, setCustom, grades, setGrades, status, error,
     reload: useCallback(() => { void load(); setStatsReload((n) => n + 1); }, [load]),
     statsLoading,
     candidates, hasMore: moreCursor !== null, loadMore, loadingMore, stats, statsError, meetings, meetingsFailed, starting, startError, startMeeting,

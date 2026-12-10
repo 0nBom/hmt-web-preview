@@ -55,6 +55,8 @@ export const fromLocalInput = (value: string) => {
 };
 
 export type PeriodId = "month" | "lastMonth" | "semester";
+/** 미리 정한 기간 또는 달력으로 직접 정한 기간 */
+export type PeriodChoice = PeriodId | "custom";
 export const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "month", label: "이번 달" },
   { id: "lastMonth", label: "지난 달" },
@@ -77,6 +79,31 @@ export function periodRange(id: PeriodId, now: Date): { from: string; to: string
   if (m >= 3 && m <= 8) return { from: first(y, 3), to: first(y, 9) };
   const startYear = m >= 9 ? y : y - 1;
   return { from: first(startYear, 9), to: first(startYear + 1, 3) };
+}
+
+/** 오늘 날짜(YYYY-MM-DD, 한국 시간). 현재 시각이 필요하니 렌더가 아니라 이펙트·핸들러·외부 스토어에서 부른다. */
+export const kstToday = (now: Date) => {
+  const { y, m, d } = kst(now);
+  return `${y}-${two(m)}-${two(d)}`;
+};
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const dayNo = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / 86_400_000;
+/** 서버가 받는 통계 기간의 최대 일수(시작일~종료일 모두 포함) */
+export const MAX_RANGE_DAYS = 366;
+
+export type CustomRange = { from: string; to: string };
+/** 직접 정한 기간(시작일·종료일 모두 포함)이 쓸 수 없으면 안내 문구를, 괜찮으면 null을 돌려준다. */
+export function customRangeError({ from, to }: CustomRange, today: string): string | null {
+  if (!YMD.test(from) || !YMD.test(to)) return "시작일과 종료일을 모두 골라 주세요.";
+  if (from > to) return "시작일이 종료일보다 늦어요.";
+  if (to > today) return "종료일은 오늘까지만 고를 수 있어요.";
+  if (dayNo(to) - dayNo(from) + 1 > MAX_RANGE_DAYS) return `기간은 최대 ${MAX_RANGE_DAYS}일까지 고를 수 있어요.`;
+  return null;
+}
+/** 화면의 종료일은 그날을 포함하지만 서버의 `to`는 포함하지 않아서 하루를 더해 보낸다. */
+export function customQuery({ from, to }: CustomRange): { from: string; to: string } {
+  const t = new Date((dayNo(to) + 1) * 86_400_000);
+  return { from, to: `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}` };
 }
 
 /** 올해(1/1~다음 해 1/1) 통계 요청 범위. 교육청 통계의 기본 기간과 같다. */

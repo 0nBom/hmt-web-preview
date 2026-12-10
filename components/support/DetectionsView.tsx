@@ -10,10 +10,11 @@ import { useDetections } from "@/hooks/useDetections";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { gradeCountOf } from "@/lib/record/grades";
 import type { CandidateReason, SupportLevel } from "@/lib/api/types";
-import { AREAS, PERIODS, type PeriodId } from "@/lib/support/derive";
+import { AREAS } from "@/lib/support/derive";
 import { AreaDetections } from "./AreaDetections";
 import { CriteriaCard } from "./CriteriaCard";
 import { GradeFilter } from "./GradeFilter";
+import { PeriodFilter } from "./PeriodFilter";
 import { CrisisBanner } from "./CrisisBanner";
 import { DetectedStudentTable } from "./DetectedStudentTable";
 import { MonthlyDetections } from "./MonthlyDetections";
@@ -22,9 +23,6 @@ import { maskName } from "@/lib/support/mask";
 import { useSupportPaths } from "./useSupportPaths";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { LoadingBlock } from "@/components/ui/Skeleton";
-
-const selectClass =
-  "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
 
 export function DetectionsView() {
   const s = useDetections();
@@ -81,13 +79,8 @@ export function DetectionsView() {
         title="감지 학생 통계"
         description="교차 감지와 위기 알림으로 올라온 학생을 한눈에 보고, 회의가 필요한 학생을 바로 사례회의로 넘겨요."
         aside={
-          <div className="flex items-center gap-2 text-[13px] text-ink-2">
-            <label htmlFor="period">기간</label>
-            <select id="period" className={selectClass} value={s.period} onChange={(e) => s.setPeriod(e.target.value as PeriodId)}>
-              {PERIODS.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+            <PeriodFilter period={s.period} custom={s.custom} onPeriod={s.setPeriod} onCustom={s.setCustom} />
             <span className="ml-2">학년</span>
             <GradeFilter options={gradeOptions} value={s.grades} onChange={(next) => s.setGrades(next, gradeOptions)} />
           </div>
