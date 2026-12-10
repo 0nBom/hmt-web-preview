@@ -37,6 +37,12 @@ textarea.rf-input { resize: vertical; }
 .rf-choice { display: inline-block; max-width: 100%; }
 .rf-choice input { margin-inline-end: .32em; accent-color: var(--color-brand); }
 .rf-detail { margin-top: .25em; }
+/* 열람 전용 선택 표시 */
+.rf-on, .rf-off { display: inline-flex; align-items: center; gap: .4em; padding: .08em .5em .08em .3em; border-radius: .4em; }
+.rf-off { color: var(--color-muted, #6b7773); }
+.rf-on { font-weight: 700; color: var(--color-ink, #1f2a28); background: var(--color-brand-soft, #e3f1ec); }
+.rf-box { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.15em; height: 1.15em; border: 1.5px solid currentColor; border-radius: .25em; font-size: .95em; line-height: 1; }
+.rf-on .rf-box { background: var(--color-brand, #1b7a64); border-color: var(--color-brand, #1b7a64); color: #fff; font-weight: 800; }
 .rf-printOnly { display: none; }
 @page referral-sheet { size: A4 portrait; margin: 10mm; }
 @media print {
@@ -62,6 +68,9 @@ textarea.rf-input { resize: vertical; }
   .rf-choices { display: block; }
   .rf-choice { margin-inline-end: .8em; }
   .rf-detail { margin-top: .1em; }
+  .rf-on, .rf-off { padding: 0 .3em 0 0; border-radius: 0; background: none; color: black; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rf-off { color: #555; }
+  .rf-on .rf-box { background: black; border-color: black; color: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rf-detail .rf-printOnly { display: inline; }
   .rf-gap { margin-top: .35em; }
   .rf-table tr { break-inside: avoid; }

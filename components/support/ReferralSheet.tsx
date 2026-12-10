@@ -5,7 +5,7 @@ import type { ReferralPayload, ReferralPrefill } from "@/lib/api/referrals";
 import "./ReferralSheet.css";
 
 /** 전역 CSS(ReferralSheet.css)의 클래스 이름 */
-const s = Object.fromEntries(["sheet", "form", "title", "scroll", "table", "gap", "label", "c1", "c2", "c3", "c4", "c5", "footer", "input", "choices", "choice", "detail", "printOnly", "paragraph"].map(n => [n, `rf-${n}`])) as Record<"sheet" | "form" | "title" | "scroll" | "table" | "gap" | "label" | "c1" | "c2" | "c3" | "c4" | "c5" | "footer" | "input" | "choices" | "choice" | "detail" | "printOnly" | "paragraph", string>;
+const s = Object.fromEntries(["sheet", "form", "title", "scroll", "table", "gap", "label", "c1", "c2", "c3", "c4", "c5", "footer", "input", "choices", "choice", "detail", "printOnly", "paragraph", "box", "on", "off"].map(n => [n, `rf-${n}`])) as Record<"sheet" | "form" | "title" | "scroll" | "table" | "gap" | "label" | "c1" | "c2" | "c3" | "c4" | "c5" | "footer" | "input" | "choices" | "choice" | "detail" | "printOnly" | "paragraph" | "box" | "on" | "off", string>;
 
 const options = {
   benefits: ["기초생활수급자", "법정한부모", "법정차상위", "기타 저소득"],
@@ -80,10 +80,15 @@ export function ReferralSheet({ prefill, value, onChange }: {
     const props = { name: key, "aria-label": label, value: value[key], required, maxLength: long ? 2000 : 160, className: s.input };
     return <>{onChange && (long ? <textarea {...props} rows={3} onChange={e => update(key, e.target.value)} /> : <input {...props} pattern={required ? ".*\\S.*" : undefined} onChange={e => update(key, e.target.value)} />)}{paper(value[key])}</>;
   };
-  const select = (key: "gender" | "establishment", label: string, items: string[]) => <>{onChange && <select aria-label={label} name={key} required value={value[key]} className={s.input} onChange={e => update(key, e.target.value)}><option value="">선택해 주세요</option>{items.map(item => <option key={item}>{item}</option>)}</select>}{paper(items.map(item => (value[key] === item ? "☑ " : "□ ") + item).join("　"))}</>;
+  /** 열람 전용 화면의 선택 표시: 선택한 항목은 채운 상자와 굵은 글씨로, 선택하지 않은 항목은 빈 상자와 흐린 글씨로 보여 준다. */
+  const mark = (checked: boolean, item: string) => <span className={checked ? s.on : s.off}><span aria-hidden className={s.box}>{checked ? "✓" : ""}</span>{item}<span className="sr-only">{checked ? " (선택함)" : " (선택 안 함)"}</span></span>;
+  const select = (key: "gender" | "establishment", label: string, items: string[]) => !onChange
+    ? <div className={s.choices}>{items.map(item => <span key={item} className={s.choice}>{mark(value[key] === item, item)}</span>)}</div>
+    : <><select aria-label={label} name={key} required value={value[key]} className={s.input} onChange={e => update(key, e.target.value)}><option value="">선택해 주세요</option>{items.map(item => <option key={item}>{item}</option>)}</select>{paper(items.map(item => (value[key] === item ? "☑ " : "□ ") + item).join("　"))}</>;
   const choices = (key: Group) => <div className={s.choices}>{options[key].map(item => {
     const checked = value[key].includes(item);
-    return <label key={item} className={s.choice}>{onChange && <input type="checkbox" name={key} value={item} checked={checked} onChange={e => update(key, e.target.checked ? [...value[key], item] : value[key].filter(x => x !== item))} />}{paper(checked ? "☑ " : "□ ")}{item}</label>;
+    if (!onChange) return <span key={item} className={s.choice}>{mark(checked, item)}</span>;
+    return <label key={item} className={s.choice}><input type="checkbox" name={key} value={item} checked={checked} onChange={e => update(key, e.target.checked ? [...value[key], item] : value[key].filter(x => x !== item))} />{paper(checked ? "☑ " : "□ ")}{item}</label>;
   })}</div>;
   /** 구분 칸 + 항목 칸(체크 목록과 기타 내용). `lead`는 맨 앞의 묶음 제목 칸(rowSpan). */
   const group = (key: Group, title: string, span: number, other?: TextKey, lead?: ReactNode) =>
@@ -120,7 +125,7 @@ export function ReferralSheet({ prefill, value, onChange }: {
           <tr><th scope="row" className={s.label}>기타</th><td colSpan={7}>{text("difficulty_other", "학생 어려움 기타 내용")}</td></tr>
 
           <tr className={s.paragraph}><th scope="row" colSpan={2} className={s.label}>학교에서 지원한 서비스</th><td colSpan={7}>{choices("school_services")}<div className={s.detail}>(구체적 내용 기재: {onChange && <small className="print:hidden">지원 이력이 없으면 ‘지원 이력 없음’으로 입력해 주세요.</small>}{text("school_service_detail", "학교에서 지원한 서비스 구체적 내용")})</div></td></tr>
-          <tr><th scope="row" colSpan={2} className={s.label}>서비스 이용, 개인정보 수집 이용 제공 동의</th><td colSpan={7}>서비스 이용, 개인정보 수집·이용 및 제공에 대한 동의를 받으셨습니까?<div><label className={s.choice}>{onChange && <input type="checkbox" name="consent" checked={value.consent} required onChange={e => update("consent", e.target.checked)} />}{paper(value.consent ? "☑ " : "□ ")}예</label>(동의자 성명(관계): {text("consenter", "동의자 성명(관계)")}) <small>※ 동의서는 학교에서 보관</small></div></td></tr>
+          <tr><th scope="row" colSpan={2} className={s.label}>서비스 이용, 개인정보 수집 이용 제공 동의</th><td colSpan={7}>서비스 이용, 개인정보 수집·이용 및 제공에 대한 동의를 받으셨습니까?<div>{!onChange ? <span className={s.choice}>{mark(value.consent, "예")}</span> : <label className={s.choice}><input type="checkbox" name="consent" checked={value.consent} required onChange={e => update("consent", e.target.checked)} />{paper(value.consent ? "☑ " : "□ ")}예</label>}(동의자 성명(관계): {text("consenter", "동의자 성명(관계)")}) <small>※ 동의서는 학교에서 보관</small></div></td></tr>
         </tbody>
       </table>
 
