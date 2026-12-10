@@ -17,9 +17,9 @@ const field =
   "h-10 w-full rounded-[9px] border border-line bg-surface px-2.5 text-sm text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-brand disabled:bg-canvas";
 
 /**
- * 회의 설정(일시·장소·참석자)과 소집 알림. 알림을 보내면 참석자에게 소집이 가고, 이미 소집한 회의는 변경 알림이 간다.
+ * 회의 설정(일시·장소·참석자)과 소집 알림. 회의를 시작할 때 저장되며, 처음이면 참석자에게 소집이, 이미 소집한 회의는 변경 알림이 간다.
  * 가운데 칸(middle)에는 자료에 넣을 내용 같은 다른 카드를 끼워 넣을 수 있다.
- * saveBeforeStart가 켜져 있으면 [시작] 버튼이 바뀐 일정·참석자를 먼저 저장(소집·변경 알림)하고 나서 이동한다.
+ * saveBeforeStart가 켜져 있으면 [시작] 버튼이 바뀐 일정·참석자를 먼저 저장(소집·변경 알림)하고 나서 이동한다. 알림만 따로 보내는 버튼은 없다.
  */
 export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; middle?: ReactNode }) {
   const c = useConvocation(id);
@@ -90,7 +90,8 @@ function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: Return
     <>
       <Card className="p-[18px]">
         <h2 className="text-base font-semibold text-ink">회의 설정</h2>
-        <div className="mt-3 space-y-3.5">
+        {/* 확정된 회의는 저장할 방법이 없으니 고칠 수 없게 둔다. */}
+        <fieldset disabled={!saveBeforeStart} className="mt-3 min-w-0 space-y-3.5 border-0 p-0">
           <div>
             <label htmlFor="mc-when" className="mb-1.5 block text-[13px] text-ink-2">일시</label>
             <input id="mc-when" type="datetime-local" className={field} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} aria-invalid={touched && errors.startsAt ? true : undefined} />
@@ -135,7 +136,7 @@ function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: Return
             </div>
             {touched && errors.participants ? <p className="mt-1 text-xs text-danger">{errors.participants}</p> : null}
           </fieldset>
-        </div>
+        </fieldset>
         {current ? (
           <p className="mt-3 text-xs text-muted">
             {cancelled ? "소집이 취소됐어요." : `소집함 · ${longDate(current.starts_at)} · 참석자 ${current.participant_ids.length}명`}
@@ -153,9 +154,11 @@ function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: Return
       >
         {c.busy ? "저장하는 중…" : startLabel}
       </button>
-      <Button className="h-[46px] w-full rounded-xl" disabled={c.busy} onClick={() => void send()}>
-        {c.busy ? "보내는 중…" : current && !cancelled ? "참석자에게 변경 알림 보내기" : "참석자에게 회의 알림 보내기"}
-      </Button>
+      {saveBeforeStart ? (
+        <p className="-mt-1 text-center text-xs leading-[18px] text-muted">
+          새로 정하거나 바꾼 일정·참석자는 회의를 시작할 때 저장되고, 참석자에게 알림이 가요.
+        </p>
+      ) : null}
       {current && !cancelled ? (
         <Button className="w-full" disabled={c.busy} onClick={() => void c.cancel()}>소집 취소</Button>
       ) : null}
