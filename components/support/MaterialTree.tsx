@@ -40,10 +40,60 @@ const when = (v: string) => {
   return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일${m[4] ? ` ${m[4]}:${m[5]}` : ""}` : v;
 };
 
+type Scalar = string | number | boolean | null | undefined;
+const isScalar = (v: unknown): v is Scalar => v === null || v === undefined || ["string", "number", "boolean"].includes(typeof v);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** 값이 글자·숫자뿐이거나, 그런 값의 목록뿐인 객체(표의 한 줄이 될 수 있는 모양) */
+const isFlatRow = (v: unknown): v is Record<string, unknown> =>
+  isRecord(v) && Object.values(v).every((x) => isScalar(x) || (Array.isArray(x) && x.every(isScalar)));
+/** 표 열의 앞쪽 순서(기록 일시 → 내용 → 부가 정보). 목록에 없는 키는 나온 순서대로 뒤에 둔다. */
+const COLUMN_ORDER = ["at", "item_labels", "strength_labels", "intensity", "place", "roles", "created_at", "catalog_source", "memo"];
+
+const scalarText = (v: Scalar, key: string): string => {
+  if (v === null || v === undefined || v === "") return "-";
+  if (typeof v === "boolean") return v ? "예" : "아니요";
+  const text = String(v);
+  if (typeof v === "string" && DATE_KEY.test(key)) return when(text);
+  return VALUES[key]?.[text] ?? text;
+};
+
+/** 같은 모양의 객체 목록은 표로 보여 준다. 선은 줄 사이에만 긋고, 열 머리글과 값은 같은 열에 맞춘다. */
+function RowsTable({ rows }: { rows: Record<string, unknown>[] }) {
+  const seen = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !HIDDEN.has(k));
+  const keys = [...COLUMN_ORDER.filter((k) => seen.includes(k)), ...seen.filter((k) => !COLUMN_ORDER.includes(k))];
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[560px] border-collapse text-[13px] leading-5">
+        <thead>
+          <tr className="text-xs font-semibold text-muted">
+            {keys.map((k) => <th key={k} scope="col" className="whitespace-nowrap px-3 py-2 text-left align-bottom">{labelOf(k) ?? "기타 항목"}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i} className="border-t border-line-soft align-top">
+              {keys.map((k) => {
+                const v = row[k];
+                const list = Array.isArray(v) ? (v as Scalar[]) : null;
+                return (
+                  <td key={k} className={`px-3 py-2 text-ink ${list ? "break-keep" : "whitespace-nowrap"}`}>
+                    {list ? (list.length === 0 ? <span className="text-muted">없음</span> : list.map((x, j) => <div key={j}>{scalarText(x, k)}</div>)) : scalarText(v as Scalar, k)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function MaterialTree({ value, depth = 0, field }: { value: unknown; depth?: number; field?: string }) {
   if (value === null || value === undefined) return <span className="text-muted">-</span>;
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-muted">없음</span>;
+    if (value.every(isFlatRow)) return <RowsTable rows={value as Record<string, unknown>[]} />;
     return (
       <ul className="space-y-1.5">
         {value.map((item, i) => (
