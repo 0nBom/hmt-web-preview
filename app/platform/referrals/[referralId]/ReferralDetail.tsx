@@ -10,7 +10,7 @@ import { confirmReferral, downloadReceivedReferral, fetchReferralDetail, type Re
 import { Badge } from "@/components/ui/Badge";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 
-type View = { status: "closed" | "loading" } | { status: "open"; form: ReferralPrefill & ReferralPayload; state: ReferralStatus; confirmedAt: string | null } | { status: "error"; error: DescribedError };
+type View = { status: "closed" | "loading" } | { status: "open"; form: ReferralPrefill & ReferralPayload; state: ReferralStatus; confirmedAt: string | null; submittedAt: string | null } | { status: "error"; error: DescribedError };
 
 export function ReferralDetail({ id }: { id: string }) {
   const [view, setView] = useState<View>({ status: "closed" });
@@ -74,7 +74,7 @@ export function ReferralDetail({ id }: { id: string }) {
     setView({ status: "loading" });
     try {
       const detail = await fetchReferralDetail(id);
-      if (request === generation.current) setView({ status: "open", form: detail.form, state: detail.status ?? (detail.confirmed_at ? "CONFIRMED" : "REQUESTED"), confirmedAt: detail.confirmed_at ?? null });
+      if (request === generation.current) setView({ status: "open", form: detail.form, state: detail.status ?? (detail.confirmed_at ? "CONFIRMED" : "REQUESTED"), confirmedAt: detail.confirmed_at ?? null, submittedAt: detail.submitted_at ?? null });
     } catch (e) {
       if (request === generation.current) setView({ status: "error", error: describeError(e) });
     }
@@ -101,6 +101,6 @@ export function ReferralDetail({ id }: { id: string }) {
     </div>}
     {view.status === "open" && pdfError && <Notice tone="error" title={pdfError.title}>{pdfError.message}</Notice>}
     {view.status === "open" && confirmError && <Notice tone="error" title={confirmError.title}>{confirmError.message}</Notice>}
-    {view.status === "open" && <ReferralSheet prefill={view.form} value={view.form} />}
+    {view.status === "open" && <ReferralSheet prefill={view.form} value={view.form} submittedAt={view.submittedAt} />}
   </>;
 }

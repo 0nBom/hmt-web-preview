@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { ReferralPayload, ReferralPrefill } from "@/lib/api/referrals";
+import { kst } from "@/lib/support/derive";
 import "./ReferralSheet.css";
 
 /** 전역 CSS(ReferralSheet.css)의 클래스 이름 */
@@ -69,9 +70,21 @@ export function emptyReferral(): ReferralPayload {
 
 const LEVEL: Record<string, string> = { ELEMENTARY: "초등학교", MIDDLE: "중학교", HIGH: "고등학교", SPECIAL: "특수학교" };
 
-export function ReferralSheet({ prefill, value, onChange }: {
-  prefill: ReferralPrefill; value: ReferralPayload; onChange?: (value: ReferralPayload) => void;
+/** 서버가 기록한 최초 전송 시각을 "2026. 12. 10." 형식(한국 시간)으로 바꾼다. */
+const sentDate = (iso: string) => {
+  const { y, m, d } = kst(iso);
+  return Number.isNaN(m) ? null : `${y}. ${m}. ${d}.`;
+};
+
+const noop = () => () => {};
+/** 오늘 날짜(한국 시간). 서버 렌더링 때는 null이라 브라우저에서 처음 그릴 때 채워진다. */
+const useToday = () => useSyncExternalStore(noop, () => sentDate(new Date().toISOString()), () => null);
+
+/** submittedAt: 이미 전송된 의뢰서를 열람할 때 하단 날짜로 찍는다. 작성 중에는 오늘 날짜를 보여 주고, 실제 날짜는 전송 시각으로 정해진다. */
+export function ReferralSheet({ prefill, value, onChange, submittedAt }: {
+  prefill: ReferralPrefill; value: ReferralPayload; onChange?: (value: ReferralPayload) => void; submittedAt?: string | null;
 }) {
+  const today = useToday();
   const update = <K extends keyof ReferralPayload>(key: K, next: ReferralPayload[K]) => onChange?.({ ...value, [key]: next });
   const paper = (text: string) => <span className={onChange ? s.printOnly : undefined}>{text}</span>;
   const text = (key: TextKey, label: string) => {
@@ -141,7 +154,7 @@ export function ReferralSheet({ prefill, value, onChange }: {
 
       <div className={s.footer}>
         <p>위와 같이 학생맞춤통합지원 연계 의뢰서를 제출합니다.</p>
-        <p>20　　 .　　 .　　 .</p>
+        <p>{(submittedAt && sentDate(submittedAt)) || today || "20　　 .　　 .　　 ."}</p>
         <strong>{prefill.school_name}장　　　 (직인 생략)</strong>
       </div>
     </div>
