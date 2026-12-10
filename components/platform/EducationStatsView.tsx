@@ -6,13 +6,11 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { EDUCATION_PERIODS, useEducationStats, type EducationPeriodChoice } from "@/hooks/useEducationStats";
+import { SchoolFilter } from "./SchoolFilter";
 import { PeriodFilter } from "@/components/support/PeriodFilter";
 import { AREAS, AREA_SHORT } from "@/lib/support/derive";
 import { MonthlyDetections } from "@/components/support/MonthlyDetections";
 import { LoadingBlock } from "@/components/ui/Skeleton";
-
-const selectClass =
-  "h-[38px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-brand";
 
 export function EducationStatsView() {
   const s = useEducationStats();
@@ -32,11 +30,8 @@ export function EducationStatsView() {
         aside={
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
             <PeriodFilter id="edu-period" presets={EDUCATION_PERIODS} period={s.period} custom={s.custom} onPeriod={(next) => s.setPeriod(next as EducationPeriodChoice)} onCustom={s.setCustom} />
-            <label htmlFor="edu-school" className="ml-2">학교</label>
-            <select id="edu-school" className={selectClass} value={s.schoolId ?? ""} onChange={(e) => s.setSchoolId(e.target.value || null)}>
-              <option value="">전체</option>
-              {s.schools.map((sc) => <option key={sc.school_id} value={sc.school_id}>{sc.name}</option>)}
-            </select>
+            <span className="ml-2">학교</span>
+            <SchoolFilter schools={s.schools} value={s.schoolIds} onChange={s.setSchoolIds} />
           </div>
         }
       />

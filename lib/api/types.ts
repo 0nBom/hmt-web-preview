@@ -113,7 +113,7 @@ export type ObservationStats = {
   strengths: StatsCodeCount[];
   groups: { record_count?: number | null; student_count?: number | null; school_id?: string | null; school_name?: string | null; grade?: number | null; class_no?: number | null }[];
 };
-export type EducationStatsQuery = { from?: string | null; to?: string | null; bucket?: "week" | "month"; school_id?: string | null };
+export type EducationStatsQuery = { from?: string | null; to?: string | null; bucket?: "week" | "month"; /** 여러 학교는 배열로 보낸다(같은 이름을 반복). 비우면 관할 전체. */ school_id?: string | string[] | null };
 export type ObservationStatsQuery = { from?: string | null; to?: string | null; bucket?: "week" | "month"; grade?: number | null; class_no?: number | null };
 
 /** 회의 후보(감지 학생): 학교 관리자가 학적별 감지 사유와 기존 회의를 본다 */

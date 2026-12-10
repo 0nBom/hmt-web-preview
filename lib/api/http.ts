@@ -37,7 +37,8 @@ function toApiError(status: number, payload: unknown): ApiError {
   return new ApiError(status, typeof p.code === "string" ? p.code : undefined, typeof p.message === "string" ? p.message : undefined, details);
 }
 
-type Query = Record<string, string | number | boolean | null | undefined>;
+/** 값이 배열이면 같은 이름을 반복해서 보낸다(`?school_id=a&school_id=b`). */
+type Query = Record<string, string | number | boolean | null | undefined | readonly string[]>;
 
 export type RequestOptions = {
   query?: Query;
@@ -55,7 +56,11 @@ function withQuery(path: string, query?: Query) {
   if (!query) return path;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== null && value !== undefined && value !== "") params.set(key, String(value));
+    if (Array.isArray(value)) {
+      for (const v of value) params.append(key, v);
+    } else if (value !== null && value !== undefined && value !== "") {
+      params.set(key, String(value));
+    }
   }
   const text = params.toString();
   return text ? `${path}?${text}` : path;
