@@ -117,12 +117,25 @@ export function MeetingsView() {
 
       {s.status === "ready" ? (
         <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          {tab === "past" ? (
+            <div className="flex flex-wrap gap-1.5 px-4 pt-3.5" role="group" aria-label="지원 여부">
+              {([["", "전체"], ["true", "지원 (지원 필요)"], ["false", "관찰 (지원 불필요)"]] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={support === id}
+                  onClick={() => setSupport(id)}
+                  className={`h-9 rounded-full border px-4 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    support === id ? "border-brand bg-brand-soft text-brand-dark" : "border-line bg-surface text-ink hover:bg-canvas"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <FilterBar shown={shown.length} total={inTab.length} unit="건" active={active} onReset={reset}>
             <FilterSelect value={year} onChange={setYear} label="학년도" allLabel="학년도 전체" options={years.map((y) => ({ value: String(y), label: `${y}학년도` }))} />
-            {tab === "past" ? (
-              <FilterSelect value={support} onChange={(v) => setSupport(v as "" | "true" | "false")} label="지원 여부" allLabel="지원 여부 전체"
-                options={[{ value: "true", label: "지원 필요" }, { value: "false", label: "지원 불필요" }]} />
-            ) : null}
             {tab === "past" ? (
               <FilterSelect value={level} onChange={setLevel} label="지원 단계" allLabel="지원 단계 전체"
                 options={[...Object.entries(SUPPORT_LEVEL_LABEL).map(([value, label]) => ({ value, label })), { value: "UNCONFIRMED", label: "단계 미정" }]} />
