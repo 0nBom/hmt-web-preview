@@ -22,17 +22,19 @@ const linkButton =
 
 export function MeetingsView() {
   const paths = useSupportPaths();
-  const s = useMeetingList();
   const [tab, setTab] = useState<Tab>("upcoming");
+  // 지난 회의의 지원 여부는 서버가 거른다: 전체는 쿼리를 생략하고, 지원 필요 true·지원 불필요 false를 보낸다.
+  const [support, setSupport] = useState<"" | "true" | "false">("");
+  const s = useMeetingList(tab === "past" && support !== "" ? support === "true" : null);
   const [query, setQuery] = useState("");
   const [year, setYear] = useState("");
   const [level, setLevel] = useState("");
   const [scheduled, setScheduled] = useState("");
   const [range, setRange] = useState<DateRangeValue>(EMPTY_RANGE);
-  const active = Boolean(query.trim() || year || level || scheduled || range.from || range.to);
-  const reset = () => { setQuery(""); setYear(""); setLevel(""); setScheduled(""); setRange(EMPTY_RANGE); };
+  const active = Boolean(query.trim() || support || year || level || scheduled || range.from || range.to);
+  const reset = () => { setQuery(""); setSupport(""); setYear(""); setLevel(""); setScheduled(""); setRange(EMPTY_RANGE); };
   // 탭을 바꾸면 그 탭에서 쓰지 않는 조건은 빼 둔다(지원 단계는 지난 회의만, 일정 유무는 예정된 회의만).
-  const changeTab = (next: Tab) => { setTab(next); setLevel(""); setScheduled(""); };
+  const changeTab = (next: Tab) => { setTab(next); setSupport(""); setLevel(""); setScheduled(""); };
   const years = useMemo(() => [...new Set(s.meetings.map((m) => m.academic_year))].sort((a, b) => b - a), [s.meetings]);
 
   // 확정됐거나 소집이 취소된 회의는 "지난 회의"에 둔다. 아직 읽지 못한 소집은 예정으로 본다.
@@ -117,6 +119,10 @@ export function MeetingsView() {
         <div className="overflow-hidden rounded-2xl border border-line bg-surface">
           <FilterBar shown={shown.length} total={inTab.length} unit="건" active={active} onReset={reset}>
             <FilterSelect value={year} onChange={setYear} label="학년도" allLabel="학년도 전체" options={years.map((y) => ({ value: String(y), label: `${y}학년도` }))} />
+            {tab === "past" ? (
+              <FilterSelect value={support} onChange={(v) => setSupport(v as "" | "true" | "false")} label="지원 여부" allLabel="지원 여부 전체"
+                options={[{ value: "true", label: "지원 필요" }, { value: "false", label: "지원 불필요" }]} />
+            ) : null}
             {tab === "past" ? (
               <FilterSelect value={level} onChange={setLevel} label="지원 단계" allLabel="지원 단계 전체"
                 options={[...Object.entries(SUPPORT_LEVEL_LABEL).map(([value, label]) => ({ value, label })), { value: "UNCONFIRMED", label: "단계 미정" }]} />

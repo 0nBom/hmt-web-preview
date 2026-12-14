@@ -149,7 +149,11 @@ export const acknowledgeCrisisAlert = (id: string) =>
 
 /** 사례회의 */
 export const getMeetings = (
-  query: { grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null } = {},
+  query: {
+    grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null;
+    /** 확정 회의만 조회. true는 지원 필요, false는 관찰 유지·지원 없음, 생략하면 초안도 포함 */
+    support_required?: boolean | null;
+  } = {},
   signal?: AbortSignal,
 ) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
 export const getMeeting = (id: string, signal?: AbortSignal) =>

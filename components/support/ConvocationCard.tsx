@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
@@ -21,7 +22,8 @@ const field =
  * 가운데 칸(middle)에는 자료에 넣을 내용 같은 다른 카드를 끼워 넣을 수 있다.
  * saveBeforeStart가 켜져 있으면 [시작] 버튼이 바뀐 일정·참석자를 먼저 저장(소집·변경 알림)하고 나서 이동한다. 알림만 따로 보내는 버튼은 없다.
  */
-export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; middle?: ReactNode }) {
+/** finished: 종료(확정)된 회의. [회의 시작]은 눌리지 않고, 결정 기록은 startHref 링크로 계속 열어 볼 수 있다. */
+export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, finished = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; finished?: boolean; middle?: ReactNode }) {
   const c = useConvocation(id);
   if (c.status === "loading") return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
   if (c.status === "error" && c.error) {
@@ -32,10 +34,10 @@ export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = f
       </div>
     );
   }
-  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} saveBeforeStart={saveBeforeStart} middle={middle} />;
+  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} saveBeforeStart={saveBeforeStart} finished={finished} middle={middle} />;
 }
 
-function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; saveBeforeStart: boolean; middle?: ReactNode }) {
+function Form({ c, startHref, startLabel, saveBeforeStart, finished, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; saveBeforeStart: boolean; finished: boolean; middle?: ReactNode }) {
   const router = useRouter();
   const current = c.convocation;
   const candidates = useParticipantCandidates();
@@ -146,6 +148,22 @@ function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: Return
 
       {middle}
 
+      {finished ? (
+        <>
+          <button
+            type="button"
+            disabled
+            title="종료된 회의는 다시 시작할 수 없어요"
+            className="flex h-[50px] items-center justify-center rounded-xl bg-brand text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            회의 시작
+          </button>
+          <p className="-mt-1 text-center text-xs leading-[18px] text-muted">종료된 회의라 다시 시작할 수 없어요. 결정 기록은 계속 볼 수 있어요.</p>
+          <Link href={startHref} className="flex h-[46px] items-center justify-center rounded-xl border border-brand text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            {startLabel}
+          </Link>
+        </>
+      ) : (
       <button
         type="button"
         disabled={c.busy}
@@ -154,6 +172,7 @@ function Form({ c, startHref, startLabel, saveBeforeStart, middle }: { c: Return
       >
         {c.busy ? "저장하는 중…" : startLabel}
       </button>
+      )}
       {saveBeforeStart ? (
         <p className="-mt-1 text-center text-xs leading-[18px] text-muted">
           새로 정하거나 바꾼 일정·참석자는 회의를 시작할 때 저장되고, 참석자에게 알림이 가요.

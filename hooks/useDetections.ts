@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createMeetingFromDetection, getMeetingCandidates, getMeetings, getSchoolObservationStats } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
+import { useCandidatesVersion } from "@/lib/support/stale";
 import type { CandidateReason, Meeting, MeetingCandidate, MeetingSummary, ObservationStats } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { customQuery, customRangeError, defaultCustomRange, kstToday, periodRange, type CustomRange, type PeriodChoice } from "@/lib/support/derive";
@@ -42,10 +43,13 @@ export function useDetections() {
   // 같은 감지 사유로 다시 눌러도 회의가 하나만 생기도록, 사유마다 멱등 키를 하나씩 쓴다.
   const keys = useRef(new Map<string, string>());
 
-  const load = useCallback(async () => {
+  // quiet이면 화면을 비우지 않고 후보·회의 목록만 조용히 다시 읽는다(회의를 확정한 뒤 등).
+  const load = useCallback(async (quiet = false) => {
     const n = ++seq.current;
-    setStatus("loading");
-    setError(null);
+    if (!quiet) {
+      setStatus("loading");
+      setError(null);
+    }
     try {
       const all: MeetingCandidate[] = [];
       let after: string | null = null;
@@ -68,19 +72,26 @@ export function useDetections() {
       setStatus("ready");
     } catch (e) {
       if (n !== seq.current) return;
+      // 조용한 재조회가 실패하면 보이던 목록을 그대로 둔다.
+      if (quiet) return;
       setStatus("error");
       setError(describeError(e));
     }
   }, []);
 
+  // 회의를 확정하면 서버가 후보·위기 알림 사유를 정리한다. 확정할 때마다 오르는 값이 바뀌면 다시 읽는다.
+  const staleVersion = useCandidatesVersion();
+  const loadedVersion = useRef(staleVersion);
   useEffect(() => {
-    // 화면을 열 때 후보·회의 목록을 한 번 불러온다.
-    const t = setTimeout(load, 0);
+    // 화면을 열 때 후보·회의 목록을 한 번 불러온다. 이미 떠 있던 화면이 확정 뒤에 되살아나면 조용히 다시 읽는다.
+    const quiet = loadedVersion.current !== staleVersion;
+    loadedVersion.current = staleVersion;
+    const t = setTimeout(() => void load(quiet), 0);
     return () => {
       clearTimeout(t);
       seq.current += 1;
     };
-  }, [load]);
+  }, [load, staleVersion]);
 
   const gradesKey = grades === null ? "all" : grades.join(",");
   const customKey = custom ? `${custom.from}~${custom.to}` : "";

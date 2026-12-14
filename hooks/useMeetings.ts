@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
+import { markCandidatesStale } from "@/lib/support/stale";
 import type {
   Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingEdit, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
   MeetingParticipant,
@@ -31,7 +32,7 @@ const POOL = 6;
  * 사례회의 목록 화면 상태. 회의마다 소집(일시·장소·참석자)을 따로 읽어 오고,
  * 소집이 없거나 못 읽는 회의는 null로 둔다. 새 회의는 감지 통계에서 학생을 골라 만든다.
  */
-export function useMeetingList() {
+export function useMeetingList(supportRequired: boolean | null = null) {
   const [status, setStatus] = useState<Status>("loading");
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [convocations, setConvocations] = useState<Record<string, Convocation | null>>({});
@@ -59,48 +60,57 @@ export function useMeetingList() {
       delete rest[meetingId];
       return rest;
     });
+    known.current.set(meetingId, found);
     setConvocations((c) => ({ ...c, [meetingId]: found }));
   }, []);
 
   const retryConvocation = useCallback((meetingId: string) => readConvocation(seq.current, meetingId), [readConvocation]);
 
-  const load = useCallback(async () => {
+  // 지원 여부 필터가 바뀌면 목록만 다시 받는다. 이미 읽은 소집은 그대로 두고 새로 보이는 회의만 읽는다.
+  const known = useRef(new Map<string, Convocation | null>());
+  const load = useCallback(async (fresh = false) => {
     const id = ++seq.current;
+    if (fresh) known.current.clear();
     setStatus("loading");
     setError(null);
     try {
-      const list = uniqueBy((await getMeetings()).meetings, (m) => m.id);
+      // supportRequired는 null(전체)이면 생략하고, true·false는 false도 그대로 쿼리에 넣는다.
+      const list = uniqueBy((await getMeetings(supportRequired === null ? {} : { support_required: supportRequired })).meetings, (m) => m.id);
       if (id !== seq.current) return;
       setMeetings(list);
-      setConvocations({});
       setFailed({});
       setStatus("ready");
+      const pending = list.filter((m) => !known.current.has(m.id));
+      setConvocations(Object.fromEntries(list.filter((m) => known.current.has(m.id)).map((m) => [m.id, known.current.get(m.id) ?? null])));
       // 소집은 목록을 먼저 보여 준 뒤 몇 개씩 나눠 읽는다.
       let next = 0;
       const worker = async () => {
-        while (next < list.length) {
-          const meeting = list[next++];
+        while (next < pending.length) {
+          const meeting = pending[next++];
           await readConvocation(id, meeting.id);
         }
       };
-      await Promise.all(Array.from({ length: Math.min(POOL, list.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(POOL, pending.length) }, worker));
     } catch (e) {
       if (id !== seq.current) return;
       setStatus("error");
       setError(describeError(e));
     }
-  }, [readConvocation]);
+  }, [readConvocation, supportRequired]);
 
   useEffect(() => {
-    // 마운트 직후 한 번 불러온다.
-    const t = setTimeout(load, 0);
+    // 마운트 직후, 그리고 지원 여부 필터가 바뀔 때 불러온다.
+    const t = setTimeout(() => void load(), 0);
     return () => {
       clearTimeout(t);
       seq.current += 1;
     };
   }, [load]);
 
-  return { status, meetings, convocations, failed, retryConvocation, error, reload: load };
+  // 직접 다시 불러올 때는 소집도 새로 읽는다.
+  const reload = useCallback(() => load(true), [load]);
+
+  return { status, meetings, convocations, failed, retryConvocation, error, reload };
 }
 
 /**
@@ -312,9 +322,15 @@ export function useMeeting(id: string) {
           conclusion: opinion.conclusion,
         });
         setOpinionSaved(false);
+        markCandidatesStale();
         return finalized;
       }, applyMeeting),
-    finalize: (input: Omit<MeetingFinalize, "version">) => run((version) => finalizeMeeting(id, { version, ...input }), applyMeeting),
+    finalize: (input: Omit<MeetingFinalize, "version">) =>
+      run(async (version) => {
+        const finalized = await finalizeMeeting(id, { version, ...input });
+        markCandidatesStale();
+        return finalized;
+      }, applyMeeting),
     /** PDF를 받아 내려받게 하고, 발급 이력을 새로 읽는다. */
     exportMaterial: (input: Omit<MeetingExportInput, "version">) =>
       run(async (version) => {
