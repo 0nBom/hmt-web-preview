@@ -53,7 +53,8 @@ export function SearchableSelect({
 
   const filtered = useMemo(() => {
     const match = createMatcher(query ?? "");
-    return options.filter((o) => match(`${o.label} ${o.hint ?? ""}`));
+    // 이름과 보조 텍스트를 따로 맞춘다. 이어 붙이면 두 칸에 걸친 글자가 맞는다.
+    return options.filter((o) => match([o.label, o.hint ?? ""]));
   }, [options, query]);
 
   useEffect(() => {
@@ -85,6 +86,9 @@ export function SearchableSelect({
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // 한글 등을 조합하는 중의 키는 조합을 끝내려는 키다. 여기서 선택하면 곧 확정되는 글자가 선택된 이름 뒤에 다시 붙는다
+    // ("상" 조합 중 Enter → "…고등학교상"). Safari는 확정하는 Enter를 isComposing 없이 keyCode 229로 보낸다.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();

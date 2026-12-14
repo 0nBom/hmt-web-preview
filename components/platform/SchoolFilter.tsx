@@ -37,7 +37,8 @@ export function SchoolFilter({ schools, value, onChange }: {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // 한글 조합 중의 Esc는 조합만 취소한다.
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.isComposing) setOpen(false); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {
