@@ -14,6 +14,20 @@ const nextConfig: NextConfig = {
       { source: "/local/api/:path*", destination: `${API_ORIGIN}/local/api/:path*` },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // 학생 정보를 다루는 화면이라 다른 사이트가 iframe으로 감싸 클릭을 가로채지 못하게 한다.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

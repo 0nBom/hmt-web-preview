@@ -8,6 +8,9 @@ const plex = IBM_Plex_Sans_KR({
   variable: "--font-plex",
   weight: ["400", "600", "700"],
   subsets: ["latin"],
+  // 한글은 유니코드 범위별로 수백 개 파일로 쪼개진다. 미리 받으면 실제로 쓰는 조각보다 안 쓰는 조각이
+  // 먼저 대역폭을 차지해 첫 화면이 늦어지므로, 브라우저가 필요한 조각만 받게 둔다.
+  preload: false,
 });
 
 export const metadata: Metadata = {
