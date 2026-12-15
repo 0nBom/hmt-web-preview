@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kr.onbom.hmt",
+      "sha256_cert_fingerprints": [
+        "C5:68:AC:08:54:B5:68:A2:D0:29:B3:8A:7B:EC:EF:80:CF:30:D8:0B:40:5D:7D:E7:6D:DB:43:1B:3B:29:1C:54",
+        "52:EF:2E:F8:1D:F3:E2:C4:F4:6F:9B:3C:30:40:A3:8F:AE:F1:22:7E:92:E0:69:BC:D0:C6:F5:76:37:CE:BA:04"
+      ]
+    }
+  }
+]
