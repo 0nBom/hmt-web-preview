@@ -2,7 +2,7 @@
 export type ToastTone = "success" | "error" | "warn" | "info";
 export type ToastItem = { id: number; tone: ToastTone; title: string; message?: string };
 
-const MAX_VISIBLE = 4;
+const MAX_VISIBLE = 3;
 const EMPTY: ToastItem[] = [];
 
 let items: ToastItem[] = EMPTY;

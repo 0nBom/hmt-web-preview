@@ -5,8 +5,8 @@ import { X } from "lucide-react";
 import { NOTICE_ICON, NOTICE_TONE } from "./Notice";
 import { dismissToast, getServerToasts, getToasts, subscribeToasts, type ToastItem, type ToastTone } from "@/lib/ui/toast";
 
-/** 톤별로 떠 있는 시간(ms). 오류는 읽을 시간이 더 필요해서 길게 둔다. */
-const DURATION: Record<ToastTone, number> = { success: 4000, info: 5000, warn: 8000, error: 10000 };
+/** 톤별로 떠 있는 시간(ms). 오류는 사용자가 닫을 때까지 남긴다(읽는 속도와 상관없이 놓치지 않도록). */
+const DURATION: Record<ToastTone, number | null> = { success: 4000, info: 5000, warn: 8000, error: null };
 
 /** 루트 레이아웃에 한 번만 둔다. 화면 오른쪽 아래에 토스트를 쌓아 보여 준다. */
 export function Toaster() {
@@ -24,19 +24,19 @@ export function Toaster() {
 
 function ToastCard({ item }: { item: ToastItem }) {
   const [paused, setPaused] = useState(false);
-  const remaining = useRef(DURATION[item.tone]);
+  const remaining = useRef(DURATION[item.tone] ?? 0);
   const startedAt = useRef(0);
 
   // 마우스를 올리거나 포커스가 있는 동안은 멈추고, 떠나면 남은 시간만큼 다시 센다.
   useEffect(() => {
-    if (paused) return;
+    if (paused || DURATION[item.tone] === null) return;
     startedAt.current = Date.now();
     const timer = setTimeout(() => dismissToast(item.id), remaining.current);
     return () => {
       clearTimeout(timer);
       remaining.current = Math.max(1000, remaining.current - (Date.now() - startedAt.current));
     };
-  }, [paused, item.id]);
+  }, [paused, item.id, item.tone]);
 
   const Icon = NOTICE_ICON[item.tone];
   return (
