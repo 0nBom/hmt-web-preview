@@ -29,7 +29,10 @@ export type AppHandoff = { code: string; expires_at: string };
 
 /** 패스키 검증 결과(PasskeyVerifiedResponse): 성공해도 앱 기기 확인이 더 필요할 수 있다. */
 export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: SessionNext };
-export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
+export type Me = {
+  id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN">;
+  duty_codes?: string[]; grade?: number | null; class_no?: number | null;
+};
 
 export type School = { school_id: string; name: string };
 export type Duty = { code: string; label: string };

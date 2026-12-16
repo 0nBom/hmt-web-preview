@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
@@ -189,7 +189,18 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
         ))}
       </nav>
 
-      <div className="mt-3 print:hidden">
+      <div className="mt-3 flex flex-col gap-1 print:hidden">
+        <Link
+          href="/account"
+          aria-current={pathname === "/account" ? "page" : undefined}
+          onClick={onNavigate}
+          className={`flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
+            pathname === "/account" ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink hover:bg-canvas"
+          }`}
+        >
+          <UserRound aria-hidden className="size-[18px] shrink-0" />
+          내 정보
+        </Link>
         <LogoutButton />
       </div>
       {groups.length > 0 ? (
