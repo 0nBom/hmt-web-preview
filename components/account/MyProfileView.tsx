@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChangePasswordCard } from "./ChangePasswordCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -75,6 +76,7 @@ function Profile({ me, role, educationAdmin }: { me: Me; role: string | null; ed
           <Row label="담당 학급" value={homeroom ?? "없음"} />
         </dl>
       </Card>
+      <ChangePasswordCard />
       <p className="px-1 text-xs text-muted">‘임시 값’으로 표시된 항목은 서버에서 아직 받아오지 않는 예시 값이에요.</p>
     </div>
   );

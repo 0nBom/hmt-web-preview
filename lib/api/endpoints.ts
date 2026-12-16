@@ -22,6 +22,15 @@ export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
 export const verifyPasskey = (input: AssertionRequest) => post<PasskeyVerified>("/api/auth/passkey/verify", input);
+/**
+ * 민감 작업 승인 1단계: 작업과 내용을 보내면 그 작업에 묶인 패스키 챌린지를 돌려준다.
+ * 비밀번호 변경은 `{ action: "PASSWORD_CHANGE", current_password, new_password }`다.
+ */
+export const getSecurityActionOptions = (input: { action: "PASSWORD_CHANGE"; current_password: string; new_password: string }) =>
+  post<AssertionOptions>("/api/security/actions/options", input);
+/** 민감 작업 승인 2단계: 패스키 확인 결과를 보낸다. 비밀번호를 바꾸면 모든 세션이 끝나서 SIGNED_OUT이 돌아온다. */
+export const verifySecurityAction = (input: AssertionRequest) =>
+  post<{ state: "SIGNED_OUT" | string }>("/api/security/actions/verify", input);
 /** 발급받은 계정의 활성화: 아이디·일회용 코드·정한 비밀번호로 패스키 등록 옵션을 받고, 등록 결과로 마친다. */
 export const getActivationOptions = (input: IssuedActivationRequest) =>
   post<RegistrationOptions>("/api/auth/activation/issued/options", input);
