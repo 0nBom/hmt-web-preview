@@ -9,6 +9,7 @@ import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/ui/sidebarWidth";
+import { MyProfile } from "./MyProfile";
 import { LogoutButton } from "./LogoutButton";
 
 type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
@@ -190,6 +191,7 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
       </nav>
 
       <div className="mt-3 print:hidden">
+        <MyProfile />
         <LogoutButton />
       </div>
       {groups.length > 0 ? (

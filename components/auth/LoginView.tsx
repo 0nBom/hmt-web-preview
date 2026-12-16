@@ -45,6 +45,8 @@ export function LoginView() {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [temporary, setTemporary] = useState("");
+  const [changed, setChanged] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -78,7 +80,24 @@ export function LoginView() {
     if (Object.keys(found).length) return;
     const pw = password;
     setPassword("");
-    await s.signIn(loginId, pw);
+    setChanged(false);
+    if (await s.signIn(loginId, pw)) setTemporary(pw);
+  }
+
+  async function submitChange(e: React.FormEvent) {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (password.length < 15) found.password = "비밀번호는 15자 이상으로 정해 주세요.";
+    if (password === temporary) found.password = "임시 비밀번호와 다르게 정해 주세요.";
+    if (confirm !== password) found.confirm = "비밀번호가 서로 달라요.";
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    if (await s.changePassword(loginId, temporary, password)) {
+      setTemporary("");
+      setPassword("");
+      setConfirm("");
+      setChanged(true);
+    }
   }
 
   async function submitActivate(e: React.FormEvent) {
@@ -100,6 +119,11 @@ export function LoginView() {
 
   const switchMode = (m: Mode) => {
     setMode(m);
+    setTemporary("");
+    setChanged(false);
+    setPassword("");
+    setConfirm("");
+    setCode("");
     setErrors({});
     s.reset();
     s.clearActivated();
@@ -127,8 +151,26 @@ export function LoginView() {
           ))}
         </div>
 
-        {mode === "login" && s.step === "password" ? (
+        {mode === "login" && s.step === "password" && temporary ? (
+          <form noValidate onSubmit={submitChange} className="mt-5 space-y-4">
+            <Notice title="새 비밀번호를 설정해 주세요">
+              {loginId} 계정의 임시 비밀번호를 확인했어요. 변경한 뒤 새 비밀번호와 패스키로 로그인해 주세요.
+            </Notice>
+            <TextField id="new-password" label="새 비밀번호" type="password" autoComplete="new-password"
+              value={password} maxLength={128} hint="15~128자로 입력해 주세요." disabled={s.busy}
+              onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+            <TextField id="new-confirm" label="새 비밀번호 확인" type="password" autoComplete="new-password"
+              value={confirm} maxLength={128} disabled={s.busy}
+              onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            <Button type="submit" className="w-full" variant="primary" disabled={s.busy}>비밀번호 변경</Button>
+            <Button className="w-full" onClick={() => switchMode("login")} disabled={s.busy}>처음으로</Button>
+          </form>
+        ) : null}
+
+        {mode === "login" && s.step === "password" && !temporary ? (
           <form noValidate onSubmit={submitLogin} className="mt-5 space-y-4">
+            {changed ? <Notice tone="success" title="비밀번호를 변경했어요">새 비밀번호로 로그인해 주세요.</Notice> : null}
             <TextField id="login-id" label="아이디" autoComplete="username" value={loginId} maxLength={80}
               onChange={(e) => setLoginId(e.target.value)} error={errors.loginId} disabled={s.busy} />
             <TextField id="login-password" label="비밀번호" type="password" autoComplete="current-password" value={password}

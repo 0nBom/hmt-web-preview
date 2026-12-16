@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { StaffProfileEditor } from "./StaffProfileEditor";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -21,10 +22,11 @@ const SORT = {
   state: (a: StaffAccount) => [STATE_RANK[a.state] ?? 9, a.name],
 };
 
-/** 교직원 계정 목록. "권한 보기"를 누르면 그 줄 아래에 계정의 학교 역할과 열람 범위를 서버에서 불러와 보여 준다(읽기 전용). */
+/** 펼친 계정의 연락처와 권한만 조회한다. */
 export function StaffTable({
   staff,
   busy,
+  onUpdated,
   onLoadAccess,
   onSuspend,
   onResume,
@@ -38,6 +40,7 @@ export function StaffTable({
 }: {
   staff: StaffAccount[];
   busy: boolean;
+  onUpdated: () => void;
   onLoadAccess: (userId: string) => Promise<StaffAccess>;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
@@ -130,7 +133,7 @@ export function StaffTable({
                             aria-expanded={isEditing}
                             onClick={() => setEditing(isEditing ? null : a.user_id)}
                           >
-                            {isEditing ? "닫기" : "권한 보기"}
+                            {isEditing ? "닫기" : "정보·권한"}
                           </Button>
                           {a.state === "PENDING" ? (
                             <Button size="sm" disabled={busy} onClick={() => onReissue(a)}>
@@ -174,6 +177,7 @@ export function StaffTable({
                     {isEditing ? (
                       <tr className="bg-brand-row">
                         <td colSpan={5} className="px-4 pb-4">
+                          <StaffProfileEditor key={a.user_id} account={a} onUpdated={onUpdated} />
                           <AccessView account={a} onLoad={onLoadAccess} />
                         </td>
                       </tr>

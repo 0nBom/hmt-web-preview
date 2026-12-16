@@ -2,7 +2,7 @@ import { del, get, getForFile, patch, post, postForFile, postForm, put } from ".
 import type {
   AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
-  AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
+  AccountCode, Profile, DashboardAccount, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
   MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   LocalRosterPreview, LocalRosterSaved, RolePolicy, RolePolicyInput, SchoolRole, StudentRosterEntry, StudentSummary,
@@ -48,6 +48,14 @@ export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
   get<AccountPage>("/api/school-admin/accounts", query, signal);
 export const issueAccount = (input: AccountIssueRequest) => post<AccountIssued>("/api/school-admin/accounts", input);
 const account = (userId: string, action: string) => `/api/school-admin/accounts/${encodeURIComponent(userId)}/${action}`;
+export const getStaffProfile = (userId: string, signal?: AbortSignal) =>
+  get<DashboardAccount & Profile>(`/api/school-admin/accounts/${encodeURIComponent(userId)}`, undefined, signal);
+export const updateStaffProfile = (userId: string, input: Omit<AccountContact, "login_id">) =>
+  put<DashboardAccount & Profile>(account(userId, "profile"), input);
+export const issueTemporaryPassword = (userId: string) =>
+  post<{ user_id: string; temporary_password: string; expires_in: number }>(account(userId, "temporary-password"));
+export const changeTemporaryPassword = (login_id: string, temporary_password: string, new_password: string) =>
+  post<void>("/api/auth/temporary-password/change", { login_id, temporary_password, new_password });
 export const suspendAccount = (userId: string) => post<AccountStatus>(account(userId, "suspend"));
 /** 같은 학교에서 발급한 일반 교직원 계정 삭제. 쓴 기록은 남고 계정은 되살릴 수 없다. */
 export const deleteAccount = (userId: string) => del<unknown>(`/api/school-admin/accounts/${encodeURIComponent(userId)}`);

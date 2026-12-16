@@ -136,6 +136,7 @@ export function StaffView() {
             <StaffTable
               staff={s.staff}
               busy={s.busy}
+              onUpdated={s.refresh}
               onLoadAccess={s.loadAccess}
               onSuspend={s.suspend}
               onResume={s.resume}

@@ -29,12 +29,13 @@ export type AppHandoff = { code: string; expires_at: string };
 
 /** 패스키 검증 결과(PasskeyVerifiedResponse): 성공해도 앱 기기 확인이 더 필요할 수 있다. */
 export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: SessionNext };
-export type Me = { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
+export type Profile = { name: string | null; email: string | null; phone: string | null };
+export type Me = Profile & { id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN"> };
 
 export type School = { school_id: string; name: string };
 export type Duty = { code: string; label: string };
 
-export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
+export type DashboardAccount = { admin_origin?: "SCHOOL" | "EDUCATION_OFFICE" | null; user_id: string; state: AccountState; login_id: string; name: string | null };
 export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
 export type AccountContact = { login_id: string; name: string; email: string; phone: string };
 export type AccountIssueRequest = AccountContact & {

@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import {
-  getActivationOptions, getPasskeyOptions, getSession, login, logout, verifyActivation, verifyPasskey,
+  changeTemporaryPassword, getActivationOptions, getPasskeyOptions, getSession, login, logout, verifyActivation, verifyPasskey,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError, type DescribedError } from "@/lib/api/errors";
@@ -121,15 +121,32 @@ export function useLogin() {
         resetAccess();
         goBack();
       }),
-    signIn: (loginId: string, password: string) =>
-      run(async () => {
-        await login({ login_id: loginId.trim().toLowerCase(), password });
+    changePassword: async (loginId: string, temporary: string, password: string) => {
+      let changed = false;
+      await run(async () => {
+        await changeTemporaryPassword(loginId.trim().toLowerCase(), temporary, password);
+        changed = true;
+      });
+      return changed;
+    },
+    signIn: async (loginId: string, password: string) => {
+      let mustChange = false;
+      await run(async () => {
+        try {
+          await login({ login_id: loginId.trim().toLowerCase(), password });
+        } catch (e) {
+          if (!(e instanceof ApiError && e.code === "PASSWORD_CHANGE_REQUIRED")) throw e;
+          mustChange = true;
+          return;
+        }
         const session = await getSession();
         route(session.state, session.next);
         // 비밀번호가 맞으면 버튼을 한 번 더 누르지 않고 바로 패스키 확인을 띄운다.
         // 취소하거나 실패하면 패스키 단계 화면에 남아 버튼으로 다시 시도할 수 있다.
         if (session.next === "PASSKEY") await verifyWithPasskey(false);
-      }),
+      });
+      return mustChange;
+    },
     /** 패스키로 인증한다. 다른 기기의 세션을 옮기는 경우에는 사용자가 승인해야 approveTransfer로 다시 부른다. */
     passkey: (approveTransfer = false) =>
       run(async () => {
