@@ -16,6 +16,7 @@ import { emptyReferral, missingReferralFields, ReferralSheet } from "./ReferralS
 type Props = {
   id: string; /** 회의를 만들 때 적은 사유. 의뢰 사유 및 학교 의견의 초안으로 채운다. */ reason: string; stage: Stage | null; done: boolean; busy: boolean; stageSaved: boolean;
   onBusy: (busy: boolean) => void; saveStage: () => Promise<boolean>;
+  /** 의뢰서 전송이 끝난 뒤 회의를 종료(확정)한다. 실패하면 false. */ endMeeting: () => Promise<boolean>;
 };
 
 export function MeetingReferral(props: Props) {
@@ -33,7 +34,7 @@ export function MeetingReferral(props: Props) {
   </Card>;
 }
 
-function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, close }: Props & { close: () => void }) {
+function Editor({ id, reason, stage, done, stageSaved, saveStage, endMeeting, busy, onBusy, close }: Props & { close: () => void }) {
   const [prefill, setPrefill] = useState<ReferralPrefill | null>(null);
   // 회의 사유가 있으면 "의뢰 사유 및 학교 의견"의 초안으로 미리 채운다(고칠 수 있다).
   const [initial] = useState(() => ({ ...emptyReferral(), opinion: reason.trim().slice(0, 2000) }));
@@ -77,8 +78,8 @@ function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, 
     return () => { active.current = false; controller.abort(); };
   }, [id, attempt]);
 
-  function clearSent() {
-    toast.success("의뢰서를 전송했어요", "관할 교육청에 접수됐어요. 이 회의에서는 다시 전송할 수 없어요.");
+  function clearSent(ending: boolean) {
+    toast.success("의뢰서를 전송했어요", `관할 교육청에 접수됐어요. 이 회의에서는 다시 전송할 수 없어요.${ending ? " 이어서 회의를 종료해요." : ""}`);
     setSubmitted(true);
     setValue(emptyReferral());
     setPrefill(null);
@@ -126,7 +127,7 @@ function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, 
       if (missing.length) return;
       const ok = await confirm({
         title: "관할 교육청에 의뢰서를 전송할까요?",
-        message: `${!done && !stageSaved ? "현재 회의 결정 기록을 임시 저장한 뒤 " : ""}전송해요. 전송한 내용은 수정할 수 없어요.`,
+        message: `${!done && !stageSaved ? "현재 회의 결정 기록을 임시 저장한 뒤 " : ""}전송해요. 전송한 내용은 수정할 수 없어요.${done ? "" : " 전송이 끝나면 회의도 함께 종료(확정)돼요."}`,
         confirmLabel: "전송",
       });
       if (!ok || lock.current) return;
@@ -148,7 +149,12 @@ function Editor({ id, reason, stage, done, stageSaved, saveStage, busy, onBusy, 
           // A lost response or another sender may already have created the one immutable referral.
           if (!active.current || !(await fetchReferralForm(id).catch(() => null))?.submitted) throw e;
         }
-        if (active.current) clearSent();
+        if (!active.current) return;
+        clearSent(!done);
+        // 전송이 끝나면 회의를 종료한다. 이미 접수된 의뢰서는 되돌릴 수 없으므로 종료만 실패해도 전송 결과는 그대로 둔다.
+        if (!done && !(await endMeeting()) && active.current) {
+          setError({ title: "의뢰서는 전송했지만 회의를 종료하지 못했어요", message: "화면 위쪽 오류를 확인한 뒤 '회의 종료 · 결정 저장' 버튼으로 회의를 종료해 주세요." });
+        }
       } else {
         const { blob } = await downloadReferral(id, value);
         if (!active.current) return;

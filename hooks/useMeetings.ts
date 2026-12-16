@@ -325,6 +325,35 @@ export function useMeeting(id: string) {
         markCandidatesStale();
         return finalized;
       }, applyMeeting),
+    /**
+     * 의뢰서를 전송한 직후 회의를 종료(결정 저장 + 확정)한다. 호출 시점의 화면 version이 낡았을 수 있어
+     * (전송 전 임시 저장으로 version이 바뀐다) 서버의 최신 회의를 다시 읽어 그 version으로 진행한다.
+     */
+    endAfterReferral: async (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"] }): Promise<boolean> => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        const latest = await getMeeting(id);
+        if (latest.state === "FINALIZED") {
+          setMeeting(latest);
+          return true;
+        }
+        const { support_level, ...opinion } = input;
+        const saved = await editMeeting(id, { version: latest.version, ...opinion, support_level });
+        setMeeting(saved);
+        const finalized = await finalizeMeeting(id, { version: saved.version, support_level, conclusion: opinion.conclusion });
+        markCandidatesStale();
+        setMeeting(finalized);
+        return true;
+      } catch (e) {
+        setActionError(describeError(e));
+        // 일부만 반영됐을 수 있으니 최신 상태를 다시 읽어 둔다.
+        await load(false);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
     finalize: (input: Omit<MeetingFinalize, "version">) =>
       run(async (version) => {
         const finalized = await finalizeMeeting(id, { version, ...input });
