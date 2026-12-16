@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# 개발 서버 에이전트 세션 도구(공개 저장소라 올리지 않는다)
+/app/dev-login/
+/docs/agent-session.md
+
 # vercel
 .vercel
 
