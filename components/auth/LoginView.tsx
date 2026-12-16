@@ -2,7 +2,7 @@
 
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/auth/passwordRules";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -47,6 +47,9 @@ export function LoginView() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState("");
+  /** 임시 비밀번호 안내가 뜬 동안만 메모리에 둔다(화면·저장소에 남기지 않는다). */
+  const tempPassword = useRef("");
+  const [newPassword, setNewPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const resume = s.resume;
@@ -79,7 +82,26 @@ export function LoginView() {
     if (Object.keys(found).length) return;
     const pw = password;
     setPassword("");
-    await s.signIn(loginId, pw);
+    tempPassword.current = pw;
+    s.clearPasswordChanged();
+    // 임시 비밀번호가 아니라면(바로 다음 단계로 갔다면) 입력값을 메모리에 남기지 않는다.
+    if (!(await s.signIn(loginId, pw))) tempPassword.current = "";
+  }
+
+  async function submitTempChange(e: React.FormEvent) {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    const problem = newPasswordProblem(newPassword);
+    if (problem) found.newPassword = problem;
+    else if (newPassword === tempPassword.current) found.newPassword = "임시 비밀번호와 다른 비밀번호로 정해 주세요.";
+    if (confirm !== newPassword) found.confirm = "새 비밀번호가 서로 달라요.";
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    if (await s.changeTemporary({ login_id: loginId, temporary_password: tempPassword.current, new_password: newPassword })) {
+      tempPassword.current = "";
+      setNewPassword("");
+      setConfirm("");
+    }
   }
 
   async function submitActivate(e: React.FormEvent) {
@@ -101,6 +123,10 @@ export function LoginView() {
   }
 
   const switchMode = (m: Mode) => {
+    tempPassword.current = "";
+    setNewPassword("");
+    setConfirm("");
+    s.clearPasswordChanged();
     setMode(m);
     setErrors({});
     s.reset();
@@ -135,9 +161,29 @@ export function LoginView() {
               onChange={(e) => setLoginId(e.target.value)} error={errors.loginId} disabled={s.busy} />
             <TextField id="login-password" label="비밀번호" type="password" autoComplete="current-password" value={password}
               maxLength={200} onChange={(e) => setPassword(e.target.value)} error={errors.password} disabled={s.busy} />
+            {s.passwordChanged ? <Notice tone="success" title="비밀번호를 바꿨어요">새 비밀번호로 로그인해 주세요.</Notice> : null}
             {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
             <Button type="submit" variant="primary" className="w-full" disabled={s.busy}>
               {s.busy ? "확인하는 중…" : "로그인"}
+            </Button>
+          </form>
+        ) : null}
+
+        {mode === "login" && s.step === "changePassword" ? (
+          <form noValidate onSubmit={submitTempChange} className="mt-5 space-y-4">
+            <Notice tone="warn" title="새 비밀번호를 정해 주세요">
+              임시 비밀번호로 로그인했어요. 학교 관리자가 발급한 임시 비밀번호는 한 번만 쓸 수 있어서, 새 비밀번호를 정한 뒤 다시 로그인해야 해요.
+            </Notice>
+            <TextField id="tmp-new" label="새 비밀번호" type="password" autoComplete="new-password" value={newPassword}
+              hint={PASSWORD_HINT} onChange={(e) => setNewPassword(e.target.value)} error={errors.newPassword} disabled={s.busy} />
+            <TextField id="tmp-confirm" label="새 비밀번호 확인" type="password" autoComplete="new-password" value={confirm}
+              onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} disabled={s.busy} />
+            {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
+            <Button type="submit" variant="primary" className="w-full" disabled={s.busy}>
+              {s.busy ? "바꾸는 중…" : "비밀번호 바꾸기"}
+            </Button>
+            <Button className="w-full" disabled={s.busy} onClick={() => { tempPassword.current = ""; setNewPassword(""); setConfirm(""); setErrors({}); s.reset(); }}>
+              처음으로
             </Button>
           </form>
         ) : null}

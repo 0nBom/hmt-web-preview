@@ -143,6 +143,7 @@ export function StaffView() {
               onBatch={s.batch}
               onReissue={s.reissueCode}
               onResetDevice={s.resetDevice}
+              onResetPassword={s.resetPassword}
               filter={s.filter}
               truncated={s.truncated}
               onFilter={s.setFilter}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   batchStaffAccounts, deleteAccount, getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
-  provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, suspendAccount,
+  issueTemporaryPassword, provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, suspendAccount,
 } from "@/lib/api/endpoints";
 import { STAFF_ACCOUNT_BATCH_MAX } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
@@ -177,6 +177,12 @@ export function useSchoolIam() {
       mutate(async () => {
         const r = await reissueActivationCode(a.user_id);
         setIssued({ login_id: a.login_id, name: a.name ?? "", activation_code: r.activation_code, expires_in: r.expires_in });
+      }),
+    /** 비밀번호를 초기화하고 임시 비밀번호를 발급한다. 임시 비밀번호는 메모리(issued)에만 두고 닫으면 사라진다. */
+    resetPassword: (a: { user_id: string; login_id: string; name: string | null }) =>
+      mutate(async () => {
+        const r = await issueTemporaryPassword(a.user_id);
+        setIssued({ kind: "password", login_id: a.login_id, name: a.name ?? "", activation_code: r.temporary_password, expires_in: r.expires_in });
       }),
     /** 계정의 학교 역할과 열람 범위를 읽는다(읽기 전용). */
     loadAccess,

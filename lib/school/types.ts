@@ -17,6 +17,8 @@ export type StaffAccount = {
 
 /** 발급·재발급 직후 한 번만 보이는 활성화 코드. 다시 조회할 수 없다. */
 export type IssuedStaff = {
+  /** 임시 비밀번호 초기화 결과면 "password"이고 activation_code에 임시 비밀번호가 들어 있다. */
+  kind?: "password";
   login_id: string;
   name: string;
   activation_code: string;

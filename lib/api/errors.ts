@@ -44,6 +44,8 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
       return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
     case "INVALID_ACTIVATION":
       return { title: "활성화 코드를 확인해 주세요", message: "아이디나 코드가 맞지 않거나 이미 쓴 코드예요. 학교 관리자에게 재발급을 요청해 주세요." };
+    case "TEMP_PASSWORD_INVALID":
+      return { title: "임시 비밀번호를 확인해 주세요", message: "임시 비밀번호가 맞지 않거나 30분이 지나 만료됐어요. 학교 관리자에게 임시 비밀번호를 다시 발급해 달라고 요청해 주세요." };
     case "PASSWORD_POLICY":
       return { title: "비밀번호 규칙에 맞지 않아요", message: "15~128자로 정해 주세요. 흔하거나 유출된 비밀번호는 쓸 수 없어요." };
     case "INVALID_CEREMONY":

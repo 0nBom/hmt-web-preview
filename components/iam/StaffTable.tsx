@@ -32,6 +32,7 @@ export function StaffTable({
   onBatch,
   onReissue,
   onResetDevice,
+  onResetPassword,
   filter,
   truncated,
   onFilter,
@@ -48,6 +49,8 @@ export function StaffTable({
   onReissue: (account: StaffAccount) => void;
   /** 휴대폰을 바꾼 교사의 기기를 초기화한다 */
   onResetDevice: (account: StaffAccount) => void;
+  /** 비밀번호를 초기화하고 임시 비밀번호를 발급한다 */
+  onResetPassword: (account: StaffAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
@@ -156,6 +159,22 @@ export function StaffTable({
                               }}
                             >
                               기기 초기화
+                            </Button>
+                          ) : null}
+                          {a.state === "ACTIVE" ? (
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => {
+                                void confirm({
+                                  title: `${a.name ?? a.login_id} 선생님의 비밀번호를 초기화할까요?`,
+                                  message: "지금 쓰는 비밀번호와 로그인이 바로 무효가 되고, 30분 동안 쓸 수 있는 임시 비밀번호가 발급돼요. 패스키와 앱 기기 등록은 그대로예요. 본인 확인(패스키)을 한 번 더 해야 할 수 있어요.",
+                                  confirmLabel: "비밀번호 초기화",
+                                  tone: "danger",
+                                }).then((ok) => { if (ok) onResetPassword(a); });
+                              }}
+                            >
+                              비밀번호 초기화
                             </Button>
                           ) : null}
                           {a.state === "SUSPENDED" ? (

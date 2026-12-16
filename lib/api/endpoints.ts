@@ -66,6 +66,16 @@ export const resetStaffDevice = (userId: string) =>
   post<{ user_id: string; device_registered: boolean }>(`/api/school-admin/devices/${encodeURIComponent(userId)}/reset`);
 export const reissueActivationCode = (userId: string) => post<AccountCode>(account(userId, "activation-code"));
 
+/**
+ * 학교 관리자가 활성 교직원의 30분짜리 일회용 임시 비밀번호를 발급한다. 이전 비밀번호·세션은 바로 무효가 된다.
+ * 최근 120초 안에 본인 확인(패스키)을 마쳐야 하고(FRESH_MFA_REQUIRED면 재확인 창이 뜬다), 응답의 비밀번호는 이때만 볼 수 있다.
+ */
+export const issueTemporaryPassword = (userId: string) =>
+  post<{ user_id: string; temporary_password: string; expires_in: number }>(account(userId, "temporary-password"), {});
+/** 임시 비밀번호로 로그인하려다 PASSWORD_CHANGE_REQUIRED를 받은 교직원이 새 비밀번호를 정한다. 성공하면 204이고 임시 비밀번호는 폐기된다. */
+export const changeTemporaryPassword = (input: { login_id: string; temporary_password: string; new_password: string }) =>
+  post<void>("/api/auth/temporary-password/change", input);
+
 /** 교직원의 학교 역할과 열람 범위. 내 것은 로그인 뒤 메뉴 판정에, 다른 교직원 것은 학교 관리자가 읽기만 한다. */
 export const getMyStaffAccess = (signal?: AbortSignal) => get<StaffAccess>("/api/me/staff-access", undefined, signal);
 export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
