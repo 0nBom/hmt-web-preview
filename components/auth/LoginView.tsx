@@ -1,5 +1,6 @@
 "use client";
 
+import { newPasswordProblem, PASSWORD_HINT } from "@/lib/auth/passwordRules";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -86,7 +87,8 @@ export function LoginView() {
     const found: Record<string, string> = {};
     if (!loginId.trim()) found.loginId = "발급받은 아이디를 입력해 주세요.";
     if (!code.trim()) found.code = "활성화 코드를 입력해 주세요.";
-    if (password.length < 10) found.password = "비밀번호는 10자 이상으로 정해 주세요.";
+    const problem = newPasswordProblem(password);
+    if (problem) found.password = problem;
     if (confirm !== password) found.confirm = "비밀번호가 서로 달라요.";
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -185,9 +187,9 @@ export function LoginView() {
               <TextField id="act-code" label="활성화 코드" autoComplete="off" value={code} maxLength={100}
                 onChange={(e) => setCode(e.target.value)} error={errors.code} disabled={s.busy} hint="일회용이고 발급 후 잠시 동안만 쓸 수 있어요." />
               <TextField id="act-password" label="정할 비밀번호" type="password" autoComplete="new-password" value={password}
-                maxLength={200} onChange={(e) => setPassword(e.target.value)} error={errors.password} disabled={s.busy} />
+                hint={PASSWORD_HINT} onChange={(e) => setPassword(e.target.value)} error={errors.password} disabled={s.busy} />
               <TextField id="act-confirm" label="비밀번호 확인" type="password" autoComplete="new-password" value={confirm}
-                maxLength={200} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} disabled={s.busy} />
+                onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} disabled={s.busy} />
               <Notice title="이어서 패스키를 등록해요">버튼을 누르면 이 기기에 패스키를 만들어요.</Notice>
               {s.error ? <Notice tone="error" title={s.error.title}>{s.error.message}</Notice> : null}
               <Button type="submit" variant="primary" className="w-full" disabled={s.busy}>

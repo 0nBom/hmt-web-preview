@@ -45,7 +45,7 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
     case "INVALID_ACTIVATION":
       return { title: "활성화 코드를 확인해 주세요", message: "아이디나 코드가 맞지 않거나 이미 쓴 코드예요. 학교 관리자에게 재발급을 요청해 주세요." };
     case "PASSWORD_POLICY":
-      return { title: "비밀번호 규칙에 맞지 않아요", message: "더 길고 추측하기 어려운 비밀번호로 정해 주세요." };
+      return { title: "비밀번호 규칙에 맞지 않아요", message: "15~128자로 정해 주세요. 흔하거나 유출된 비밀번호는 쓸 수 없어요." };
     case "INVALID_CEREMONY":
     case "INVALID_CREDENTIAL":
       return { title: "패스키 확인에 실패했어요", message: "처음부터 다시 시도해 주세요." };
