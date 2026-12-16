@@ -32,6 +32,8 @@ export type PasskeyVerified = { state: "PRIMARY_VERIFIED" | "ACTIVE"; next: Sess
 export type Me = {
   id: string; login_id: string; school_id: string; roles: Array<"TEACHER" | "SECURITY_ADMIN">;
   duty_codes?: string[]; grade?: number | null; class_no?: number | null;
+  /** 프로필이 등록되지 않은 계정은 세 값이 모두 null이다. */
+  name?: string | null; email?: string | null; phone?: string | null;
 };
 
 export type School = { school_id: string; name: string };

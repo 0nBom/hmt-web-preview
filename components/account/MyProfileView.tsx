@@ -11,16 +11,18 @@ import { LoadingBlock } from "@/components/ui/Skeleton";
 import { loadAccess } from "@/lib/api/access";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { getMe } from "@/lib/api/endpoints";
+import { loadMySchool } from "@/lib/api/mySchool";
 import { DUTY_LABEL, SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
 import type { DutyCode, Me } from "@/lib/api/types";
 
-/**
- * 이름·이메일·학교 이름은 아직 이 정보를 주는 API가 없어서(`GET /api/me`에는 없다) 더미 값이다.
- * API가 생기면 이 상수만 걷어내고 응답 값으로 바꾼다.
- */
-const DUMMY = { name: "홍길동", email: "hong@example.com", schoolName: "부산학맞통고등학교" } as const;
+/** `GET /api/me`는 학교 이름을 주지 않는다. 학교 관리자는 개요 API로 받은 이름을 쓰고, 그 밖의 계정은 이 더미 값을 임시로 보여 준다. */
+const DUMMY_SCHOOL_NAME = "부산학맞통고등학교";
+const UNREGISTERED = "미등록";
 
-type State = { status: "loading" } | { status: "error"; error: DescribedError } | { status: "ready"; me: Me; role: string | null; educationAdmin: boolean };
+/** 010으로 시작하는 숫자 11자리는 하이픈을 넣어 보여 준다. 그 밖의 값은 그대로 둔다. */
+const formatPhone = (phone: string) => phone.replace(/^(\d{3})(\d{4})(\d{4})$/, "$1-$2-$3");
+
+type State = { status: "loading" } | { status: "error"; error: DescribedError } | { status: "ready"; me: Me; role: string | null; educationAdmin: boolean; schoolName: string | null };
 
 export function MyProfileView() {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -29,9 +31,10 @@ export function MyProfileView() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([getMe(controller.signal), loadAccess()])
-      .then(([me, access]) => {
+      .then(async ([me, access]) => {
+        const school = access.role ? await loadMySchool(access.schoolAdmin) : null;
         if (controller.signal.aborted) return;
-        setState({ status: "ready", me, role: access.role ? SCHOOL_ROLE_LABEL[access.role] : null, educationAdmin: access.educationAdmin });
+        setState({ status: "ready", me, role: access.role ? SCHOOL_ROLE_LABEL[access.role] : null, educationAdmin: access.educationAdmin, schoolName: school?.name ?? null });
       })
       .catch((e) => {
         if (!controller.signal.aborted) setState({ status: "error", error: describeError(e) });
@@ -49,12 +52,12 @@ export function MyProfileView() {
           <Button onClick={() => { setState({ status: "loading" }); setAttempt((n) => n + 1); }}>다시 시도</Button>
         </div>
       ) : null}
-      {state.status === "ready" ? <Profile me={state.me} role={state.role} educationAdmin={state.educationAdmin} /> : null}
+      {state.status === "ready" ? <Profile me={state.me} role={state.role} educationAdmin={state.educationAdmin} schoolName={state.schoolName} /> : null}
     </>
   );
 }
 
-function Profile({ me, role, educationAdmin }: { me: Me; role: string | null; educationAdmin: boolean }) {
+function Profile({ me, role, educationAdmin, schoolName }: { me: Me; role: string | null; educationAdmin: boolean; schoolName: string | null }) {
   const duties = (me.duty_codes ?? []).map((c) => DUTY_LABEL[c as DutyCode] ?? c);
   const homeroom = me.grade && me.class_no ? `${me.grade}학년 ${me.class_no}반` : null;
   return (
@@ -62,9 +65,10 @@ function Profile({ me, role, educationAdmin }: { me: Me; role: string | null; ed
       <Card>
         <CardHeader title="기본 정보" />
         <dl className="divide-y divide-line-soft">
-          <Row label="이름" value={DUMMY.name} dummy />
-          <Row label="이메일" value={DUMMY.email} dummy />
-          <Row label="학교" value={DUMMY.schoolName} dummy />
+          <Row label="이름" value={me.name || UNREGISTERED} muted={!me.name} />
+          <Row label="이메일" value={me.email || UNREGISTERED} muted={!me.email} />
+          <Row label="휴대전화" value={me.phone ? formatPhone(me.phone) : UNREGISTERED} muted={!me.phone} />
+          <Row label="학교" value={schoolName ?? DUMMY_SCHOOL_NAME} dummy={schoolName === null} />
           <Row label="아이디" value={me.login_id} />
         </dl>
       </Card>
@@ -77,16 +81,16 @@ function Profile({ me, role, educationAdmin }: { me: Me; role: string | null; ed
         </dl>
       </Card>
       <ChangePasswordCard />
-      <p className="px-1 text-xs text-muted">‘임시 값’으로 표시된 항목은 서버에서 아직 받아오지 않는 예시 값이에요.</p>
+      <p className="px-1 text-xs text-muted">‘임시 값’으로 표시된 항목은 서버에서 아직 받아오지 않는 예시 값이에요. ‘미등록’은 학교 관리자가 정보를 등록하지 않은 항목이에요.</p>
     </div>
   );
 }
 
-function Row({ label, value, dummy = false }: { label: string; value: React.ReactNode; dummy?: boolean }) {
+function Row({ label, value, dummy = false, muted = false }: { label: string; value: React.ReactNode; dummy?: boolean; muted?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
       <dt className="w-24 shrink-0 text-sm text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{value}</dd>
+      <dd className={`min-w-0 flex-1 break-words text-sm font-medium ${muted ? "text-muted" : "text-ink"}`}>{value}</dd>
       {dummy ? <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">임시 값</span> : null}
     </div>
   );
