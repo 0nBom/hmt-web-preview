@@ -6,9 +6,9 @@ import { kst } from "@/lib/support/derive";
 import "./ReferralSheet.css";
 
 /** 전역 CSS(ReferralSheet.css)의 클래스 이름 */
-const s = Object.fromEntries(["sheet", "form", "title", "scroll", "table", "gap", "label", "c1", "c2", "c3", "c4", "c5", "footer", "input", "choices", "choice", "detail", "printOnly", "paragraph", "box", "on", "off"].map(n => [n, `rf-${n}`])) as Record<"sheet" | "form" | "title" | "scroll" | "table" | "gap" | "label" | "c1" | "c2" | "c3" | "c4" | "c5" | "footer" | "input" | "choices" | "choice" | "detail" | "printOnly" | "paragraph" | "box" | "on" | "off", string>;
+export const s = Object.fromEntries(["sheet", "form", "title", "scroll", "table", "gap", "label", "c1", "c2", "c3", "c4", "c5", "footer", "input", "choices", "choice", "detail", "printOnly", "paragraph", "box", "on", "off"].map(n => [n, `rf-${n}`])) as Record<"sheet" | "form" | "title" | "scroll" | "table" | "gap" | "label" | "c1" | "c2" | "c3" | "c4" | "c5" | "footer" | "input" | "choices" | "choice" | "detail" | "printOnly" | "paragraph" | "box" | "on" | "off", string>;
 
-const options = {
+export const options = {
   benefits: ["기초생활수급자", "법정한부모", "법정차상위", "기타 저소득"],
   family: ["부모", "한부모(부/모)", "조부모(조부/조모)", "소년소녀가장", "친척", "시설 또는 쉼터", "가족돌봄 아동청소년", "기타"],
   student_status: ["다문화", "특수교육대상자", "북한이탈주민보호대상자", "난민인정자", "기타"],

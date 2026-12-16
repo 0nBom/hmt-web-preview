@@ -98,7 +98,23 @@ export type MeetingSummary = {
   /** 회의 당시 학생 이름·학년·반·번호. 예전 자료는 연결된 학적에서 채우고, 그것도 못 읽으면 null */
   student: ObservationStudent | null;
 };
+/** 교내 학생맞춤통합지원 신청서의 입력 칸(서버 ApplicationFields). 칸을 비워 두면 빈 문자열·빈 배열이다. */
+export type ApplicationFields = {
+  applicant_name: string; position: string; relationship: string;
+  birth_date: string; gender: "남" | "여" | ""; student_phone: string; guardian_phone: string; address: string;
+  benefits: string[]; family: string[]; family_other: string; student_status: string[]; student_other: string;
+  academic: string[]; academic_other: string; emotional: string[]; emotional_other: string;
+  care: string[]; care_other: string; economic: string[]; economic_other: string; difficulty_other: string;
+  reason: string; support_request: string;
+  /** 회의 시작일(시작 전에는 생성일). 서버가 정하며 화면에서 바꾸지 않는다. */
+  application_date: string | null;
+};
+export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; fields: ApplicationFields };
+
 export type Meeting = MeetingSummary & {
+  /** 소집 권한만 있거나 기존 확정 회의에는 null일 수 있다. */
+  application_form?: MeetingApplicationForm | null;
+  started_at?: string | null;
   reason: string;
   material: Record<string, unknown>;
   notes: string;
@@ -109,8 +125,8 @@ export type Meeting = MeetingSummary & {
 };
 export type ObservationStudent = { grade: number; class_no: number; student_no: number; name: string };
 export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
-export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string; support_level?: SupportLevel | null };
-export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+export type MeetingEdit = { version: number; /** 신청서에서 바꿀 칸만(보내지 않은 칸은 유지) */ application_form?: Partial<ApplicationFields> | null; title?: string | null; notes?: string; conclusion?: string; support_plan?: string; support_level?: SupportLevel | null };
+export type MeetingFinalize = { version: number; application_form?: Partial<ApplicationFields> | null; notes?: string; support_level: SupportLevel; conclusion: string; support_plan?: string };
 /** 감지 통계(GET /api/school-admin/observations/stats) */
 export type StatsCodeCount = { code: string; record_count?: number | null };
 export type ObservationStats = {
@@ -186,7 +202,7 @@ export type MeetingParticipant = {
 export type ParticipantCandidatePage = { candidates: MeetingParticipant[]; next_cursor: string | null };
 
 export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
-export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
+export type MeetingExportInput = { version: number; /** APPLICATION이면 저장된 교내 신청서 PDF, 기본은 회의자료 */ document?: "MATERIAL" | "APPLICATION"; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
 
 export type CrisisAlert = {
   id: string;

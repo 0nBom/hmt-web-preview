@@ -309,7 +309,7 @@ export function useMeeting(id: string) {
       run((version) => editMeeting(id, { version, ...input }), applyMeeting),
     refresh: () => run((version) => refreshMaterial(id, version), applyMeeting),
     /** 결정 기록 저장: 의견을 먼저 저장하고(version이 바뀜), 바뀐 version으로 확정까지 한 번에 한다. */
-    decide: (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"] }) =>
+    decide: (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"]; application_form?: MeetingEdit["application_form"] }) =>
       run(async (version) => {
         const { support_level, ...opinion } = input;
         const saved = await editMeeting(id, { version, ...opinion, support_level });
@@ -320,6 +320,9 @@ export function useMeeting(id: string) {
           version: saved.version,
           support_level,
           conclusion: opinion.conclusion,
+          // 신청서·메모·결정은 서버가 한 트랜잭션으로 저장한다. 이미 저장한 값을 다시 보내도 같다.
+          notes: opinion.notes,
+          application_form: opinion.application_form,
         });
         setOpinionSaved(false);
         markCandidatesStale();
@@ -329,7 +332,7 @@ export function useMeeting(id: string) {
      * 의뢰서를 전송한 직후 회의를 종료(결정 저장 + 확정)한다. 호출 시점의 화면 version이 낡았을 수 있어
      * (전송 전 임시 저장으로 version이 바뀐다) 서버의 최신 회의를 다시 읽어 그 version으로 진행한다.
      */
-    endAfterReferral: async (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"] }): Promise<boolean> => {
+    endAfterReferral: async (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"]; application_form?: MeetingEdit["application_form"] }): Promise<boolean> => {
       setBusy(true);
       setActionError(null);
       try {
@@ -341,7 +344,7 @@ export function useMeeting(id: string) {
         const { support_level, ...opinion } = input;
         const saved = await editMeeting(id, { version: latest.version, ...opinion, support_level });
         setMeeting(saved);
-        const finalized = await finalizeMeeting(id, { version: saved.version, support_level, conclusion: opinion.conclusion });
+        const finalized = await finalizeMeeting(id, { version: saved.version, support_level, conclusion: opinion.conclusion, notes: opinion.notes, application_form: opinion.application_form });
         markCandidatesStale();
         setMeeting(finalized);
         return true;

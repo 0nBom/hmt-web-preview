@@ -1,5 +1,5 @@
 import { del, get, getForFile, patch, post, postForFile, postForm, put } from "./http";
-import type {
+import type { MeetingApplicationForm,
   AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
@@ -181,6 +181,12 @@ export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meeti
 export const editMeeting = (id: string, input: MeetingEdit) => patch<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, input);
 export const refreshMaterial = (id: string, version: number) =>
   post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/material`, { version });
+/**
+ * 회의 시작: 시작 시각을 기록하고 교내 신청서를 학생 정보·회의 사유·시작일로 채워 돌려준다.
+ * 소집 권한이 필요하고, 이미 종료한 회의는 409다. 다시 불러도 최초 시작 시각이 유지된다.
+ */
+export const startMeeting = (id: string) =>
+  post<{ meeting_id: string; started_at: string; application_form?: MeetingApplicationForm | null }>(`/api/meetings/${encodeURIComponent(id)}/start`, {});
 export const finalizeMeeting = (id: string, input: MeetingFinalize) =>
   post<Meeting>(`/api/meetings/${encodeURIComponent(id)}/finalize`, input);
 /** PDF를 받는다. 메모·사진은 기본으로 빼고, 넣으려면 같은 학교의 meeting.include_sensitive 권한이 더 필요하다. */

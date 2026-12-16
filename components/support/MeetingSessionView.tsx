@@ -11,11 +11,12 @@ import { useConvocation, useMeeting } from "@/hooks/useMeetings";
 import { toast } from "@/lib/ui/toast";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { participantLabel } from "@/lib/support/participants";
-import type { Meeting, SupportLevel } from "@/lib/api/types";
+import type { ApplicationFields, Meeting, SupportLevel } from "@/lib/api/types";
 import { longDate } from "@/lib/support/derive";
 import {
   STAGES, conclusionOf, parseConclusion, type Stage,
 } from "@/lib/support/plan";
+import { ApplicationFormCard, applicationPayload } from "./ApplicationFormCard";
 import { MeetingReferral } from "./MeetingReferral";
 import { useSupportPaths } from "./useSupportPaths";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -61,6 +62,9 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const [notes, setNotes] = useState(meeting.notes);
   const [problem, setProblem] = useState<string | null>(null);
   const [referralBusy, setReferralBusy] = useState(false);
+  // 회의 시작 때 서버가 채워 준 교내 신청서(없을 수 있다). 입력한 칸은 임시 저장·종료 때 결정 기록과 함께 저장한다.
+  const [application, setApplication] = useState<ApplicationFields | null>(meeting.application_form?.fields ?? null);
+  const applicationForm = application ? applicationPayload(application) : undefined;
   // 서버에 저장하지 않은 수정이 있으면 새로고침·탭 닫기 전에 경고한다.
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty && !done);
@@ -90,7 +94,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
   const conclusion = need === null ? "" : conclusionOf(need, stage);
 
-  const saveDecision = () => s.edit({ notes, conclusion, support_level: need === false ? "MONITOR" : stage && need ? stage : null });
+  const saveDecision = () => s.edit({ notes, conclusion, support_level: need === false ? "MONITOR" : stage && need ? stage : null, application_form: applicationForm });
   const temporarySave = async () => {
     if (await saveDecision()) {
       setDirty(false);
@@ -107,7 +111,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       confirmLabel: "확정",
     });
     if (!ok) return;
-    await s.decide({ notes, conclusion: conclusionOf(need, stage), support_level: levelOf(need, stage) });
+    await s.decide({ notes, conclusion: conclusionOf(need, stage), support_level: levelOf(need, stage), application_form: applicationForm });
   };
 
   const c = conv.convocation;
@@ -143,6 +147,18 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       {done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
+        <div className="flex min-w-0 flex-col gap-5">
+        {meeting.application_form && application ? (
+          <ApplicationFormCard
+            form={meeting.application_form}
+            value={application}
+            onChange={(next) => edited(() => setApplication(next))()}
+            readOnly={done || s.busy || referralBusy}
+            dirty={dirty}
+            pdfBusy={s.busy}
+            onPdf={() => void s.exportMaterial({ document: "APPLICATION", kind: "PDF" })}
+          />
+        ) : null}
         <Card className="p-[22px]">
           <h2 className="text-[17px] font-bold leading-6 text-ink">회의 결정 기록</h2>
           <fieldset disabled={done || s.busy || referralBusy} className="mt-5 space-y-6 border-0 p-0">
@@ -201,6 +217,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             </div>
           </fieldset>
         </Card>
+        </div>
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="rounded-2xl border border-dashed border-dash-line bg-surface p-[18px]">
@@ -250,7 +267,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       </div>
       {need ? (
         <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
-          saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage) })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
+          saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
       ) : null}
     </>
   );

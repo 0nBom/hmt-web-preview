@@ -7,6 +7,9 @@ import { Notice } from "@/components/ui/Notice";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useConvocation, useParticipantCandidates } from "@/hooks/useMeetings";
+import { startMeeting } from "@/lib/api/endpoints";
+import { describeError } from "@/lib/api/errors";
+import { toast } from "@/lib/ui/toast";
 import { participantLabel } from "@/lib/support/participants";
 import type { Convocation } from "@/lib/api/types";
 import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
@@ -34,10 +37,10 @@ export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = f
       </div>
     );
   }
-  return <Form key={c.convocation?.version ?? 0} c={c} startHref={startHref} startLabel={startLabel} saveBeforeStart={saveBeforeStart} finished={finished} middle={middle} />;
+  return <Form key={c.convocation?.version ?? 0} id={id} c={c} startHref={startHref} startLabel={startLabel} saveBeforeStart={saveBeforeStart} finished={finished} middle={middle} />;
 }
 
-function Form({ c, startHref, startLabel, saveBeforeStart, finished, middle }: { c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; saveBeforeStart: boolean; finished: boolean; middle?: ReactNode }) {
+function Form({ id, c, startHref, startLabel, saveBeforeStart, finished, middle }: { id: string; c: ReturnType<typeof useConvocation>; startHref: string; startLabel: string; saveBeforeStart: boolean; finished: boolean; middle?: ReactNode }) {
   const router = useRouter();
   const current = c.convocation;
   const candidates = useParticipantCandidates();
@@ -83,9 +86,21 @@ function Form({ c, startHref, startLabel, saveBeforeStart, finished, middle }: {
    * 저장된 것과 같으면 다시 저장하지 않고, 일정을 아직 하나도 정하지 않았으면 저장 없이 바로 간다.
    * 저장이 실패하면(필수 항목 누락, 지난 시각 등) 이동하지 않고 오류를 보여 준다.
    */
+  const [starting, setStarting] = useState(false);
   const start = async () => {
-    if (!saveBeforeStart || blank || unchanged) return router.push(startHref);
-    if (await send()) router.push(startHref);
+    if (starting) return;
+    if (saveBeforeStart && !blank && !unchanged && !(await send())) return;
+    // 일정 저장이 끝나면 서버에 회의 시작을 알린다. 서버가 시작 시각을 기록하고 교내 신청서를 채워 두며, 진행 화면이 그 신청서를 보여 준다.
+    setStarting(true);
+    try {
+      await startMeeting(id);
+      router.push(startHref);
+    } catch (e) {
+      const d = describeError(e, { STATE_CONFLICT: { title: "회의를 시작할 수 없어요", message: "이미 종료했거나 취소된 일정이에요. 회의자료를 새로 불러온 뒤 확인해 주세요." } });
+      toast.error(d.title, d.message);
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -166,11 +181,11 @@ function Form({ c, startHref, startLabel, saveBeforeStart, finished, middle }: {
       ) : (
       <button
         type="button"
-        disabled={c.busy}
+        disabled={c.busy || starting}
         onClick={() => void start()}
         className="flex h-[50px] items-center justify-center rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
       >
-        {c.busy ? "저장하는 중…" : startLabel}
+        {c.busy ? "저장하는 중…" : starting ? "시작하는 중…" : startLabel}
       </button>
       )}
       {saveBeforeStart ? (
