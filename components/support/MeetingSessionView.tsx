@@ -16,6 +16,7 @@ import { longDate } from "@/lib/support/derive";
 import {
   STAGES, conclusionOf, parseConclusion, type Stage,
 } from "@/lib/support/plan";
+import { ApplicationSheet } from "./ApplicationSheet";
 import { MeetingReferral } from "./MeetingReferral";
 import { useSupportPaths } from "./useSupportPaths";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -24,7 +25,7 @@ const label = "mb-2 block text-sm font-semibold text-ink";
 
 /** 회의를 마치며 남기는 결정 기록 화면. 결정은 서버의 결론·지원 계획·메모 칸에 저장하고, 확정하면 더 고칠 수 없다. */
 export function MeetingSessionView({ id }: { id: string }) {
-  const s = useMeeting(id);
+  const s = useMeeting(id, true);
   const paths = useSupportPaths();
   return (
     <>
@@ -58,6 +59,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   const [stage, setStage] = useState<Stage | null>(
     fromLevel === "UNIVERSAL" || fromLevel === "TARGETED" || fromLevel === "INTENSIVE" ? fromLevel : saved.stage,
   );
+  const [application, setApplication] = useState(meeting.application_form?.fields);
   const [notes, setNotes] = useState(meeting.notes);
   const [problem, setProblem] = useState<string | null>(null);
   const [referralBusy, setReferralBusy] = useState(false);
@@ -90,7 +92,8 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
   const conclusion = need === null ? "" : conclusionOf(need, stage);
 
-  const saveDecision = () => s.edit({ notes, conclusion, support_level: need === false ? "MONITOR" : stage && need ? stage : null });
+  const draft = { application_form: application, notes, conclusion, support_level: need === false ? "MONITOR" as const : stage && need ? stage : null };
+  const saveDecision = () => s.edit(draft);
   const temporarySave = async () => {
     if (await saveDecision()) {
       setDirty(false);
@@ -103,11 +106,11 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
     if (need && !stage) return setProblem("지원 단계를 골라 주세요.");
     const ok = await confirm({
       title: "회의를 확정할까요?",
-      message: "확정하면 결정 기록과 회의자료를 더 고치거나 다시 만들 수 없어요.",
+      message: "교내 신청서와 결정 기록을 함께 저장해요. 확정하면 수정할 수 없어요.",
       confirmLabel: "확정",
     });
     if (!ok) return;
-    await s.decide({ notes, conclusion: conclusionOf(need, stage), support_level: levelOf(need, stage) });
+    await s.finalize({ application_form: application, notes, conclusion: conclusionOf(need, stage), support_level: levelOf(need, stage) });
   };
 
   const c = conv.convocation;
@@ -137,10 +140,24 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       {s.actionError ? (
         <Notice tone="error" title={s.actionError.title}>
           {s.actionError.message}
-          {s.opinionSaved ? "\n의견은 이미 저장됐어요(새 버전 반영). 다시 누르면 확정만 이어서 해요." : ""}
         </Notice>
       ) : null}
       {done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
+
+      {meeting.application_form && application ? (
+        <ApplicationSheet
+          form={meeting.application_form}
+          value={done ? meeting.application_form.fields : application}
+          readOnly={done}
+          busy={s.busy || referralBusy}
+          dirty={dirty && !done}
+          onChange={(next) => edited(() => setApplication(next))()}
+          download={async () => {
+            const saved = await s.exportMaterial({ document: "APPLICATION" }, dirty && !done ? draft : undefined);
+            if (saved) setDirty(false);
+          }}
+        />
+      ) : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
         <Card className="p-[22px]">

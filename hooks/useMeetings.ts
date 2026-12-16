@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   attachMeetingPhoto, cancelMeetingConvocation, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
-  getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
+  getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation, startCaseMeeting,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
@@ -238,15 +238,13 @@ export function useParticipantCandidates() {
  * 사례회의 한 건 화면 상태. 수정·자료 갱신·확정은 요청 때 현재 version을 함께 보내고(낙관적 잠금),
  * 응답으로 돌아온 회의로 화면을 바꾼다. 한 번에 하나씩만 실행한다.
  */
-export function useMeeting(id: string) {
+export function useMeeting(id: string, session = false) {
   const [status, setStatus] = useState<Status>("loading");
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [exports, setExports] = useState<MeetingExport[]>([]);
   const [error, setError] = useState<DescribedError | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<DescribedError | null>(null);
-  // 결정 기록 저장에서 의견만 저장되고 확정이 실패한 상태(새 버전은 이미 화면에 반영됨).
-  const [opinionSaved, setOpinionSaved] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async (showLoading = true) => {
@@ -258,7 +256,13 @@ export function useMeeting(id: string) {
     try {
       const [m, e] = await Promise.all([getMeeting(id), getMeetingExports(id).catch(() => ({ exports: [] as MeetingExport[] }))]);
       if (n !== seq.current) return;
-      setMeeting(m);
+      if (session && m.state === "DRAFT" && !m.started_at && m.application_form) {
+        const started = await startCaseMeeting(id);
+        if (n !== seq.current) return;
+        setMeeting({ ...m, started_at: started.started_at, application_form: started.application_form });
+      } else {
+        setMeeting(m);
+      }
       setExports(uniqueBy(e.exports, (x) => x.id));
       setStatus("ready");
     } catch (e) {
@@ -268,7 +272,7 @@ export function useMeeting(id: string) {
         setError(describeError(e));
       }
     }
-  }, [id]);
+  }, [id, session]);
 
   useEffect(() => {
     // 마운트 직후 한 번 불러온다.
@@ -284,7 +288,6 @@ export function useMeeting(id: string) {
       if (busy || !meeting) return false;
       setBusy(true);
       setActionError(null);
-      setOpinionSaved(false);
       try {
         const result = await action(meeting.version);
         apply?.(result);
@@ -302,29 +305,12 @@ export function useMeeting(id: string) {
   const applyMeeting = (result: unknown) => setMeeting(result as Meeting);
 
   return {
-    status, meeting, exports, error, busy, actionError, opinionSaved,
+    status, meeting, exports, error, busy, actionError,
     reload: () => load(),
     clearActionError: () => setActionError(null),
     edit: (input: Omit<MeetingEdit, "version">) =>
       run((version) => editMeeting(id, { version, ...input }), applyMeeting),
     refresh: () => run((version) => refreshMaterial(id, version), applyMeeting),
-    /** 결정 기록 저장: 의견을 먼저 저장하고(version이 바뀜), 바뀐 version으로 확정까지 한 번에 한다. */
-    decide: (input: { notes: string; conclusion: string; support_level: MeetingFinalize["support_level"] }) =>
-      run(async (version) => {
-        const { support_level, ...opinion } = input;
-        const saved = await editMeeting(id, { version, ...opinion, support_level });
-        // 의견은 이미 서버에 저장됐다. 확정이 실패해도 화면이 새 버전을 들고 있게 먼저 반영한다.
-        setMeeting(saved);
-        setOpinionSaved(true);
-        const finalized = await finalizeMeeting(id, {
-          version: saved.version,
-          support_level,
-          conclusion: opinion.conclusion,
-        });
-        setOpinionSaved(false);
-        markCandidatesStale();
-        return finalized;
-      }, applyMeeting),
     finalize: (input: Omit<MeetingFinalize, "version">) =>
       run(async (version) => {
         const finalized = await finalizeMeeting(id, { version, ...input });
@@ -332,13 +318,18 @@ export function useMeeting(id: string) {
         return finalized;
       }, applyMeeting),
     /** PDF를 받아 내려받게 하고, 발급 이력을 새로 읽는다. */
-    exportMaterial: (input: Omit<MeetingExportInput, "version">) =>
+    exportMaterial: (input: Omit<MeetingExportInput, "version">, save?: Omit<MeetingEdit, "version">) =>
       run(async (version) => {
+        if (save) {
+          const saved = await editMeeting(id, { version, ...save });
+          setMeeting(saved);
+          version = saved.version;
+        }
         const { blob, exportId } = await exportMeeting(id, { version, ...input });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `meeting-${id}${exportId ? `-${exportId}` : ""}.pdf`;
+        link.download = `${input.document === "APPLICATION" ? "application" : "meeting"}-${id}${exportId ? `-${exportId}` : ""}.pdf`;
         document.body.append(link);
         link.click();
         link.remove();

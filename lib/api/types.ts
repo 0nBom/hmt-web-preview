@@ -93,7 +93,21 @@ export type MeetingSummary = {
   /** 회의 당시 학생 이름·학년·반·번호. 예전 자료는 연결된 학적에서 채우고, 그것도 못 읽으면 null */
   student: ObservationStudent | null;
 };
+export type ApplicationFields = Pick<import("./referrals").ReferralPayload,
+  | "birth_date" | "gender" | "student_phone" | "guardian_phone" | "address"
+  | "benefits" | "family" | "family_other" | "student_status" | "student_other"
+  | "academic" | "academic_other" | "emotional" | "emotional_other" | "care" | "care_other"
+  | "economic" | "economic_other" | "difficulty_other"
+> & {
+  applicant_name: string; position: string; relationship: string; reason: string;
+  support_request: string; application_date: string | null;
+};
+export type MeetingApplication = {
+  student_name: string; grade: number; class_no: number; fields: ApplicationFields;
+};
 export type Meeting = MeetingSummary & {
+  started_at?: string | null;
+  application_form?: MeetingApplication | null;
   reason: string;
   material: Record<string, unknown>;
   notes: string;
@@ -104,8 +118,8 @@ export type Meeting = MeetingSummary & {
 };
 export type ObservationStudent = { grade: number; class_no: number; student_no: number; name: string };
 export type MeetingCreate = { student: ObservationStudent; title: string; reason: string };
-export type MeetingEdit = { version: number; title?: string | null; notes?: string; conclusion?: string; support_plan?: string; support_level?: SupportLevel | null };
-export type MeetingFinalize = { version: number; support_level: SupportLevel; conclusion: string; support_plan?: string };
+export type MeetingEdit = { version: number; application_form?: ApplicationFields; title?: string | null; notes?: string; conclusion?: string; support_plan?: string; support_level?: SupportLevel | null };
+export type MeetingFinalize = { version: number; application_form?: ApplicationFields; notes?: string; support_level: SupportLevel; conclusion: string; support_plan?: string };
 /** 감지 통계(GET /api/school-admin/observations/stats) */
 export type StatsCodeCount = { code: string; record_count?: number | null };
 export type ObservationStats = {
@@ -181,7 +195,7 @@ export type MeetingParticipant = {
 export type ParticipantCandidatePage = { candidates: MeetingParticipant[]; next_cursor: string | null };
 
 export type MeetingExport = { id: string; kind: "PDF" | "PRINT"; version: number; created_at: string; include_memo: boolean; include_photos: boolean };
-export type MeetingExportInput = { version: number; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
+export type MeetingExportInput = { version: number; document?: "APPLICATION" | "MATERIAL"; kind?: "PDF" | "PRINT"; include_memo?: boolean; include_photos?: boolean };
 
 export type CrisisAlert = {
   id: string;

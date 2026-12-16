@@ -158,6 +158,10 @@ export const getMeetings = (
 ) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
 export const getMeeting = (id: string, signal?: AbortSignal) =>
   get<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, undefined, signal);
+export const startCaseMeeting = (id: string) =>
+  post<{ meeting_id: string; started_at: string; application_form: Meeting["application_form"] }>(
+    `/api/meetings/${encodeURIComponent(id)}/start`, {},
+  );
 export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meetings", input, { idempotent: true });
 export const editMeeting = (id: string, input: MeetingEdit) => patch<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, input);
 export const refreshMaterial = (id: string, version: number) =>
