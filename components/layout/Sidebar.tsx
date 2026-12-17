@@ -35,6 +35,8 @@ const GROUPS: Group[] = [
       { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
       { label: "직무별 권한", icon: ShieldCheck, href: "/school/role-permissions" },
+      // 학교 관리자도 QR을 발급할 수 있다(등록은 선택 사항). 교육청 관리자에게는 보이지 않는다.
+      { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
   },
   {
