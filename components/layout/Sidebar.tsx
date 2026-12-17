@@ -12,7 +12,7 @@ import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/ui/sidebarWidth
 import { LogoutButton } from "./LogoutButton";
 
 type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
-type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; footer: string; visible: (a: Access) => boolean; items: Item[] };
+type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; visible: (a: Access) => boolean; items: Item[] };
 
 const canWrite = (a: Access) => a.canWriteObservations;
 const canSeeStudents = (a: Access) => a.recordScope !== "NONE";
@@ -22,7 +22,6 @@ const GROUPS: Group[] = [
   {
     key: "schoolAdmin",
     title: "학교 관리자",
-    footer: "학교 관리자는 사례 상세를 볼 수 없어요. 교직원별 입력 건수는 어떤 화면에도 표시되지 않아요.",
     visible: (a) => a.schoolAdmin,
     items: [
       { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
@@ -42,7 +41,6 @@ const GROUPS: Group[] = [
   {
     key: "staff",
     title: "교직원",
-    footer: "학생 기록은 담당 범위만 열려요. 열람은 모두 기록돼요.",
     visible: (a) => a.role !== null && !a.schoolAdmin,
     items: [
       { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
@@ -54,7 +52,6 @@ const GROUPS: Group[] = [
   {
     key: "educationAdmin",
     title: "교육청 담당",
-    footer: "관할 학교가 보낸 연계 의뢰서만 열람할 수 있어요. 학생 관찰 기록은 공개되지 않아요.",
     visible: (a) => a.educationAdmin,
     items: [
       { label: "연계 의뢰함", icon: Inbox, href: "/platform/referrals", verifiedOnly: true },
@@ -205,9 +202,6 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
         </Link>
         <LogoutButton />
       </div>
-      {groups.length > 0 ? (
-        <p className="mt-2 rounded-[10px] bg-canvas px-3 py-3.5 text-xs leading-[19px] text-muted">{groups[0].footer}</p>
-      ) : null}
     </aside>
   );
 }
