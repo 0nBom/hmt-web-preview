@@ -47,7 +47,7 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
     case "TEMP_PASSWORD_INVALID":
       return { title: "임시 비밀번호를 확인해 주세요", message: "임시 비밀번호가 맞지 않거나 30분이 지나 만료됐어요. 학교 관리자에게 임시 비밀번호를 다시 발급해 달라고 요청해 주세요." };
     case "PASSWORD_POLICY":
-      return { title: "비밀번호 규칙에 맞지 않아요", message: "15~128자로 정해 주세요. 흔하거나 유출된 비밀번호는 쓸 수 없어요." };
+      return { title: "비밀번호 규칙에 맞지 않아요", message: "10~128자로 정해 주세요. 흔하거나 유출된 비밀번호는 쓸 수 없어요." };
     case "INVALID_CEREMONY":
     case "INVALID_CREDENTIAL":
       return { title: "패스키 확인에 실패했어요", message: "처음부터 다시 시도해 주세요." };
