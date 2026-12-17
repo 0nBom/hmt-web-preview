@@ -24,11 +24,11 @@ import { LoadingBlock } from "@/components/ui/Skeleton";
 
 export function DetectionsView({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useDetections();
-  const { form } = useObservationForm();
+  const { data: form } = useObservationForm();
   const router = useRouter();
   const paths = useSupportPaths();
 
-  const ready = s.status === "ready";
+  const ready = s.ready;
   const dash = (text: string) => (ready ? text : "-");
   // 학년을 고르면 통계뿐 아니라 인원 카드와 학생 목록에도 같은 학년만 보인다. 위기 알림은 학년과 상관없이 위에 보인다.
   // 학생 이름은 서버가 가려서 내려주므로 받은 그대로 보여 준다.
@@ -95,13 +95,13 @@ export function DetectionsView({ embedded = false }: { embedded?: boolean } = {}
         }
       />
 
-      {s.status === "error" && s.error ? (
+      {s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "loading" ? (
+      {s.isPending && !s.error ? (
         <LoadingBlock label="감지 학생을 불러오는 중이에요" variant="table" />
       ) : null}
       <ToastOnChange tone="error" value={s.startError} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteSchoolAdmin, getManagedSchools, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
 } from "@/lib/api/endpoints";
@@ -8,9 +9,11 @@ import { uniqueBy } from "@/lib/api/uniqueBy";
 import { ApiError } from "@/lib/api/http";
 import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
 import { describeError, type DescribedError } from "@/lib/api/errors";
-import type { AccountState, AccountContact, DashboardAccount, School } from "@/lib/api/types";
+import type { AccountState, AccountContact } from "@/lib/api/types";
+import { queryKeys } from "@/lib/query/keys";
 
-type Status = "loading" | "ready" | "error";
+const NO_SCHOOLS: never[] = [];
+const NO_ACCOUNTS: never[] = [];
 
 /** 발급 직후 한 번만 보이는 활성화 코드. 이 훅의 메모리에만 두고 닫으면 사라진다(storage·로그 금지). */
 export type IssuedAdmin = { login_id: string; name: string; activation_code: string; expires_in: number; school: string };
@@ -20,98 +23,60 @@ export type IssuedAdmin = { login_id: string; name: string; activation_code: str
  * 변경(발급·정지·재개·코드 재발급)이 끝나면 계정 목록을 조용히 다시 불러온다.
  */
 export function usePlatformAdmins() {
-  const [status, setStatus] = useState<Status>("loading");
-  const [schools, setSchools] = useState<School[]>([]);
+  const client = useQueryClient();
   const [schoolId, setSchoolId] = useState<string | null>(null);
-  const [accounts, setAccounts] = useState<DashboardAccount[]>([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
+  const [filter, setFilter] = useState<{ state: AccountState | ""; q: string }>({ state: "", q: "" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<DescribedError | null>(null);
+  const [actionError, setActionError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedAdmin | null>(null);
   /** 방금 FRESH_MFA_REQUIRED로 멈춘 작업. 패스키로 다시 확인하면 이 작업을 그대로 다시 실행한다. */
   const [pending, setPending] = useState<(() => Promise<unknown>) | null>(null);
-  const seq = useRef(0);
-  const accountSeq = useRef(0);
-  const [filter, setFilterState] = useState<{ state: AccountState | ""; q: string }>({ state: "", q: "" });
-  const [truncated, setTruncated] = useState(false);
-  const filterRef = useRef(filter);
 
-  const loadSchools = useCallback(async () => {
-    const id = ++seq.current;
-    setStatus("loading");
-    setLoadError(null);
-    try {
-      const { schools: list } = await getManagedSchools();
-      if (id !== seq.current) return;
-      setSchools(uniqueBy(list, (s) => s.school_id));
-      setStatus("ready");
-    } catch (e) {
-      if (id !== seq.current) return;
-      setStatus("error");
-      setLoadError(describeError(e));
-    }
-  }, []);
+  const schoolsQuery = useQuery({
+    queryKey: queryKeys.managedSchools,
+    queryFn: ({ signal }) => getManagedSchools(signal),
+    select: (r) => uniqueBy(r.schools, (s) => s.school_id),
+  });
+  const schools = schoolsQuery.data ?? NO_SCHOOLS;
 
-  const loadAccounts = useCallback(async (target: string | null) => {
-    const id = ++accountSeq.current;
-    if (!target) {
-      setAccounts([]);
-      setAccountsLoading(false);
-      return;
-    }
-    setAccountsLoading(true);
-    try {
-      const f = filterRef.current;
-      const all = await listAllAccounts((after) => getSchoolAdmins(target, { after, limit: 100, state: f.state || null, q: f.q || null }));
-      if (id !== accountSeq.current) return;
-      setTruncated(all.truncated);
-      setAccounts(uniqueBy(all.accounts, (a) => a.user_id));
-    } catch (e) {
-      if (id !== accountSeq.current) return;
-      setAccounts([]);
-      setError(describeError(e));
-    } finally {
-      if (id === accountSeq.current) setAccountsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // 마운트 직후 한 번 불러온다.
-    const t = setTimeout(loadSchools, 0);
-    return () => {
-      clearTimeout(t);
-      seq.current += 1;
-      accountSeq.current += 1;
-    };
-  }, [loadSchools]);
-
-  const selectSchool = useCallback(
-    (id: string | null) => {
-      setPending(null);
-      filterRef.current = { state: "", q: "" };
-      setFilterState({ state: "", q: "" });
-      setSchoolId(id);
-      setError(null);
-      setIssued(null);
-      void loadAccounts(id);
+  // 학교를 바꾸면 새로 읽고, 같은 학교에서 필터만 바꿀 때는 받는 동안 이전 목록을 둔다.
+  const accountsQuery = useQuery({
+    queryKey: queryKeys.schoolAdmins(schoolId, filter),
+    enabled: schoolId !== null,
+    queryFn: async ({ signal }) => {
+      const all = await listAllAccounts((after) => getSchoolAdmins(schoolId!, { after, limit: 100, state: filter.state || null, q: filter.q || null }, signal));
+      return { truncated: all.truncated, accounts: uniqueBy(all.accounts, (a) => a.user_id) };
     },
-    [loadAccounts],
-  );
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === schoolId ? previous : undefined),
+  });
+  const accounts = accountsQuery.data?.accounts ?? NO_ACCOUNTS;
+  const accountsError = useMemo(() => (accountsQuery.error ? describeError(accountsQuery.error) : null), [accountsQuery.error]);
+  const loadError = useMemo(() => (schoolsQuery.error ? describeError(schoolsQuery.error) : null), [schoolsQuery.error]);
+  const error = actionError ?? accountsError;
+
+  const loadAccounts = useCallback(() => client.invalidateQueries({ queryKey: queryKeys.schoolAdminsOf(schoolId) }), [client, schoolId]);
+
+  const selectSchool = useCallback((id: string | null) => {
+    setPending(null);
+    setFilter({ state: "", q: "" });
+    setSchoolId(id);
+    setActionError(null);
+    setIssued(null);
+  }, []);
 
   const mutate = useCallback(
     async (action: () => Promise<unknown>): Promise<boolean> => {
       if (busy || !schoolId) return false;
       setBusy(true);
-      setError(null);
+      setActionError(null);
       try {
         await action();
-        await loadAccounts(schoolId);
+        await loadAccounts();
         return true;
       } catch (e) {
         // 중요한 작업은 최근 패스키 재인증을 요구한다. 사용자가 확인하면 같은 작업을 다시 한다.
         if (e instanceof ApiError && e.code === "FRESH_MFA_REQUIRED") setPending(() => action);
-        setError(describeError(e));
+        setActionError(describeError(e));
         return false;
       } finally {
         setBusy(false);
@@ -123,25 +88,20 @@ export function usePlatformAdmins() {
   const schoolName = schools.find((s) => s.school_id === schoolId)?.name ?? "";
 
   return {
-    status,
+    schoolsQuery,
     schools,
     schoolId,
     accounts,
-    accountsLoading,
+    accountsLoading: schoolId !== null && accountsQuery.isFetching,
     loadError,
     busy,
     error,
     issued,
-    reload: loadSchools,
     filter,
-    truncated,
-    setFilter: (next: { state: AccountState | ""; q: string }) => {
-      filterRef.current = next;
-      setFilterState(next);
-      void loadAccounts(schoolId);
-    },
+    truncated: accountsQuery.data?.truncated ?? false,
+    setFilter,
     selectSchool,
-    clearError: useCallback(() => setError(null), []),
+    clearError: useCallback(() => setActionError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
     /** 재인증이 필요해 멈춘 작업이 있는지 */
     needsReauth: pending !== null,
@@ -149,15 +109,15 @@ export function usePlatformAdmins() {
     confirmReauth: async () => {
       if (!pending || busy) return;
       if (!passkeySupported()) {
-        setError({ title: "이 브라우저에서는 패스키를 쓸 수 없어요", message: "주소가 http://localhost:3000인지 확인해 주세요." });
+        setActionError({ title: "이 브라우저에서는 패스키를 쓸 수 없어요", message: "주소가 http://localhost:3000인지 확인해 주세요." });
         return;
       }
       setBusy(true);
-      setError(null);
+      setActionError(null);
       try {
         await verifyPasskey(await authenticate(await getPasskeyOptions()));
       } catch (e) {
-        setError(describeWebAuthnError(e) ?? describeError(e));
+        setActionError(describeWebAuthnError(e) ?? describeError(e));
         setBusy(false);
         return;
       }

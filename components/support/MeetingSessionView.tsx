@@ -32,14 +32,14 @@ export function MeetingSessionView({ id }: { id: string }) {
       <p className="text-[13px]">
         <Link href={paths.meetings} className="font-semibold text-brand underline-offset-2 hover:underline">← 사례회의 목록</Link>
       </p>
-      {s.status === "loading" ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
-      {s.status === "error" && s.error ? (
+      {s.query.isPending ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
+      {s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.reload()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" && s.meeting?.id === id ? <Body key={id} s={s} meeting={s.meeting} /> : null}
+      {s.query.isSuccess && s.meeting?.id === id ? <Body key={id} s={s} meeting={s.meeting} /> : null}
     </>
   );
 }

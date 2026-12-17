@@ -11,7 +11,9 @@ import { startMeeting } from "@/lib/api/endpoints";
 import { describeError } from "@/lib/api/errors";
 import { toast } from "@/lib/ui/toast";
 import { participantLabel } from "@/lib/support/participants";
-import type { Convocation } from "@/lib/api/types";
+import type { Convocation, MeetingParticipant } from "@/lib/api/types";
+
+const NO_PEOPLE: MeetingParticipant[] = [];
 import { fromLocalInput, longDate, toLocalInput } from "@/lib/support/derive";
 import { LoadingBlock } from "@/components/ui/Skeleton";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
@@ -28,12 +30,12 @@ const field =
 /** finished: 종료(확정)된 회의. [회의 시작]은 눌리지 않고, 결정 기록은 startHref 링크로 계속 열어 볼 수 있다. */
 export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, finished = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; finished?: boolean; middle?: ReactNode }) {
   const c = useConvocation(id);
-  if (c.status === "loading") return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
-  if (c.status === "error" && c.error) {
+  if (c.query.isPending) return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
+  if (c.error) {
     return (
       <div className="space-y-3">
         <Notice tone="error" title={c.error.title}>{c.error.message}</Notice>
-        <Button onClick={c.reload}>다시 시도</Button>
+        <Button onClick={() => void c.query.refetch()}>다시 시도</Button>
       </div>
     );
   }
@@ -51,8 +53,9 @@ function Form({ id, c, startHref, startLabel, saveBeforeStart, finished, middle 
   const [touched, setTouched] = useState(false);
 
   // 후보 목록을 먼저 쓰고, 후보에서 빠졌지만 이미 소집된 참석자는 소집 내역의 정보로 채운다.
-  const known = new Map([...(current?.participants ?? []), ...candidates.people].map((p) => [p.user_id, p]));
-  const people = [...new Set([...picked, ...candidates.people.map((p) => p.user_id)])];
+  const people0 = candidates.data ?? NO_PEOPLE;
+  const known = new Map([...(current?.participants ?? []), ...people0].map((p) => [p.user_id, p]));
+  const people = [...new Set([...picked, ...people0.map((p) => p.user_id)])];
   const startIso = fromLocalInput(startsAt);
   const errors = {
     startsAt: startIso ? undefined : "일시를 골라 주세요.",
@@ -131,8 +134,8 @@ function Form({ id, c, startHref, startLabel, saveBeforeStart, finished, middle 
           </div>
           <fieldset>
             <legend className="mb-1.5 text-[13px] text-ink-2">참석자</legend>
-            {candidates.status === "loading" ? <p role="status" className="text-xs text-muted">참석 후보를 불러오는 중이에요…</p> : null}
-            {candidates.status === "error" ? <p className="text-xs text-muted">참석 후보를 불러오지 못했어요.</p> : null}
+            {candidates.isPending ? <p role="status" className="text-xs text-muted">참석 후보를 불러오는 중이에요…</p> : null}
+            {candidates.isError ? <p className="text-xs text-muted">참석 후보를 불러오지 못했어요.</p> : null}
             <div className="flex flex-wrap gap-2">
               {people.map((p) => {
                 const on = picked.includes(p);

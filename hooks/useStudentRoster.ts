@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { commitRoster, getOverview, previewRoster } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
+import { queryKeys } from "@/lib/query/keys";
 import type { LocalRosterPreview, LocalRosterSaved } from "@/lib/api/types";
 
 /** 서버가 받는 파일 크기: 파일당 16 MiB */
@@ -22,6 +24,7 @@ type Busy = "preview" | "commit" | null;
  * 파일이나 학년도를 바꾸면 이전 미리보기는 더는 확정할 수 없어서 지운다.
  */
 export function useStudentRoster() {
+  const client = useQueryClient();
   const [xlsx, setXlsxState] = useState<File | null>(null);
   const [pdf, setPdfState] = useState<File | null>(null);
   const [year, setYearState] = useState("");
@@ -115,6 +118,8 @@ export function useStudentRoster() {
       const result = await commitRoster(form(school.school_id, preview.review_id));
       if (id !== seq.current) return;
       setSaved(result);
+      // 명단이 바뀌었으니 캐시된 학생 목록은 낡은 값이다.
+      void client.invalidateQueries({ queryKey: queryKeys.students.all });
       setPreview(null);
       setXlsxState(null);
       setPdfState(null);
@@ -123,7 +128,7 @@ export function useStudentRoster() {
     } finally {
       if (id === seq.current) setBusy(null);
     }
-  }, [preview, busy, form]);
+  }, [preview, busy, form, client]);
 
   return { xlsx, pdf, choose, fileErrors, year, setYear, yearError, canPreview, preview, saved, busy, error, runPreview, confirm };
 }

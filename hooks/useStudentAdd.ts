@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { confirmStudentRoster, getOverview } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { PhotoError, compressPhoto, type RosterPhoto } from "@/lib/roster/photo";
+import { queryKeys } from "@/lib/query/keys";
 import { currentSchoolYear } from "@/hooks/useStudentRoster";
 
 export type AddedStudent = { grade: number; class_no: number; student_no: number; name: string; photo: boolean };
@@ -18,6 +20,7 @@ const intIn = (v: string, min: number, max: number) => (/^\d{1,4}$/.test(v) && N
  * 등록하면 이름·사진만 비우고 학년·반은 두며 번호는 하나 올려서 이어서 입력하기 쉽게 한다.
  */
 export function useStudentAdd() {
+  const client = useQueryClient();
   const [values, setValues] = useState<Values>({ year: "", grade: "", classNo: "", studentNo: "", name: "" });
   const [photo, setPhoto] = useState<RosterPhoto | null>(null);
   const [photoName, setPhotoName] = useState("");
@@ -93,6 +96,8 @@ export function useStudentAdd() {
           ...(photo ? { photo } : {}),
         },
       ]);
+      // 캐시된 학생 목록은 낡은 값이 된다.
+      void client.invalidateQueries({ queryKey: queryKeys.students.all });
       setAdded({ grade, class_no: classNo, student_no: studentNo, name, photo: photo !== null });
       attempt.current = null;
       seq.current += 1;
@@ -104,7 +109,7 @@ export function useStudentAdd() {
     } finally {
       setBusy(false);
     }
-  }, [canSubmit, year, grade, classNo, studentNo, name, photo]);
+  }, [canSubmit, year, grade, classNo, studentNo, name, photo, client]);
 
   return { values, set, errors, photo, photoName, photoError, choosePhoto, busy, error, added, canSubmit, submit };
 }

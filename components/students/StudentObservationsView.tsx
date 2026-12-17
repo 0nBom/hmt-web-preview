@@ -18,7 +18,7 @@ const dateTime = (iso: string) => {
 };
 
 /** 코드 → 이름(관찰 양식에서). 양식을 못 불러오면 코드를 그대로 보인다. */
-export function labels(form: ObservationForm | null) {
+export function labels(form: ObservationForm | null | undefined) {
   const item = new Map<string, string>();
   const strength = new Map<string, string>();
   const intensity = new Map<string, string>();
@@ -33,7 +33,7 @@ export function labels(form: ObservationForm | null) {
 /** 담임이 우리 반 학생에게 쓰인 관찰 기록(다른 교직원이 쓴 것 포함)을 보는 화면. 작성자는 서버가 알려 주지 않는다. */
 export function StudentObservationsView({ studentId }: { studentId: string }) {
   const s = useStudentObservations(studentId);
-  const { form } = useObservationForm();
+  const { data: form } = useObservationForm();
   const l = labels(form);
   return (
     <PageFrame
@@ -42,21 +42,21 @@ export function StudentObservationsView({ studentId }: { studentId: string }) {
       aside={<Link href="/students" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"><ArrowLeft aria-hidden className="size-4" />학생 명단</Link>}
     >
       <Notice>이 학생에게 쓰인 기록을 작성자와 관계없이 모아 보여요. 누가 썼는지는 표시되지 않고, 열람은 모두 기록돼요.</Notice>
-      {s.status === "loading" ? <LoadingBlock label="기록을 불러오는 중이에요" variant="list" /> : null}
-      {s.status === "error" && s.error ? (
+      {s.query.isPending ? <LoadingBlock label="기록을 불러오는 중이에요" variant="list" /> : null}
+      {s.loadError ? (
         <div className="space-y-3">
-          <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
+          <Button onClick={() => void s.query.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" ? (
+      {s.query.isSuccess ? (
         s.rows.length === 0 ? (
           <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center text-sm text-muted">아직 이 학생에게 쓰인 관찰 기록이 없어요.</div>
         ) : (
           <>
             <ul className="space-y-3">{s.rows.map((r) => <RecordCard key={r.id} record={r} l={l} />)}</ul>
-            <ToastOnChange tone="error" value={s.error} />
-            {s.hasMore ? <Button disabled={s.loadingMore} onClick={() => void s.more()}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
+            <ToastOnChange tone="error" value={s.moreError} />
+            {s.hasMore ? <Button disabled={s.loadingMore} onClick={s.more}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
           </>
         )
       ) : null}

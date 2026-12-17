@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Toggle } from "@/components/ui/Toggle";
 import { useRolePolicies } from "@/hooks/useRolePolicies";
+import { describeError } from "@/lib/api/errors";
 import { CRISIS_ALERT_MODE_LABEL, RECORD_SCOPE_LABEL, SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
 import type { CrisisAlertMode, RolePolicy, StudentRecordScope } from "@/lib/api/types";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -26,14 +27,14 @@ export function RolePermissionsView({ embedded = false }: { embedded?: boolean }
   return (
     <>
       <PageHeader section={embedded} id={embedded ? "permissions" : undefined} title="직무별 권한" description="직무 구분마다 학생 기록 열람 범위, 관찰 기록 작성, 사례회의 소집, 위기 알림을 정해요. 바꾸면 그 직무의 모든 교직원에게 적용돼요." />
-      {s.status === "loading" ? <LoadingBlock label="권한을 불러오는 중이에요" variant="form" /> : null}
-      {s.status === "error" && s.loadError ? (
+      {s.query.isPending ? <LoadingBlock label="권한을 불러오는 중이에요" variant="form" /> : null}
+      {s.query.isError ? (
         <div className="space-y-3">
-          <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Notice tone="error" title={describeError(s.query.error).title}>{describeError(s.query.error).message}</Notice>
+          <Button onClick={() => void s.query.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" ? (
+      {s.query.isSuccess ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {sorted.map((p) => (
             <RoleCard
@@ -44,7 +45,7 @@ export function RolePermissionsView({ embedded = false }: { embedded?: boolean }
               saved={s.savedRole === p.school_role}
               error={s.error?.role === p.school_role ? s.error.error : null}
               onSave={(next) => s.save(p.school_role, { ...next, version: p.version })}
-              onReload={s.reload}
+              onReload={() => void s.query.refetch()}
             />
           ))}
         </div>

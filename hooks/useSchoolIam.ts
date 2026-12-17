@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   batchStaffAccounts, deleteAccount, getAccounts, getDuties, getOverview, getStaffAccess, listAllAccounts,
   issueTemporaryPassword, provisionStaff, reissueActivationCode, resetStaffDevice, resumeAccount, suspendAccount,
@@ -8,15 +9,17 @@ import {
 import { STAFF_ACCOUNT_BATCH_MAX } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import type {
-  AccountIssueRequest, AccountState, Duty, StaffAccess, StaffAccountBatchAction, StaffAccountBatchFailureCode,
+  AccountIssueRequest, AccountState, StaffAccess, StaffAccountBatchAction, StaffAccountBatchFailureCode,
 } from "@/lib/api/types";
 import { describeError, type DescribedError } from "@/lib/school/errors";
-import type { IssuedStaff, SchoolContext, StaffAccount } from "@/lib/school/types";
+import type { IssuedStaff, SchoolContext } from "@/lib/school/types";
+import { queryKeys } from "@/lib/query/keys";
 import { toast } from "@/lib/ui/toast";
 
 const BATCH_DONE = { suspend: "정지", resume: "재개", delete: "삭제" } as const;
 
-type Status = "loading" | "ready" | "error";
+const NO_STAFF: never[] = [];
+const NO_DUTIES: never[] = [];
 
 /** 일괄 처리 결과 요약: 처리한 계정 수와 실패한 계정(사유 포함) */
 export type BatchOutcome = { action: StaffAccountBatchAction; ok: number; failed: { user_id: string; code: StaffAccountBatchFailureCode }[] };
@@ -29,57 +32,37 @@ export type AccountFilter = { state: AccountState | ""; q: string };
  * 발급 직후의 활성화 코드는 메모리(issued)에만 두고 닫으면 사라진다(storage·로그 금지).
  */
 export function useSchoolIam() {
-  const [status, setStatus] = useState<Status>("loading");
-  const [context, setContext] = useState<SchoolContext | null>(null);
-  const [accounts, setAccounts] = useState<StaffAccount[]>([]);
-  const [duties, setDuties] = useState<Duty[]>([]);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
+  const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   const [issued, setIssued] = useState<IssuedStaff | null>(null);
   const [batchOutcome, setBatchOutcome] = useState<BatchOutcome | null>(null);
   const [deviceReset, setDeviceReset] = useState<{ login_id: string; name: string } | null>(null);
-  const [filter, setFilterState] = useState<AccountFilter>({ state: "", q: "" });
-  const [truncated, setTruncated] = useState(false);
-  const filterRef = useRef(filter);
-  const seq = useRef(0);
+  const [filter, setFilter] = useState<AccountFilter>({ state: "", q: "" });
 
-  const load = useCallback(async (showLoading: boolean) => {
-    const id = ++seq.current;
-    if (showLoading) {
-      setStatus("loading");
-      setLoadError(null);
-    }
-    try {
-      const f = filterRef.current;
-      const [overview, all, duty] = await Promise.all([
-        getOverview(),
-        listAllAccounts((after) => getAccounts({ after, limit: 100, state: f.state || null, q: f.q || null })),
-        getDuties(),
-      ]);
-      if (id !== seq.current) return;
-      setContext({ school: overview.school, admin_login_id: overview.login_id });
-      setTruncated(all.truncated);
-      setAccounts(uniqueBy(all.accounts, (a) => a.user_id));
-      setDuties(uniqueBy(duty.duties, (d) => d.code));
-      setStatus("ready");
-    } catch (e) {
-      if (id !== seq.current) return;
-      if (showLoading) {
-        setStatus("error");
-        setLoadError(describeError(e));
-      }
-    }
-  }, []);
+  const overview = useQuery({ queryKey: queryKeys.schoolOverview, queryFn: ({ signal }) => getOverview(signal) });
+  const duties = useQuery({ queryKey: queryKeys.duties, queryFn: ({ signal }) => getDuties(signal), select: (r) => uniqueBy(r.duties, (d) => d.code) });
+  // 조건을 바꾸면 서버에서 그 조건으로 다시 받는다. 입력 중인 발급 폼이 사라지지 않도록 받는 동안 이전 목록을 그대로 둔다.
+  const accounts = useQuery({
+    queryKey: queryKeys.staffAccounts(filter),
+    queryFn: async ({ signal }) => {
+      const all = await listAllAccounts((after) => getAccounts({ after, limit: 100, state: filter.state || null, q: filter.q || null }, signal));
+      return { truncated: all.truncated, accounts: uniqueBy(all.accounts, (a) => a.user_id) };
+    },
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    // 마운트 직후 한 번 불러온다.
-    const t = setTimeout(() => load(true), 0);
-    return () => {
-      clearTimeout(t);
-      seq.current += 1;
-    };
-  }, [load]);
+  const queries = [overview, duties, accounts];
+  const ready = queries.every((q) => q.isSuccess);
+  const isPending = queries.some((q) => q.isPending);
+  // 이미 받아 둔 화면은 조용한 재조회가 실패해도 그대로 둔다. 처음부터 못 받았을 때만 오류로 본다.
+  const firstError = queries.find((q) => q.isError && q.data === undefined)?.error;
+  const loadError = useMemo(() => (firstError ? describeError(firstError) : null), [firstError]);
+  const context: SchoolContext | null = useMemo(
+    () => (overview.data ? { school: overview.data.school, admin_login_id: overview.data.login_id } : null),
+    [overview.data],
+  );
+  const refresh = useCallback(() => client.invalidateQueries({ queryKey: queryKeys.staffAll }), [client]);
 
   /** 변경을 한 번에 하나씩 실행한다. 성공하면 서버 목록을 다시 받는다. */
   const mutate = useCallback(
@@ -89,7 +72,7 @@ export function useSchoolIam() {
       setError(null);
       try {
         await action();
-        await load(false);
+        await refresh();
         if (done) toast.success(done.title, done.message);
         return true;
       } catch (e) {
@@ -99,33 +82,28 @@ export function useSchoolIam() {
         setBusy(false);
       }
     },
-    [busy, load],
+    [busy, refresh],
   );
 
   /** 모양이 바뀌지 않아야 다시 그려질 때마다 서버를 부르지 않는다. */
   const loadAccess = useCallback((userId: string): Promise<StaffAccess> => getStaffAccess(userId), []);
 
   return {
-    status,
+    isPending,
+    ready,
     context,
-    staff: accounts,
-    duties,
+    staff: accounts.data?.accounts ?? NO_STAFF,
+    duties: duties.data ?? NO_DUTIES,
     loadError,
     busy,
     error,
     issued,
-    reload: () => load(true),
-    /** 계정 목록만 조용히 다시 받는다(일괄 발급이 끝난 뒤). */
-    refresh: () => load(false),
+    refetch: () => Promise.all(queries.map((q) => q.refetch())),
+    /** 계정 목록을 다시 받는다(일괄 발급이 끝난 뒤). */
+    refresh,
     filter,
-    truncated,
-    /** 조건을 바꾸면 서버에서 그 조건으로 다시 받아 온다. */
-    setFilter: (next: AccountFilter) => {
-      filterRef.current = next;
-      setFilterState(next);
-      // 입력 중인 발급 폼이 사라지지 않게 화면 전체를 로딩으로 바꾸지 않고 조용히 다시 받는다.
-      void load(false);
-    },
+    truncated: accounts.data?.truncated ?? false,
+    setFilter,
     clearError: useCallback(() => setError(null), []),
     dismissIssued: useCallback(() => setIssued(null), []),
     /** 한 명 발급: 명단 없이 이름·연락처·이메일과 담당 업무로 계정을 만든다. */

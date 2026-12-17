@@ -7,6 +7,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
 import { resetAccess } from "@/lib/api/access";
+import { clearQueryCache } from "@/lib/query/client";
 import { getSecurityActionOptions, verifySecurityAction } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
@@ -56,6 +57,7 @@ export function ChangePasswordCard() {
       setNext("");
       setConfirm("");
       resetAccess();
+      clearQueryCache();
       toast.success("비밀번호를 바꿨어요", "보안을 위해 모든 기기에서 로그아웃됐어요. 새 비밀번호로 다시 로그인해 주세요.");
       router.replace("/login");
     } catch (err) {

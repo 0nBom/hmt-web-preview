@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query/keys";
 import { useStudents } from "@/hooks/useStudents";
 import { loadAccess } from "@/lib/api/access";
 import { deleteStudent } from "@/lib/api/endpoints";
@@ -19,7 +21,9 @@ import { LoadingBlock } from "@/components/ui/Skeleton";
 
 export function StudentsView() {
   const s = useStudents();
-  const ready = s.status === "ready";
+  const client = useQueryClient();
+  const ready = s.isSuccess;
+  const loadError = s.isError ? describeError(s.error) : null;
   const { confirm, dialog } = useConfirm();
   const [admin, setAdmin] = useState(false);
   const [scope, setScope] = useState<StudentRecordScope | null>(null);
@@ -51,7 +55,8 @@ export function StudentsView() {
     setRemoveError(null);
     try {
       await deleteStudent(student.id);
-      s.reload();
+      // 다른 범위(기록 입력용 등)의 학생 목록 캐시도 함께 낡은 값이 된다.
+      await client.invalidateQueries({ queryKey: queryKeys.students.all });
     } catch (e) {
       setRemoveError(describeError(e));
     } finally {
@@ -66,7 +71,7 @@ export function StudentsView() {
       aside={
         ready ? (
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={s.reload}>
+            <Button size="sm" onClick={() => void s.refetch()}>
               <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
               새로고침
             </Button>
@@ -74,18 +79,18 @@ export function StudentsView() {
         ) : null
       }
     >
-      {s.status === "loading" ? (
+      {s.isPending ? (
         <LoadingBlock label="담당 학생을 불러오는 중이에요" variant="table" />
       ) : null}
 
-      {s.status === "unauthenticated" ? (
+      {loadError?.needsSession ? (
         <p role="status" className="py-16 text-center text-sm text-muted">로그인 화면으로 이동하는 중이에요…</p>
       ) : null}
 
-      {s.status === "error" && s.error ? (
+      {loadError && !loadError.needsSession ? (
         <div className="space-y-3">
-          <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Notice tone="error" title={loadError.title}>{loadError.message}</Notice>
+          <Button onClick={() => void s.refetch()}>다시 시도</Button>
         </div>
       ) : null}
 
@@ -97,10 +102,10 @@ export function StudentsView() {
             담당 학생의 이름과 참조 번호만 보여요. 지원 기록 원문은 이 목록에서 열리지 않고, 열람은 모두 기록돼요. (제한 열람)
           </Notice>
           <div className="grid gap-3 sm:grid-cols-2">
-            <StatCard label="열람할 수 있는 학생" value={`${s.students.length}명`} />
+            <StatCard label="열람할 수 있는 학생" value={`${s.data.length}명`} />
             <StatCard label="한 번에 보이는 최대 인원" value={`${STUDENT_LIST_LIMIT}명`} tone="warn" />
           </div>
-          {s.students.length === 0 ? (
+          {s.data.length === 0 ? (
             <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center">
               <p className="text-sm font-semibold text-ink">담당 학생이 없어요</p>
               <p className="mt-1 text-[13px] text-muted">
@@ -112,7 +117,7 @@ export function StudentsView() {
               </p>
             </div>
           ) : (
-            <StudentTable students={s.students} onDelete={admin ? remove : undefined} busyId={busyId} />
+            <StudentTable students={s.data} onDelete={admin ? remove : undefined} busyId={busyId} />
           )}
         </>
       ) : null}

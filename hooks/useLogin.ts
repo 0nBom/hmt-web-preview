@@ -7,6 +7,7 @@ import {
 import { ApiError } from "@/lib/api/http";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { resetAccess } from "@/lib/api/access";
+import { clearQueryCache } from "@/lib/query/client";
 import type { SessionNext } from "@/lib/api/types";
 import { authenticate, describeWebAuthnError, passkeySupported, register } from "@/lib/api/webauthn";
 
@@ -121,6 +122,7 @@ export function useLogin() {
           // 이미 끝난 세션이어도 같은 결과다.
         }
         resetAccess();
+        clearQueryCache();
         goBack();
       }),
     /** 새 비밀번호를 먼저 정해야 하는 임시 비밀번호 로그인이면 true를 돌려준다(화면이 그동안만 임시 비밀번호를 기억한다). */

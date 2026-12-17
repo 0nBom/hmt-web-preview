@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useGradeSettings } from "@/hooks/useGradeSettings";
+import { describeError } from "@/lib/api/errors";
 import type { SchoolGradeSetting } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { LoadingBlock } from "@/components/ui/Skeleton";
@@ -19,16 +20,16 @@ export function GradeSettingsView({ embedded = false }: { embedded?: boolean } =
   return (
     <>
       <PageHeader section={embedded} id={embedded ? "grade-colors" : undefined} title="학년별 색상 설정" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요. 학년별 색이 따로 없다면 임의의 색상으로 지정해 주세요." />
-      {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
-      {s.status === "error" && s.loadError ? (
+      {s.query.isPending ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
+      {s.query.isError ? (
         <div className="space-y-3">
-          <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Notice tone="error" title={describeError(s.query.error).title}>{describeError(s.query.error).message}</Notice>
+          <Button onClick={() => void s.query.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" ? (
+      {s.query.isSuccess ? (
         <div className="space-y-3">
-          <ToastOnChange tone="error" value={s.error} />
+          <ToastOnChange tone="error" value={s.saveError} />
           <Card>
             <CardHeader title="학년별 색" aside="색은 #RRGGBB 형식이에요" />
             <ul className="divide-y divide-line-soft">

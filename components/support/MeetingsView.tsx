@@ -107,15 +107,15 @@ export function MeetingsView({ embedded = false }: { embedded?: boolean } = {}) 
         ))}
       </div>
 
-      {s.status === "loading" ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
-      {s.status === "error" && s.error ? (
+      {s.query.isPending ? <LoadingBlock label="회의를 불러오는 중이에요" variant="list" /> : null}
+      {s.error ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.reload()}>다시 시도</Button>
         </div>
       ) : null}
 
-      {s.status === "ready" ? (
+      {s.query.isSuccess ? (
         <div className="overflow-hidden rounded-2xl border border-line bg-surface">
           {tab === "past" ? (
             <div className="flex flex-wrap gap-1.5 px-4 pt-3.5" role="group" aria-label="지원 여부">

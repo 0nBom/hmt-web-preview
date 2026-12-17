@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 import { useLogin } from "@/hooks/useLogin";
 import { destinationAfterLogin } from "@/lib/api/home";
 import { resetAccess } from "@/lib/api/access";
+import { clearQueryCache } from "@/lib/query/client";
 
 type Mode = "login" | "activate";
 
@@ -64,6 +65,7 @@ export function LoginView() {
   useEffect(() => {
     if (s.step === "done") {
       resetAccess();
+      clearQueryCache();
       // 세션이 끊기기 전에 보던 화면이 이 계정에 맞지 않으면(교육청 담당이 학생 명단 주소로 오는 경우 등) 계정에 맞는 첫 화면으로 간다.
       let alive = true;
       void destinationAfterLogin(next).then((to) => alive && router.replace(to), () => alive && router.replace(next));

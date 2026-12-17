@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { getCandidateCriteria, saveCandidateCriteria } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { MeetingCandidateCriteria } from "@/lib/api/types";
+import { invalidateAfterCriteria } from "@/lib/query/invalidate";
+import { queryKeys } from "@/lib/query/keys";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 
 const box =
@@ -15,19 +18,15 @@ const toNum = (v: string) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
 
 /** 학교 관리자가 사례회의 후보를 감지하는 기준(같은 영역·항목, 교직원 수, 기간, 위기 즉시 알림)을 정한다. */
 export function CriteriaCard() {
-  const [saved, setSaved] = useState<MeetingCandidateCriteria | null>(null);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
-  const [tries, setTries] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    getCandidateCriteria()
-      .then((c) => alive && (setSaved(c), setLoadError(null)))
-      .catch((e) => alive && setLoadError(describeError(e)));
-    return () => {
-      alive = false;
-    };
-  }, [tries]);
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: queryKeys.candidateCriteria, queryFn: ({ signal }) => getCandidateCriteria(signal) });
+  const saved = query.data ?? null;
+  const loadError = query.isError && !saved ? describeError(query.error) : null;
+  const setSaved = (c: MeetingCandidateCriteria) => {
+    client.setQueryData(queryKeys.candidateCriteria, c);
+    // 감지 기준이 바뀌면 후보(감지 학생)도 달라진다.
+    void invalidateAfterCriteria(client);
+  };
 
   return (
     <Card>
@@ -38,7 +37,7 @@ export function CriteriaCard() {
         {loadError ? (
           <div className="space-y-3">
             <Notice tone="error" title={loadError.title}>{loadError.message}</Notice>
-            <Button onClick={() => { setLoadError(null); setTries((n) => n + 1); }}>다시 시도</Button>
+            <Button onClick={() => void query.refetch()}>다시 시도</Button>
           </div>
         ) : null}
       </div>

@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addSchool, getEducationOverview, getManagedSchools, getPasskeyOptions, searchNeisSchools, verifyPasskey } from "@/lib/api/endpoints";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/http";
 import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
-import type { AddedSchool, NeisSchool, School } from "@/lib/api/types";
+import type { AddedSchool, NeisSchool } from "@/lib/api/types";
+import { queryKeys } from "@/lib/query/keys";
 
-type Status = "loading" | "ready" | "error";
+const NO_SCHOOLS: never[] = [];
 
 const describeError = (e: unknown) =>
   describeApiError(e, {
@@ -21,10 +23,9 @@ const describeError = (e: unknown) =>
 
 /** 교육청 담당의 학교 추가: 담당 교육청 확인 → NEIS 검색 → 추가(패스키 재확인 필요). */
 export function useSchoolRegistry() {
-  const [status, setStatus] = useState<Status>("loading");
-  const [officeCode, setOfficeCode] = useState<string | null>(null);
-  const [schools, setSchools] = useState<School[]>([]);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
+  const client = useQueryClient();
+  const overview = useQuery({ queryKey: queryKeys.educationOverview, queryFn: ({ signal }) => getEducationOverview(signal) });
+  const managed = useQuery({ queryKey: queryKeys.managedSchools, queryFn: ({ signal }) => getManagedSchools(signal), select: (r) => r.schools });
   const [results, setResults] = useState<NeisSchool[] | null>(null);
   const [searchedName, setSearchedName] = useState("");
   const [searching, setSearching] = useState(false);
@@ -34,33 +35,7 @@ export function useSchoolRegistry() {
   /** 방금 FRESH_MFA_REQUIRED로 멈춘 학교(NEIS 코드). 패스키로 확인하면 같은 학교를 다시 추가한다. */
   const [pending, setPending] = useState<string | null>(null);
   const [reauthBusy, setReauthBusy] = useState(false);
-  const seq = useRef(0);
   const searchSeq = useRef(0);
-
-  const load = useCallback(async () => {
-    const id = ++seq.current;
-    setStatus("loading");
-    setLoadError(null);
-    try {
-      const [overview, managed] = await Promise.all([getEducationOverview(), getManagedSchools()]);
-      if (id !== seq.current) return;
-      setOfficeCode(overview.office_code);
-      setSchools(managed.schools);
-      setStatus("ready");
-    } catch (e) {
-      if (id !== seq.current) return;
-      setLoadError(describeError(e));
-      setStatus("error");
-    }
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(load, 0);
-    return () => {
-      clearTimeout(t);
-      seq.current += 1;
-    };
-  }, [load]);
 
   const search = useCallback(async (name: string) => {
     const q = name.trim();
@@ -97,8 +72,8 @@ export function useSchoolRegistry() {
         setAdded(r);
         setPending(null);
         setResults((list) => list?.map((s) => (s.neis_code === neisCode ? { ...s, registered: true } : s)) ?? null);
-        const managed = await getManagedSchools().catch(() => null);
-        if (managed) setSchools(managed.schools);
+        // 등록 학교 목록은 다시 읽는다(실패해도 추가 결과에는 영향 없다).
+        void client.invalidateQueries({ queryKey: queryKeys.managedSchools });
       } catch (e) {
         if (e instanceof ApiError && e.code === "FRESH_MFA_REQUIRED") setPending(neisCode);
         else if (e instanceof ApiError && e.code === "SCHOOL_ALREADY_REGISTERED") setResults((list) => list?.map((s) => (s.neis_code === neisCode ? { ...s, registered: true } : s)) ?? null);
@@ -107,7 +82,7 @@ export function useSchoolRegistry() {
         setAdding(null);
       }
     },
-    [adding],
+    [adding, client],
   );
 
   /** 패스키로 다시 확인(로그인과 같은 절차)한 뒤 멈췄던 학교 추가를 이어서 한다. */
@@ -133,8 +108,14 @@ export function useSchoolRegistry() {
   }, [pending, reauthBusy, adding, add]);
 
   return {
-    status, officeCode, schools, loadError, results, searchedName, searching, adding, error, added,
+    /** 담당 교육청·등록 학교를 읽는 중이거나 실패한 상태 */
+    isPending: overview.isPending || managed.isPending,
+    loadError: useMemo(() => { const e = overview.error ?? managed.error; return e ? describeError(e) : null; }, [overview.error, managed.error]),
+    refetch: () => Promise.all([overview.refetch(), managed.refetch()]),
+    officeCode: overview.data?.office_code ?? null,
+    schools: managed.data ?? NO_SCHOOLS,
+    results, searchedName, searching, adding, error, added,
     needsReauth: pending !== null, reauthBusy,
-    reload: load, search, add, confirmReauth,
+    search, add, confirmReauth,
   };
 }

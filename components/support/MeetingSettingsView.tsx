@@ -24,17 +24,17 @@ export function MeetingSettingsView({ embedded = false }: { embedded?: boolean }
         title="회의 설정"
         description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자만 할 수 있어요."
       />
-      {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
-      {s.status === "error" && s.loadError ? (
+      {s.query.isPending ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
+      {s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.query.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" && s.policy ? (
+      {s.query.data ? (
         <>
-          <ToastOnChange tone="error" value={s.error} />
-          <PolicyCard key={s.policy.version} policy={s.policy} busy={s.busy} saved={s.savedKey === "policy"} onSave={s.savePolicy} />
+          <ToastOnChange tone="error" value={s.saveError} />
+          <PolicyCard key={s.query.data.version} policy={s.query.data} busy={s.busy} saved={s.savedKey === "policy"} onSave={s.savePolicy} />
         </>
       ) : null}
     </>

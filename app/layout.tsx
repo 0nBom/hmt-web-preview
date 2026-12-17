@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ReauthModal } from "@/components/auth/ReauthModal";
 import { Toaster } from "@/components/ui/Toaster";
 
@@ -22,9 +23,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${plex.variable} h-full antialiased`}>
       <body className="min-h-full">
-        {children}
-        <ReauthModal />
-        <Toaster />
+        <QueryProvider>
+          {children}
+          <ReauthModal />
+          <Toaster />
+        </QueryProvider>
       </body>
     </html>
   );

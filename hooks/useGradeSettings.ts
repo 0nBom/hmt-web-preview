@@ -1,64 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getGradeSettings, saveGradeColor } from "@/lib/api/endpoints";
-import { describeError, type DescribedError } from "@/lib/api/errors";
+import { describeError } from "@/lib/api/errors";
 import type { SchoolGradeSetting } from "@/lib/api/types";
+import { queryKeys } from "@/lib/query/keys";
 
-type Status = "loading" | "ready" | "error";
+type GradeSettings = { grades: SchoolGradeSetting[] };
 
-/** 학년별 색상 설정 조회·저장. 저장은 한 학년씩 보낸다. */
+/** 학년별 색상 설정 조회·저장. 저장은 한 학년씩 보내고, 한 번에 하나만 실행한다. */
 export function useGradeSettings() {
-  const [status, setStatus] = useState<Status>("loading");
-  const [grades, setGrades] = useState<SchoolGradeSetting[]>([]);
-  const [loadError, setLoadError] = useState<DescribedError | null>(null);
-  const [busyGrade, setBusyGrade] = useState<number | null>(null);
-  const [error, setError] = useState<DescribedError | null>(null);
-  const [savedGrade, setSavedGrade] = useState<number | null>(null);
-  const seq = useRef(0);
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: queryKeys.gradeSettings,
+    queryFn: ({ signal }) => getGradeSettings(signal),
+    // useGradeColors와 같은 캐시. 설정 화면은 열 때마다 새로 읽는다.
+    staleTime: 0,
+  });
+  const mutation = useMutation({
+    mutationFn: ({ grade, color }: { grade: number; color: string | null }) => saveGradeColor(grade, color),
+    onSuccess: (next) =>
+      client.setQueryData<GradeSettings>(queryKeys.gradeSettings, (old) => (old ? { grades: old.grades.map((g) => (g.grade === next.grade ? next : g)) } : old)),
+  });
 
-  const load = useCallback(async () => {
-    const id = ++seq.current;
-    setStatus("loading");
-    setLoadError(null);
-    try {
-      const data = await getGradeSettings();
-      if (id !== seq.current) return;
-      setGrades(data.grades);
-      setStatus("ready");
-    } catch (e) {
-      if (id !== seq.current) return;
-      setLoadError(describeError(e));
-      setStatus("error");
-    }
-  }, []);
+  const saveError = useMemo(() => (mutation.error ? describeError(mutation.error) : null), [mutation.error]);
 
-  useEffect(() => {
-    const t = setTimeout(load, 0);
-    return () => {
-      clearTimeout(t);
-      seq.current += 1;
-    };
-  }, [load]);
-
-  const save = useCallback(
-    async (grade: number, color: string | null) => {
-      if (busyGrade !== null) return;
-      setBusyGrade(grade);
-      setError(null);
-      setSavedGrade(null);
-      try {
-        const next = await saveGradeColor(grade, color);
-        setGrades((list) => list.map((g) => (g.grade === next.grade ? next : g)));
-        setSavedGrade(grade);
-      } catch (e) {
-        setError(describeError(e));
-      } finally {
-        setBusyGrade(null);
-      }
+  return {
+    query,
+    grades: query.data?.grades ?? [],
+    /** 저장 중인 학년. 없으면 null */
+    busyGrade: mutation.isPending ? mutation.variables.grade : null,
+    /** 방금 저장에 성공한 학년. 없으면 null */
+    savedGrade: mutation.isSuccess ? mutation.variables.grade : null,
+    /** 저장 실패(조회 실패와 따로) */
+    saveError,
+    save: (grade: number, color: string | null) => {
+      if (!mutation.isPending) mutation.mutate({ grade, color });
     },
-    [busyGrade],
-  );
-
-  return { status, grades, loadError, busyGrade, error, savedGrade, reload: load, save };
+  };
 }

@@ -15,13 +15,17 @@ import { CrisisStep } from "./CrisisStep";
 import { CrisisSent, SavedStep } from "./DoneSteps";
 import { FindStudent } from "./FindStudent";
 import { EMPTY_DRAFT, ObservationForm, type Draft } from "./ObservationForm";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateAfterObservation } from "@/lib/query/invalidate";
 import { StudentHeader } from "./StudentHeader";
 
 type Step = "find" | "form" | "saved" | "crisis" | "crisisSent";
 
 /** 모바일 앱(hmt-app-preview)의 관찰 기록 흐름(학생 찾기 → 기록 폼 → 저장, 위기 신호)을 웹 폭 430px로 옮긴 화면. */
 export function RecordView({ fill = true }: { /** 화면 높이만큼 채울지. 아래에 다른 구역이 이어지면 false */ fill?: boolean } = {}) {
-  const { form, error: formError, reload } = useObservationForm();
+  const { data: form, error: formQueryError, refetch: reload } = useObservationForm();
+  const formError = formQueryError ? describeError(formQueryError) : null;
+  const client = useQueryClient();
   const students = useStudents("observation");
   const grade = useGradeColors();
   const [step, setStep] = useState<Step>("find");
@@ -60,6 +64,7 @@ export function RecordView({ fill = true }: { /** 화면 높이만큼 채울지.
     if (keyRef.current?.body !== fingerprint) keyRef.current = { key: crypto.randomUUID(), body: fingerprint };
     try {
       setSaved(await createObservation(body, keyRef.current.key));
+      void invalidateAfterObservation(client);
       drafts.current.delete(student.id);
       setStep("saved");
     } catch (e) {
@@ -100,7 +105,7 @@ export function RecordView({ fill = true }: { /** 화면 높이만큼 채울지.
           {formError ? (
             <div className="space-y-2 px-3 pb-4">
               <Notice tone="error" title={formError.title}>{formError.message}</Notice>
-              <Button onClick={reload}>양식 다시 불러오기</Button>
+              <Button onClick={() => void reload()}>양식 다시 불러오기</Button>
             </div>
           ) : null}
         </>
@@ -114,7 +119,7 @@ export function RecordView({ fill = true }: { /** 화면 높이만큼 채울지.
           ) : formError ? (
             <div className="space-y-2 p-3">
               <Notice tone="error" title={formError.title}>{formError.message}</Notice>
-              <Button onClick={reload}>다시 불러오기</Button>
+              <Button onClick={() => void reload()}>다시 불러오기</Button>
             </div>
           ) : (
             <p role="status" className="py-10 text-center text-[13px] text-app-ink-3">양식을 불러오는 중이에요…</p>

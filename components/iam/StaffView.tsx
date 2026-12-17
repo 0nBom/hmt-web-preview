@@ -47,7 +47,7 @@ const MODES: { id: Mode; label: string; help: string }[] = [
 export function StaffView() {
   const s = useSchoolIam();
   const [mode, setMode] = useState<Mode>("single");
-  const loading = s.status === "loading";
+  const loading = s.isPending;
   const pending = s.staff.filter((a) => a.state === "PENDING").length;
 
   return (
@@ -67,10 +67,10 @@ export function StaffView() {
         <StatCard label="활성화 대기" value={loading ? "-" : `${pending}개`} tone="warn" />
       </div>
 
-      {s.status === "error" && s.loadError ? (
+      {s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.refetch()}>다시 시도</Button>
         </div>
       ) : null}
 
@@ -78,7 +78,7 @@ export function StaffView() {
         <LoadingBlock label="교직원 계정을 불러오는 중이에요" variant="table" />
       ) : null}
 
-      {s.status === "ready" ? (
+      {s.ready ? (
         <>
           <div role="tablist" aria-label="발급 방법" className="flex flex-wrap gap-2">
             {MODES.map((m) => (

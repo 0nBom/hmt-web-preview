@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { PanelLeftClose, ChartColumn, Inbox, PenLine, KeyRound, Smartphone, School, SlidersHorizontal, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
-import { getMe } from "@/lib/api/endpoints";
+import { useMe } from "@/hooks/useMe";
 import { SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
 import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
@@ -91,15 +91,8 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
   }, [tries]);
 
   // 내 정보 메뉴 이름: "계정이름 [역할]". 이름이 없으면 아이디, 불러오지 못하면 "내 정보".
-  const [accountName, setAccountName] = useState<string | null>(null);
-  useEffect(() => {
-    if (!access || access.unknown) return;
-    const controller = new AbortController();
-    getMe(controller.signal).then((me) => {
-      if (!controller.signal.aborted) setAccountName(me.name || me.login_id);
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [access]);
+  const me = useMe(access !== null && !access.unknown);
+  const accountName = me.data ? me.data.name || me.data.login_id : null;
   const roleLabel = access?.educationAdmin ? "교육청 담당" : access?.role ? SCHOOL_ROLE_LABEL[access.role] : null;
   const accountLabel = accountName ? `${accountName}${roleLabel ? ` [${roleLabel}]` : ""}` : "내 정보";
 

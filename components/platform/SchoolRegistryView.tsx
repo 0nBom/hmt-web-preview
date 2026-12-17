@@ -19,20 +19,21 @@ const LEVEL: Record<string, string> = { ELEMENTARY: "초등학교", MIDDLE: "중
 export function SchoolRegistryView() {
   const s = useSchoolRegistry();
   const [name, setName] = useState("");
+  const ready = !s.isPending && !s.loadError;
   return (
     <>
       <PageHeader title="학교 추가" description="담당 시도교육청의 학교를 NEIS에서 찾아 추가해요. 추가한 학교는 학교 관리자 계정 화면에서 바로 관리자를 발급할 수 있어요." />
-      {s.status === "loading" ? <LoadingBlock label="불러오는 중이에요" variant="list" /> : null}
-      {s.status === "error" && s.loadError ? (
+      {s.isPending ? <LoadingBlock label="불러오는 중이에요" variant="list" /> : null}
+      {s.loadError ? (
         <div className="space-y-3">
           <Notice tone="error" title={s.loadError.title}>{s.loadError.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Button onClick={() => void s.refetch()}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "ready" && s.officeCode === null ? (
+      {ready && s.officeCode === null ? (
         <Notice tone="warn" title="담당 시도교육청이 배정되지 않았어요">학교를 검색하고 추가하려면 시도교육청 배정이 필요해요. 플랫폼 관리자에게 문의해 주세요. 지금 배정된 학교는 학교 관리자 계정 화면에서 볼 수 있어요.</Notice>
       ) : null}
-      {s.status === "ready" && s.officeCode !== null ? (
+      {ready && s.officeCode !== null ? (
         <div className="space-y-4">
           {s.schools.length === 0 && !s.added ? (
             <Notice tone="info" title="관할 학교가 아직 없어요">아래에서 학교를 찾아 추가하면 그 학교가 관할 학교가 돼요. 학교를 추가해야 학교 관리자 계정을 발급할 수 있어요.</Notice>

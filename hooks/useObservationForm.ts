@@ -1,37 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { getObservationForm } from "@/lib/api/endpoints";
-import { describeError, type DescribedError } from "@/lib/api/errors";
-import type { ObservationForm } from "@/lib/api/types";
+import { queryKeys } from "@/lib/query/keys";
 
-/** 관찰 입력 양식(영역·항목·강점·강도·장소)을 한 번 불러온다. */
+/** 관찰 입력 양식(영역·항목·강점·강도·장소). 화면마다 같은 캐시를 나눠 쓰고, 거의 바뀌지 않아 오래 신선하게 둔다. */
 export function useObservationForm() {
-  const [form, setForm] = useState<ObservationForm | null>(null);
-  const [error, setError] = useState<DescribedError | null>(null);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    const ctl = new AbortController();
-    getObservationForm(ctl.signal)
-      .then((f) => {
-        setForm(f);
-        setError(null);
-      })
-      .catch((e) => {
-        if (ctl.signal.aborted) return;
-        setError(describeError(e));
-      });
-    return () => ctl.abort();
-  }, [tick]);
-
-  return {
-    form,
-    error,
-    reload: () => {
-      setForm(null);
-      setError(null);
-      setTick((n) => n + 1);
-    },
-  };
+  return useQuery({
+    queryKey: queryKeys.observationForm,
+    queryFn: ({ signal }) => getObservationForm(signal),
+    staleTime: 10 * 60_000,
+  });
 }

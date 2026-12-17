@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
+import { describeError } from "@/lib/api/errors";
 import { EDUCATION_PERIODS, useEducationStats, type EducationPeriodChoice } from "@/hooks/useEducationStats";
 import { SchoolFilter } from "./SchoolFilter";
 import { PeriodFilter } from "@/components/support/PeriodFilter";
@@ -14,8 +15,10 @@ import { LoadingBlock } from "@/components/ui/Skeleton";
 
 export function EducationStatsView() {
   const s = useEducationStats();
-  const ready = s.status === "ready" && s.stats !== null;
-  const stats = s.stats;
+  const stats = s.stats.data;
+  const ready = !!stats;
+  const loadError = s.stats.error ?? s.schoolsQuery.error;
+  const described = loadError ? describeError(loadError) : null;
   const areas = AREAS.map((code) => ({ code, count: stats?.domains.find((d) => d.code === code)?.record_count ?? 0 }));
   const maxArea = Math.max(1, ...areas.map((a) => a.count));
   // 학교별 집계만 보인다(학급 단위 묶음은 학교 이름이 없어서 뺀다).
@@ -36,13 +39,13 @@ export function EducationStatsView() {
         }
       />
 
-      {s.status === "error" && s.error ? (
+      {described ? (
         <div className="space-y-3">
-          <Notice tone="error" title={s.error.title}>{s.error.message}</Notice>
-          <Button onClick={s.reload}>다시 시도</Button>
+          <Notice tone="error" title={described.title}>{described.message}</Notice>
+          <Button onClick={() => void Promise.all([s.stats.refetch(), s.schoolsQuery.refetch()])}>다시 시도</Button>
         </div>
       ) : null}
-      {s.status === "loading" && !stats ? <LoadingBlock label="관찰 통계를 불러오는 중이에요" variant="list" /> : null}
+      {s.stats.isPending ? <LoadingBlock label="관찰 통계를 불러오는 중이에요" variant="list" /> : null}
 
       {ready && stats ? (
         <>

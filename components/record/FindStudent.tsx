@@ -5,12 +5,15 @@ import { ChevronLeft, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { StudentPhoto } from "@/components/students/StudentPhoto";
-import type { DescribedError } from "@/lib/api/errors";
+import { describeError } from "@/lib/api/errors";
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { StudentSummary } from "@/lib/api/types";
 import { classesOf, gradeColor, gradesOf, isPlaced, placeLabel, searchStudents, studentsOfClass, type GradeColorMap } from "@/lib/record/grades";
 import { createMatcher } from "@/lib/search/hangul";
 
-type Load = { status: "loading" | "ready" | "unauthenticated" | "error"; students: StudentSummary[]; error: DescribedError | null; reload: () => void };
+type Load = Pick<UseQueryResult<StudentSummary[]>, "data" | "isPending" | "isError" | "isSuccess" | "error" | "refetch">;
+
+const EMPTY_STUDENTS: StudentSummary[] = [];
 
 function SearchBox({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean }) {
   return (
@@ -45,19 +48,20 @@ export function FindStudent({ data, colors, configuredGrades, onPick }: { data: 
   const [classNo, setClassNo] = useState<number | null>(null);
   const [classQuery, setClassQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const { students } = data;
+  const students = data.data ?? EMPTY_STUDENTS;
+  const loadError = data.isError ? describeError(data.error) : null;
   const hasPlaced = students.some(isPlaced);
 
   const status =
-    data.status === "loading" ? <p role="status" className="py-8 text-center text-[13px] text-app-ink-3">교내 학생을 불러오는 중이에요…</p>
-    : data.status === "unauthenticated" ? <p role="status" className="py-8 text-center text-[13px] text-app-ink-3">로그인이 필요해요. 다시 로그인한 뒤 목록을 불러와 주세요.</p>
-    : data.status === "error" && data.error ? (
+    data.isPending ? <p role="status" className="py-8 text-center text-[13px] text-app-ink-3">교내 학생을 불러오는 중이에요…</p>
+    : loadError?.needsSession ? <p role="status" className="py-8 text-center text-[13px] text-app-ink-3">로그인이 필요해요. 다시 로그인한 뒤 목록을 불러와 주세요.</p>
+    : loadError ? (
       <div className="space-y-2 py-4">
-        <Notice tone="error" title={data.error.title}>{data.error.message}</Notice>
-        <Button size="sm" onClick={data.reload}>다시 불러오기</Button>
+        <Notice tone="error" title={loadError.title}>{loadError.message}</Notice>
+        <Button size="sm" onClick={() => void data.refetch()}>다시 불러오기</Button>
       </div>
     )
-    : data.status === "ready" && !hasPlaced ? <p role="status" className="py-8 text-center text-[13px] leading-5 text-app-ink-3">볼 수 있는 학생이 아직 없어요. 학교 관리자에게 학생 목록 권한을 확인해주세요.</p>
+    : data.isSuccess && !hasPlaced ? <p role="status" className="py-8 text-center text-[13px] leading-5 text-app-ink-3">볼 수 있는 학생이 아직 없어요. 학교 관리자에게 학생 목록 권한을 확인해주세요.</p>
     : null;
 
   // 반 사진 그리드
