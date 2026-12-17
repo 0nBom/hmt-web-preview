@@ -17,7 +17,7 @@ import { createMatcher } from "@/lib/search/hangul";
 import { LoadingBlock } from "@/components/ui/Skeleton";
 
 /** 내가 쓴 관찰 기록 히스토리. 학생 이름은 기록할 수 있는 학생 목록에서 찾고, 없으면 이름 없이 보인다. */
-export function MyHistoryView() {
+export function MyHistoryView({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useMyObservations();
   const { form } = useObservationForm();
   const { students } = useStudents("observation");
@@ -44,7 +44,7 @@ export function MyHistoryView() {
     });
   }, [s.rows, names, query, area, intensity, place, range]);
   return (
-    <PageFrame
+    <PageFrame section={embedded} id={embedded ? "history" : undefined}
       title="내 기록 히스토리"
       subtitle="내가 직접 쓴 관찰 기록 · 현재 학년도 · 최신순"
       aside={<Link href="/record" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"><PenLine aria-hidden className="size-4" />관찰 기록하기</Link>}

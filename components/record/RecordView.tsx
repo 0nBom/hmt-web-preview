@@ -20,7 +20,7 @@ import { StudentHeader } from "./StudentHeader";
 type Step = "find" | "form" | "saved" | "crisis" | "crisisSent";
 
 /** 모바일 앱(hmt-app-preview)의 관찰 기록 흐름(학생 찾기 → 기록 폼 → 저장, 위기 신호)을 웹 폭 430px로 옮긴 화면. */
-export function RecordView() {
+export function RecordView({ fill = true }: { /** 화면 높이만큼 채울지. 아래에 다른 구역이 이어지면 false */ fill?: boolean } = {}) {
   const { form, error: formError, reload } = useObservationForm();
   const students = useStudents("observation");
   const grade = useGradeColors();
@@ -89,7 +89,7 @@ export function RecordView() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col lg:max-w-[760px] bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]">
+    <div className={`mx-auto flex ${fill ? "min-h-[calc(100dvh-2rem)]" : ""} w-full max-w-[430px] flex-col lg:max-w-[760px] bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]`}>
       {step === "find" ? (
         <>
           <header className="border-b border-app-line bg-surface px-4 py-3">

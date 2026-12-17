@@ -22,7 +22,7 @@ import { useSupportPaths } from "./useSupportPaths";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { LoadingBlock } from "@/components/ui/Skeleton";
 
-export function DetectionsView() {
+export function DetectionsView({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useDetections();
   const { form } = useObservationForm();
   const router = useRouter();
@@ -83,7 +83,7 @@ export function DetectionsView() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader section={embedded} id={embedded ? "stats" : undefined}
         title="감지 학생 통계"
         description="교차 감지와 위기 알림으로 올라온 학생을 한눈에 보고, 회의가 필요한 학생을 바로 사례회의로 넘겨요."
         aside={

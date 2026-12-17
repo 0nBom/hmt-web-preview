@@ -1,12 +1,6 @@
-import { AppShell } from "@/components/layout/AppShell";
-import { MyHistoryView } from "@/components/record/MyHistoryView";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "내 기록 히스토리 · 학생맞춤통합지원" };
-
-export default function MyHistoryPage() {
-  return (
-    <AppShell>
-      <MyHistoryView />
-    </AppShell>
-  );
+/** 화면을 합쳐 옮겼어요. 옛 주소로 들어오면 새 위치로 보낸다. */
+export default function Moved() {
+  redirect("/record#history");
 }

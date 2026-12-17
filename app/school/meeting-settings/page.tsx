@@ -1,12 +1,6 @@
-import { AppShell } from "@/components/layout/AppShell";
-import { MeetingSettingsView } from "@/components/support/MeetingSettingsView";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "회의 설정 · 학생맞춤통합지원" };
-
-export default function MeetingSettingsPage() {
-  return (
-    <AppShell>
-      <MeetingSettingsView />
-    </AppShell>
-  );
+/** 화면을 합쳐 옮겼어요. 옛 주소로 들어오면 새 위치로 보낸다. */
+export default function Moved() {
+  redirect("/school/settings#meeting-settings");
 }

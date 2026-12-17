@@ -1,12 +1,12 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { StudentsView } from "@/components/students/StudentsView";
+import { StudentsPage } from "@/components/students/StudentsPage";
 
 export const metadata = { title: "학생 명단 · 학생맞춤통합지원" };
 
-export default function StudentsPage() {
+export default function Page() {
   return (
     <AppShell>
-      <StudentsView />
+      <StudentsPage />
     </AppShell>
   );
 }

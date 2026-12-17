@@ -20,7 +20,7 @@ type Tab = "upcoming" | "past";
 const linkButton =
   "inline-flex h-9 items-center whitespace-nowrap rounded-[9px] border px-3 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-brand";
 
-export function MeetingsView() {
+export function MeetingsView({ embedded = false }: { embedded?: boolean } = {}) {
   const paths = useSupportPaths();
   const [tab, setTab] = useState<Tab>("upcoming");
   // 지난 회의의 지원 여부는 서버가 거른다: 전체는 쿼리를 생략하고, 지원 필요 true·지원 불필요 false를 보낸다.
@@ -73,7 +73,7 @@ export function MeetingsView() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader section={embedded} id={embedded ? "meetings" : undefined}
         title="사례회의"
         description="학교 전체 회의 목록이에요. 새 회의는 감지 통계에서 학생을 골라 열어요."
         aside={

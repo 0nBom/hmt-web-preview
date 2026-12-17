@@ -14,11 +14,11 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 /** 자주 쓰는 학년 색(앱 기본: 1 파랑·2 초록·3 연두). */
 const PRESETS = ["#2A73B8", "#167A65", "#CFE77A", "#B83226", "#E8A23A", "#6B4FA0", "#1F2A28", "#8A9997"];
 
-export function GradeSettingsView() {
+export function GradeSettingsView({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useGradeSettings();
   return (
     <>
-      <PageHeader title="학년별 색상 설정" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요." />
+      <PageHeader section={embedded} id={embedded ? "grade-colors" : undefined} title="학년별 색상 설정" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요." />
       {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
