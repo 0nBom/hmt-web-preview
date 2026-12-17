@@ -18,7 +18,7 @@ export function GradeSettingsView({ embedded = false }: { embedded?: boolean } =
   const s = useGradeSettings();
   return (
     <>
-      <PageHeader section={embedded} id={embedded ? "grade-colors" : undefined} title="학년별 색상 설정" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요." />
+      <PageHeader section={embedded} id={embedded ? "grade-colors" : undefined} title="학년별 색상 설정" description="학년마다 체육복·명찰 색을 정해요. 교직원이 관찰 기록에서 학생을 찾을 때 이 색으로 학년을 구분해요. 학년별 색이 따로 없다면 임의의 색상으로 지정해 주세요." />
       {s.status === "loading" ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
       {s.status === "error" && s.loadError ? (
         <div className="space-y-3">
