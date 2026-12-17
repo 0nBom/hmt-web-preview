@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
+import { getMe } from "@/lib/api/endpoints";
+import { SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
 import { SchoolEmblem } from "@/components/ui/SchoolEmblem";
 import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/ui/sidebarWidth";
@@ -93,6 +95,19 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
       alive = false;
     };
   }, [tries]);
+
+  // 내 정보 메뉴 이름: "계정이름 [역할]". 이름이 없으면 아이디, 불러오지 못하면 "내 정보".
+  const [accountName, setAccountName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!access || access.unknown) return;
+    const controller = new AbortController();
+    getMe(controller.signal).then((me) => {
+      if (!controller.signal.aborted) setAccountName(me.name || me.login_id);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [access]);
+  const roleLabel = access?.educationAdmin ? "교육청 담당" : access?.role ? SCHOOL_ROLE_LABEL[access.role] : null;
+  const accountLabel = accountName ? `${accountName}${roleLabel ? ` [${roleLabel}]` : ""}` : "내 정보";
 
   // 학교 계정이면 교표(와 학교 관리자는 학교 이름)를 보여 준다. 교육청 담당은 학교가 없어서 건너뛴다.
   const hasSchool = access !== null && access.role !== null;
@@ -192,13 +207,14 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
         <Link
           href="/account"
           aria-current={pathname === "/account" ? "page" : undefined}
+          aria-label={accountName ? `내 정보: ${accountLabel}` : undefined}
           onClick={onNavigate}
           className={`flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm leading-5 ${
             pathname === "/account" ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink hover:bg-canvas"
           }`}
         >
           <UserRound aria-hidden className="size-[18px] shrink-0" />
-          내 정보
+          <span className="min-w-0 truncate" title={accountLabel}>{accountLabel}</span>
         </Link>
         <LogoutButton />
       </div>
