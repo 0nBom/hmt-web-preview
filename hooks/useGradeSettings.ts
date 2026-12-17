@@ -7,7 +7,7 @@ import type { SchoolGradeSetting } from "@/lib/api/types";
 
 type Status = "loading" | "ready" | "error";
 
-/** 학년별 체육복 색 조회·저장. 저장은 한 학년씩 보낸다. */
+/** 학년별 색상 설정 조회·저장. 저장은 한 학년씩 보낸다. */
 export function useGradeSettings() {
   const [status, setStatus] = useState<Status>("loading");
   const [grades, setGrades] = useState<SchoolGradeSetting[]>([]);

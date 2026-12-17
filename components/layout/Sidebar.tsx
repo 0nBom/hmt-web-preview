@@ -32,7 +32,7 @@ const GROUPS: Group[] = [
       { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
       { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
       { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
-      { label: "학년별 체육복 색", icon: Palette, href: "/school/grade-settings" },
+      { label: "학년별 색상 설정", icon: Palette, href: "/school/grade-settings" },
       { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
       { label: "직무별 권한", icon: ShieldCheck, href: "/school/role-permissions" },

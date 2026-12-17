@@ -8,7 +8,7 @@ export const GRADE_COLORS: Record<number, { name: string; bg: string; fg: string
   3: { name: "연두", bg: "#CFE77A", fg: "#3C4A0E" },
 };
 const FALLBACK = { name: "회색", bg: "#77837F", fg: "#FFFFFF" };
-/** 학교가 정한 체육복 색(학년 → #RRGGBB). 없는 학년은 아래 기본 색을 쓴다. */
+/** 학교가 정한 학년별 색상(학년 → #RRGGBB). 없는 학년은 아래 기본 색을 쓴다. */
 export type GradeColorMap = Record<number, string | null | undefined>;
 
 /** 배경색에 읽히는 글자색(흰색 또는 짙은 색). */
