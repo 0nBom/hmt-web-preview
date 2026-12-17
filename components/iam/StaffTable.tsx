@@ -42,7 +42,7 @@ export function StaffTable({
   onLoadAccess: (userId: string) => Promise<StaffAccess>;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
-  /** 정지된 계정을 삭제한다 */
+  /** 활성화 대기·정지된 계정을 삭제한다 */
   onDelete: (userId: string) => void;
   /** 고른 계정을 한꺼번에 처리한다 */
   onBatch: (action: StaffAccountBatchAction, userIds: string[]) => Promise<boolean>;
@@ -63,6 +63,8 @@ export function StaffTable({
   const selected = staff.filter((a) => picked.has(a.user_id));
   const activeIds = selected.filter((a) => a.state === "ACTIVE").map((a) => a.user_id);
   const suspendedIds = selected.filter((a) => a.state === "SUSPENDED").map((a) => a.user_id);
+  // 활성화 대기(PENDING)와 정지(SUSPENDED) 계정은 바로 삭제할 수 있다. 사용 중(ACTIVE)은 먼저 정지해야 한다.
+  const deletableIds = selected.filter((a) => a.state === "PENDING" || a.state === "SUSPENDED").map((a) => a.user_id);
   const allPicked = staff.length > 0 && selected.length === staff.length;
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const { confirm, dialog } = useConfirm();
@@ -71,7 +73,7 @@ export function StaffTable({
       const names = staff.filter((a) => ids.includes(a.user_id)).map((a) => a.name ?? a.login_id);
       const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` 외 ${names.length - 5}개` : "");
       const ok = await confirm({
-        title: `정지된 계정 ${ids.length}개를 삭제할까요?`,
+        title: `계정 ${ids.length}개를 삭제할까요?`,
         message: `${shown}\n삭제한 계정은 목록에서 사라져요.`,
         confirmLabel: `${ids.length}개 삭제`,
         tone: "danger",
@@ -182,7 +184,7 @@ export function StaffTable({
                               재개
                             </Button>
                           ) : null}
-                          {a.state === "SUSPENDED" ? (
+                          {a.state === "SUSPENDED" || a.state === "PENDING" ? (
                             <Button size="sm" disabled={busy} onClick={() => onDelete(a.user_id)} className="!border-danger !text-danger">
                               삭제
                             </Button>
@@ -210,7 +212,7 @@ export function StaffTable({
           <span className="mr-auto text-[13px] font-semibold text-ink">{selected.length}개 선택</span>
           <Button size="sm" disabled={busy || activeIds.length === 0} onClick={() => run("suspend", activeIds)}>정지 {activeIds.length}</Button>
           <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("resume", suspendedIds)}>재개 {suspendedIds.length}</Button>
-          <Button size="sm" disabled={busy || suspendedIds.length === 0} onClick={() => run("delete", suspendedIds)} className="!border-danger !text-danger">삭제 {suspendedIds.length}</Button>
+          <Button size="sm" disabled={busy || deletableIds.length === 0} onClick={() => run("delete", deletableIds)} className="!border-danger !text-danger">삭제 {deletableIds.length}</Button>
           <Button size="sm" disabled={busy} onClick={() => setPicked(new Set())}>선택 해제</Button>
         </div>
       ) : null}

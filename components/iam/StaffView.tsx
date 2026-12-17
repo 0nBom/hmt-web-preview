@@ -20,7 +20,7 @@ const BATCH_LABEL = { suspend: "정지", resume: "재개", delete: "삭제" } as
 const BATCH_FAIL = {
   NOT_FOUND: "계정을 찾을 수 없어요",
   STATE_CONFLICT: "계정 상태가 맞지 않아요",
-  ACCOUNT_SUSPENSION_REQUIRED: "정지된 계정만 삭제할 수 있어요",
+  ACCOUNT_SUSPENSION_REQUIRED: "사용 중인 계정은 먼저 정지해야 삭제할 수 있어요",
 } as const;
 
 function BatchOutcomeNotice({ outcome, staff, onClose }: { outcome: BatchOutcome; staff: StaffAccount[]; onClose: () => void }) {
