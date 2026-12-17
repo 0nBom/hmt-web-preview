@@ -145,6 +145,12 @@ export const getMeetingConvocation = (id: string, signal?: AbortSignal) =>
   get<Convocation>(`/api/meetings/${encodeURIComponent(id)}/convocation`, undefined, signal);
 export const saveMeetingConvocation = (id: string, input: ConvocationInput, idempotencyKey: string) =>
   put<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation`, input, { idempotencyKey });
+/**
+ * 학교 관리자의 사례회의 삭제. 초안·예정·진행 중 회의는 소집을 취소하고 삭제하며(알림 포함),
+ * 확정 회의는 지난 회의 목록에서만 숨긴다. version은 회의 자료 버전, convocationVersion은 소집 버전(소집이 없으면 0).
+ */
+export const deleteMeeting = (id: string, version: number, convocationVersion: number) =>
+  del<void>(`/api/meetings/${encodeURIComponent(id)}?version=${version}&convocation_version=${convocationVersion}`);
 export const cancelMeetingConvocation = (id: string, version: number, idempotencyKey: string) =>
   post<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation/cancel`, { version }, { idempotencyKey });
 export const getParticipantCandidates = (after?: string | null, signal?: AbortSignal) =>

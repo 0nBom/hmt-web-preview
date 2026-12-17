@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EMPTY_RANGE, FilterBar, FilterDateRange, FilterSelect, inDateRange, type DateRangeValue } from "@/components/ui/FilterBar";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { useMeetingList } from "@/hooks/useMeetings";
 import { participantLabel } from "@/lib/support/participants";
 import type { Convocation, MeetingSummary } from "@/lib/api/types";
@@ -26,6 +28,26 @@ export function MeetingsView({ embedded = false }: { embedded?: boolean } = {}) 
   // 지난 회의의 지원 여부는 서버가 거른다: 전체는 쿼리를 생략하고, 지원 필요 true·지원 불필요 false를 보낸다.
   const [support, setSupport] = useState<"" | "true" | "false">("");
   const s = useMeetingList(tab === "past" && support !== "" ? support === "true" : null);
+  const { confirm, dialog } = useConfirm();
+  // 삭제는 학교 관리자 화면(/school)에서만 보여 준다. 서버도 학교 관리자만 허용한다.
+  const canDelete = paths.detections === "/school/stats";
+  const askDelete = async (m: MeetingSummary) => {
+    const finalized = m.state === "FINALIZED";
+    const ok = await confirm(finalized
+      ? {
+          title: "이 회의를 지난 회의 목록에서 숨길까요?",
+          message: `${m.title}\n목록에서만 숨겨져요. 회의 결과와 지원 상태, 연계 의뢰서, 통계는 그대로 남아요.`,
+          confirmLabel: "목록에서 숨기기",
+          tone: "danger",
+        }
+      : {
+          title: "이 사례회의를 삭제할까요?",
+          message: `${m.title}\n소집한 일정이 있으면 취소되고 참석자에게 취소 알림이 가요. 삭제한 회의는 다시 열 수 없어요. 관찰 기록은 그대로이고, 감지 사유가 남아 있으면 감지 학생으로 다시 올라와요.`,
+          confirmLabel: "삭제",
+          tone: "danger",
+        });
+    if (ok) await s.remove(m);
+  };
   const [query, setQuery] = useState("");
   const [year, setYear] = useState("");
   const [level, setLevel] = useState("");
@@ -73,6 +95,8 @@ export function MeetingsView({ embedded = false }: { embedded?: boolean } = {}) 
 
   return (
     <>
+      {dialog}
+      <ToastOnChange tone="error" value={s.removeError} />
       <PageHeader section={embedded} id={embedded ? "meetings" : undefined}
         title="사례회의"
         description="학교 전체 회의 목록이에요. 새 회의는 감지 통계에서 학생을 골라 열어요."
@@ -202,6 +226,11 @@ export function MeetingsView({ embedded = false }: { embedded?: boolean } = {}) 
                           <Link href={paths.session(m.id)} className={`${linkButton} border-brand bg-brand text-white hover:bg-brand-dark`}>
                             {m.state === "DRAFT" ? "회의 시작" : "결정 보기"}
                           </Link>
+                          {canDelete ? (
+                            <Button size="sm" disabled={s.removing === m.id} onClick={() => void askDelete(m)} className="!h-9 !border-danger !text-danger" aria-label={`${m.title} ${m.state === "FINALIZED" ? "목록에서 숨기기" : "삭제"}`}>
+                              <Trash2 aria-hidden className="mr-1 size-3.5" />{m.state === "FINALIZED" ? "숨기기" : "삭제"}
+                            </Button>
+                          ) : null}
                         </span>
                       </td>
                     </tr>

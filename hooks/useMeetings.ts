@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  attachMeetingPhoto, cancelMeetingConvocation, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
+  attachMeetingPhoto, cancelMeetingConvocation, deleteMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
   getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
@@ -102,7 +102,31 @@ export function useMeetingList(supportRequired: boolean | null = null) {
     [client],
   );
 
-  return { query, meetings, convocations, failed, retryConvocation, error, reload };
+  // 삭제(확정 회의는 목록에서 숨김). 끝나면 회의 목록·소집·감지 학생(검토 후보)을 다시 읽는다.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<DescribedError | null>(null);
+  const remove = useCallback(async (m: MeetingSummary): Promise<boolean> => {
+    setRemoving(m.id);
+    setRemoveError(null);
+    try {
+      await deleteMeeting(m.id, m.version, convocations[m.id]?.version ?? 0);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+        client.invalidateQueries({ queryKey: queryKeys.convocationAll }),
+        client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
+      ]);
+      return true;
+    } catch (e) {
+      setRemoveError(describeApiError(e));
+      // 버전이 달라졌을 수 있으니 최신 상태를 다시 읽는다.
+      void reload();
+      return false;
+    } finally {
+      setRemoving(null);
+    }
+  }, [client, convocations, reload]);
+
+  return { query, meetings, convocations, failed, retryConvocation, error, reload, remove, removing, removeError };
 }
 
 /**
