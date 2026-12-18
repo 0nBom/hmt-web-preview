@@ -2,6 +2,8 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { Smartphone } from "lucide-react";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { toast } from "@/lib/ui/toast";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -23,10 +25,25 @@ const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(se
 
 export function AppConnectView() {
   const h = useAppHandoff();
-  const busy = h.status === "issuing";
+  const busy = h.status === "issuing" || h.resetting;
+  const { confirm, dialog } = useConfirm();
+  const device = h.deviceQuery.data?.device;
+  const reset = async () => {
+    if (!device) return;
+    const ok = await confirm({
+      title: "내 앱 기기를 초기화할까요?",
+      message: "이전 휴대폰에서 로그아웃되고 발급한 QR은 만료돼요. 현재 웹 로그인과 패스키는 유지돼요. 새 휴대폰은 새 QR로 연결할 수 있어요.",
+      confirmLabel: "기기 초기화",
+      tone: "danger",
+    });
+    if (ok && await h.reset(device.id)) {
+      toast.success("내 앱 기기를 초기화했어요", "새 QR을 만들어 휴대폰을 연결해 주세요.");
+    }
+  };
 
   return (
     <>
+      {dialog}
       <PageHeader title="앱 연결" description="휴대폰으로 QR을 한 번 스캔하면 기기 등록과 앱 로그인이 함께 끝나요." />
 
       <Notice title="이렇게 연결해요">
@@ -72,7 +89,7 @@ export function AppConnectView() {
               </>
             ) : (
               <Button variant="primary" onClick={h.issue} disabled={busy}>
-                {busy ? "만드는 중…" : h.status === "expired" ? "새 QR 만들기" : "앱 연결 QR 만들기"}
+                {h.status === "issuing" ? "만드는 중…" : h.status === "expired" ? "새 QR 만들기" : "앱 연결 QR 만들기"}
               </Button>
             )}
           </div>
@@ -81,9 +98,23 @@ export function AppConnectView() {
 
       <ToastOnChange tone="error" value={h.error} />
 
-      <p className="text-xs leading-[19px] text-muted">
-        이미 다른 휴대폰이 등록돼 있으면 연결할 수 없어요. 휴대폰을 바꿨다면 학교 관리자에게 기기 초기화를 요청해 주세요.
-      </p>
+      <Card className="mx-auto w-full max-w-[420px] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-ink">내 앱 기기</h2>
+          {h.deviceQuery.isError ? (
+            <Button size="sm" onClick={() => void h.deviceQuery.refetch()} disabled={h.deviceQuery.isFetching}>다시 조회</Button>
+          ) : device ? (
+            <Button size="sm" className="!border-danger !text-danger" disabled={busy} onClick={() => void reset()}>
+              {h.resetting ? "초기화 중…" : "기기 초기화"}
+            </Button>
+          ) : null}
+        </div>
+        <p className="mt-2 text-sm leading-5 text-muted" role="status">
+          {h.deviceQuery.isPending ? "등록 기기를 확인하고 있어요." : h.deviceQuery.isError ? "기기 정보를 불러오지 못했어요." : device
+            ? `${device.platform === "IOS" ? "iOS" : "Android"} 기기가 등록돼 있어요. 휴대폰을 바꿨다면 기기를 초기화하고 새 QR로 연결해 주세요.`
+            : "등록된 휴대폰이 없어요. 위에서 QR을 만들어 연결해 주세요."}
+        </p>
+      </Card>
     </>
   );
 }

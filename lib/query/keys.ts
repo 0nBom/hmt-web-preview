@@ -6,6 +6,7 @@ import type { StudentListScope } from "@/lib/api/types";
  */
 export const queryKeys = {
   me: ["me"] as const,
+  appDevice: ["my-app-device"] as const,
   candidateCriteria: ["candidate-criteria"] as const,
   /** 로그인한 계정의 권한·학교. 화면마다 다시 묻지 않도록 한 번 확인해 두고, 계정이 바뀌면 비운다. */
   access: ["access"] as const,

@@ -83,8 +83,9 @@ export type Observation = {
 export type ObservationPage = { observations: Observation[]; next_cursor: string | null };
 
 export type SupportLevel = "NONE" | "UNIVERSAL" | "MONITOR" | "TARGETED" | "INTENSIVE";
-export type MeetingState = "DRAFT" | "FINALIZED";
+export type MeetingState = "DRAFT" | "FINALIZED" | "ENDED";
 export type MeetingSummary = {
+  convocation: Convocation | null;
   id: string;
   title: string;
   academic_year: number;
@@ -111,7 +112,7 @@ export type ApplicationFields = {
 };
 export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; fields: ApplicationFields };
 
-export type Meeting = MeetingSummary & {
+export type Meeting = Omit<MeetingSummary, "convocation"> & {
   /** 소집 권한만 있거나 기존 확정 회의에는 null일 수 있다. */
   application_form?: MeetingApplicationForm | null;
   started_at?: string | null;
