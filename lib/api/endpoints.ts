@@ -36,6 +36,11 @@ export const getActivationOptions = (input: IssuedActivationRequest) =>
   post<RegistrationOptions>("/api/auth/activation/issued/options", input);
 export const verifyActivation = (input: RegistrationRequest) =>
   post<{ state: "ACCOUNT_ACTIVATED"; next: "PASSWORD_AND_PASSKEY_LOGIN" }>("/api/auth/activation/verify", input);
+export const getMyAppDevice = (signal?: AbortSignal) =>
+  get<{ device: { id: string; platform: "IOS" | "ANDROID"; verified_at: string } | null }>("/api/devices/app", undefined, signal);
+export const resetMyAppDevice = (deviceId: string) =>
+  post<void>("/api/devices/app/reset", { device_id: deviceId });
+
 /** 웹에서 앱 연결용 일회용 코드를 발급한다(QR로 표시). 최근 패스키 확인이 없으면 FRESH_MFA_REQUIRED. 새로 발급하면 이전 코드는 즉시 만료된다. */
 export const issueAppHandoff = () => post<AppHandoff>("/api/auth/app-handoffs");
 export const getSession = (signal?: AbortSignal) => get<Session>("/api/auth/session", undefined, signal);
@@ -145,12 +150,9 @@ export const getMeetingConvocation = (id: string, signal?: AbortSignal) =>
   get<Convocation>(`/api/meetings/${encodeURIComponent(id)}/convocation`, undefined, signal);
 export const saveMeetingConvocation = (id: string, input: ConvocationInput, idempotencyKey: string) =>
   put<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation`, input, { idempotencyKey });
-/**
- * 학교 관리자의 사례회의 삭제. 초안·예정·진행 중 회의는 소집을 취소하고 삭제하며(알림 포함),
- * 확정 회의는 지난 회의 목록에서만 숨긴다. version은 회의 자료 버전, convocationVersion은 소집 버전(소집이 없으면 0).
- */
-export const deleteMeeting = (id: string, version: number, convocationVersion: number) =>
-  del<void>(`/api/meetings/${encodeURIComponent(id)}?version=${version}&convocation_version=${convocationVersion}`);
+/** 초안·예정 회의를 종료한다. 자료와 소집의 버전을 함께 확인한다. */
+export const endMeeting = (id: string, version: number, convocationVersion: number) =>
+  post<void>(`/api/meetings/${encodeURIComponent(id)}/end`, { version, convocation_version: convocationVersion });
 export const cancelMeetingConvocation = (id: string, version: number, idempotencyKey: string) =>
   post<ConvocationNotice>(`/api/meetings/${encodeURIComponent(id)}/convocation/cancel`, { version }, { idempotencyKey });
 export const getParticipantCandidates = (after?: string | null, signal?: AbortSignal) =>
