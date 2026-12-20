@@ -13,7 +13,7 @@ const LIMITS = { items: 40, strengths: 4, memo: 1000 };
 const pill = (on: boolean, fill?: boolean) =>
   `h-9 rounded-full border px-4 text-[13px] font-semibold transition-colors ${fill ? "flex-1" : ""} ${on ? "border-app-blue bg-app-blue text-white" : "border-app-line bg-surface text-app-ink-2"}`;
 
-/** 3단계 기록 폼: 영역 탭 → 어려움 항목 → 강점 → 강도·장소·메모 → 하단 저장 바. */
+/** 3단계 기록 폼: 영역 탭 → 어려움 항목 → 강도·장소·메모 → 강점(맨 아래) → 하단 저장 바. 어려움이나 강점 중 하나만 있어도 저장한다. */
 export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: { spec: FormSpec; draft: Draft; onChange: (d: Draft) => void; onSave: () => void; busy: boolean; error: DescribedError | null }) {
   const [domain, setDomain] = useState<string | null>(null);
   const [showExamples, setShowExamples] = useState(false);
@@ -81,25 +81,6 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
           </section>
         ) : null}
 
-        <section aria-label="강점" className="rounded-2xl border border-app-lime-line/40 bg-app-lime-soft p-3">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-app-lime-ink">
-            <Star aria-hidden className="size-4 fill-current" />강점도 함께 <span className="text-app-ink-3 font-normal">S</span>
-          </h2>
-          <ul className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {spec.strengths.map((s) => {
-              const on = draft.strengths.includes(s.code);
-              const full = !on && draft.strengths.length >= LIMITS.strengths;
-              return (
-                <li key={s.code}>
-                  <button type="button" role="checkbox" aria-checked={on} disabled={full} title={s.example} aria-label={`강점 ${s.label}, ${s.code}`} onClick={() => toggle("strengths", s.code)} className={`flex h-10 w-full items-center rounded-lg px-[11px] text-left disabled:opacity-45 ${on ? "border-2 border-app-lime-line bg-app-lime px-[10px] font-bold text-app-lime-ink" : "border border-app-line bg-surface font-medium text-app-ink"}`}>
-                    <span className="truncate text-[13.5px]">{s.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
         <section aria-label="강도">
           <h2 className="text-[13px] font-bold text-app-ink-2">얼마나 두드러졌나요? <span className="font-normal text-app-ink-3">(선택)</span></h2>
           <div role="radiogroup" className="mt-2 flex gap-2">
@@ -122,6 +103,25 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
           메모 <span className="font-normal text-app-ink-3">(선택)</span>
           <input value={draft.memo} maxLength={LIMITS.memo} onChange={(e) => onChange({ ...draft, memo: e.target.value })} placeholder="한 줄로 적어도 돼요" className="mt-2 h-11 w-full rounded-xl border border-app-line bg-surface px-3 text-sm font-normal text-app-ink outline-none focus-visible:outline-2 focus-visible:outline-app-primary" />
         </label>
+
+        <section aria-label="강점" className="rounded-2xl border border-app-lime-line/40 bg-app-lime-soft p-3">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-app-lime-ink">
+            <Star aria-hidden className="size-4 fill-current" />강점도 함께 <span className="text-app-ink-3 font-normal">S</span>
+          </h2>
+          <ul className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {spec.strengths.map((s) => {
+              const on = draft.strengths.includes(s.code);
+              const full = !on && draft.strengths.length >= LIMITS.strengths;
+              return (
+                <li key={s.code}>
+                  <button type="button" role="checkbox" aria-checked={on} disabled={full} title={s.example} aria-label={`강점 ${s.label}, ${s.code}`} onClick={() => toggle("strengths", s.code)} className={`flex h-10 w-full items-center rounded-lg px-[11px] text-left disabled:opacity-45 ${on ? "border-2 border-app-lime-line bg-app-lime px-[10px] font-bold text-app-lime-ink" : "border border-app-line bg-surface font-medium text-app-ink"}`}>
+                    <span className="truncate text-[13.5px]">{s.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
         <ToastOnChange tone="error" value={error} />
         {total > 0 || draft.memo ? (
