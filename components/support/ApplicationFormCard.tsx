@@ -77,11 +77,10 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
         <article className={`${s.sheet} mt-4`} aria-label="학생맞춤통합지원 신청서">
           <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교내 협의체)</small></h3>
           <div className={s.scroll}>
-            <div style={{ minWidth: "52em" }}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <table className={s.table}>
                 <caption className="sr-only">대상 학생 정보와 기본사항·어려움</caption>
-                <colgroup><col className={s.c1} /><col className={s.c2} /><col style={{ width: "8%" }} /><col className={s.c3} /><col style={{ width: "5.8em" }} /><col className={s.c4} /><col /><col className={s.c5} /><col style={{ width: "9.5em" }} /></colgroup>
+                <colgroup><col style={{ width: "8%" }} /><col style={{ width: "7%" }} /><col style={{ width: "23%" }} /><col style={{ width: "6%" }} /><col style={{ width: "8%" }} /><col style={{ width: "7%" }} /><col /><col style={{ width: "5%" }} /><col style={{ width: "13%" }} /></colgroup>
                 <tbody>
                   <tr>{h("성명(대상 학생)")}<td colSpan={2}>{form.student_name}</td>{h("학년/반")}<td className="whitespace-nowrap">{form.grade}학년 {form.class_no}반</td>{h("생년월일")}<td>{text("birth_date", "생년월일")}</td>{h("성별")}
                     <td><select aria-label="성별" name="gender" value={value.gender} disabled={readOnly} className={s.input} onChange={(e) => update("gender", e.target.value as ApplicationFields["gender"])}>
@@ -100,7 +99,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
 
               <table className={`${s.table} ${s.gap}`}>
                 <caption className="sr-only">신청 사유와 지원 요청 사항</caption>
-                <colgroup><col className={s.c1} /><col /></colgroup>
+                <colgroup><col style={{ width: "8%" }} /><col /></colgroup>
                 <tbody>
                   <tr className={s.paragraph}><th scope="row" className={s.label}>신청 사유</th><td><small>※ 학생의 어려움 체크 항목을 중심으로 설명</small>{text("reason", "신청 사유", true)}</td></tr>
                   <tr className={s.paragraph}><th scope="row" className={s.label}>지원 요청 사항</th><td>{text("support_request", "지원 요청 사항", true)}</td></tr>
@@ -128,7 +127,6 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
               <p>{dateText(value.application_date)}</p>
               {recorders.length === 0 ? <strong>{`신청자: ${value.applicant_name || "　　　　"} (서명)`}</strong> : null}
             </div>
-          </div>
           </div>
         </article>
       ) : null}

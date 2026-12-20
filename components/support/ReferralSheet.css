@@ -18,7 +18,7 @@
 .rf-title { margin-bottom: .8rem; padding: .5em 1em; background: var(--color-dark); color: #fff; text-align: center; font-size: clamp(1.1rem, 3vw, 1.55rem); font-weight: 750; }
 .rf-title small { margin-inline-start: .4em; font-size: .5em; font-weight: 400; color: #fff; }
 .rf-scroll { overflow-x: auto; }
-.rf-table { width: 100%; min-width: 30rem; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
+.rf-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
 .rf-table th, .rf-table td { min-width: 0; padding: .4em .45em; border: 1px solid var(--rule); vertical-align: middle; text-align: left; white-space: pre-wrap; }
 .rf-gap { margin-top: .6em; }
 .rf-label { background: var(--heading); text-align: center !important; font-weight: 600; }
