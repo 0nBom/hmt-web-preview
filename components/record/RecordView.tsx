@@ -16,7 +16,7 @@ import { CrisisSent, SavedStep } from "./DoneSteps";
 import { FindStudent } from "./FindStudent";
 import { EMPTY_DRAFT, ObservationForm, type Draft } from "./ObservationForm";
 import { useQueryClient } from "@tanstack/react-query";
-import { invalidateAfterObservation } from "@/lib/query/invalidate";
+import { invalidateAfterCrisisAlert, invalidateAfterObservation } from "@/lib/query/invalidate";
 import { StudentHeader } from "./StudentHeader";
 
 type Step = "find" | "form" | "saved" | "crisis" | "crisisSent";
@@ -85,6 +85,7 @@ export function RecordView() {
     if (crisisIdRef.current?.body !== fingerprint) crisisIdRef.current = { id: crypto.randomUUID(), body: fingerprint };
     try {
       setCrisisResult(await createCrisisAlert({ request_id: crisisIdRef.current.id, student_id: student.id, crisis_code: crisisCode, content }));
+      void invalidateAfterCrisisAlert(client);
       setStep("crisisSent");
     } catch (e) {
       setErr(describeError(e));

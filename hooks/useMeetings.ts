@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
-import { invalidateAfterMeetingFinalized } from "@/lib/query/invalidate";
+import { invalidateAfterConvocation, invalidateAfterMeetingFinalized } from "@/lib/query/invalidate";
 import { queryKeys } from "@/lib/query/keys";
 import type {
   Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingEdit, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
@@ -107,7 +107,7 @@ export function useConvocation(id: string) {
       try {
         const result = await saveMeetingConvocation(id, { version: convocation?.version ?? 0, ...input }, key);
         setNotice(result);
-        await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+        await Promise.all([refetchConvocation(), invalidateAfterConvocation(client)]);
         return true;
       } catch (e) {
         setActionError(describeError(e));
@@ -125,7 +125,7 @@ export function useConvocation(id: string) {
     setActionError(null);
     try {
       setNotice(await cancelMeetingConvocation(id, convocation.version, crypto.randomUUID()));
-      await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+      await Promise.all([refetchConvocation(), invalidateAfterConvocation(client)]);
       return true;
     } catch (e) {
       setActionError(describeError(e));

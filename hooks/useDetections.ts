@@ -52,11 +52,14 @@ export function useDetections() {
   const candidatesQuery = useQuery({
     queryKey: queryKeys.meetingCandidates,
     queryFn: ({ signal }) => readCandidates(null, signal),
+    // 다른 단말에서 기록·신고한 내용이 반영되도록, 이 화면으로 돌아오면 다시 읽는다(입력 화면이 아니라 안전하다).
+    refetchOnWindowFocus: true,
   });
   // 회의 목록을 못 읽어도 후보 화면은 그린다(실패를 0건으로 보이지 않게 meetingsFailed로 따로 알린다).
   const meetingsQuery = useQuery({
     queryKey: queryKeys.meetings({}),
     queryFn: ({ signal }) => getAllMeetings({}, signal),
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const meetingList = useMemo(() => (meetingsQuery.data ? uniqueBy(meetingsQuery.data.meetings, (m) => m.id) : NO_MEETINGS), [meetingsQuery.data]);
@@ -79,6 +82,7 @@ export function useDetections() {
     },
     // 받는 동안에는 이전 통계를 그대로 둔다.
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
   });
 
   const loadError = useMemo(() => (candidatesQuery.isError ? describeError(candidatesQuery.error) : null), [candidatesQuery.isError, candidatesQuery.error]);

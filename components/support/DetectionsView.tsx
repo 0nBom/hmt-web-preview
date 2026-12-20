@@ -93,6 +93,7 @@ export function DetectionsView() {
             <PeriodFilter period={s.period} custom={s.custom} onPeriod={(next) => s.setPeriod(next as PeriodChoice)} onCustom={s.setCustom} />
             <span className="ml-2">학년</span>
             <GradeFilter options={gradeOptions} value={s.grades} onChange={(next) => s.setGrades(next, gradeOptions)} />
+            <Button size="sm" onClick={() => void s.refetch()} title="다른 단말에서 남긴 기록·신고를 반영해요">새로고침</Button>
           </div>
         }
       />
