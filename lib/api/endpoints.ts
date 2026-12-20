@@ -19,6 +19,9 @@ import type {
 const WEB = { client: "WEB" } as const;
 export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", { ...input, ...WEB });
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
+/** 관리자 비밀번호 찾기(로그인 전): 등록한 패스키로 본인을 확인하고 새 비밀번호를 정한다. 성공하면 204이고 기존 세션은 모두 끊긴다. */
+export const getPasswordResetOptions = (login_id: string) => post<AssertionOptions>("/api/auth/password-reset/passkey/options", { login_id });
+export const verifyPasswordReset = (input: AssertionRequest & { new_password: string }) => post<void>("/api/auth/password-reset/passkey/verify", input);
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
 export const verifyPasskey = (input: AssertionRequest) => post<PasskeyVerified>("/api/auth/passkey/verify", input);
@@ -135,6 +138,9 @@ export const getSchoolAdmins = (schoolId: string, query: AccountQuery = {}, sign
 export const issueSchoolAdmin = (schoolId: string, input: AccountContact) =>
   post<IssuedSchoolAdmin>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, input);
 
+/** 관할 학교의 활성 학교 관리자에게 임시 비밀번호를 발급한다(30분 유효, 응답에서만 보인다). 최근 120초 안 본인 확인이 필요하다. */
+export const issueSchoolAdminTemporaryPassword = (schoolId: string, userId: string) =>
+  post<{ user_id: string; temporary_password: string; expires_in: number }>(eduAdmin(schoolId, userId, "temporary-password"), {});
 const eduAdmin = (schoolId: string, userId: string, action: string) =>
   `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
 export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));

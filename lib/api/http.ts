@@ -113,7 +113,7 @@ async function recover(path: string, code: unknown): Promise<"retry" | "declined
 
 /** 이미 로그인 화면이면 다시 보내지 않는다. 그 밖의 화면에서 세션이 없으면(401) 로그인 화면으로 보낸다. */
 function redirectToLogin() {
-  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/login") || window.location.pathname.startsWith("/password-reset")) return;
   const next = `${window.location.pathname}${window.location.search}`;
   // 훅 밖(HTTP 계층)에서 부르므로 router를 쓸 수 없어서, 전체 새로고침으로 로그인 화면에 간다.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
