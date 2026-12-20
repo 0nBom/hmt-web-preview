@@ -218,9 +218,13 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             </div>
           </fieldset>
         </Card>
+          {need && !ended ? (
+            <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
+              saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
+          ) : null}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
           <div className="rounded-2xl border border-dashed border-dash-line bg-surface p-[18px]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Mic aria-hidden className="size-4" />녹음으로 기록 (선택)</h2>
@@ -266,10 +270,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
           ) : null}
         </div>
       </div>
-      {need && !ended ? (
-        <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
-          saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
-      ) : null}
     </>
   );
 }
