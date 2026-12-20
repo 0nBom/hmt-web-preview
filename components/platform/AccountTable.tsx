@@ -6,6 +6,9 @@ import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DashboardAccount } from "@/lib/api/types";
 
 /** 선택한 학교의 학교 관리자 계정. 활성화 코드는 발급·재발급 때 한 번만 보이므로 여기에는 없다. */
+/** 발급 출처 표시. 교육청이 최초로 발급한 관리자와 학교가 위임해 추가한 관리자를 구분한다. */
+const ORIGIN_LABEL: Record<string, string> = { EDUCATION_OFFICE: "교육청 발급", SCHOOL: "학교 위임" };
+
 export function AccountTable({
   accounts,
   loading,
@@ -58,7 +61,7 @@ export function AccountTable({
           <table className="w-full border-collapse whitespace-nowrap text-[13px]">
             <thead>
               <tr className="bg-th text-xs font-semibold text-muted">
-                {["이름", "아이디", "상태", ""].map((h, i) => (
+                {["이름", "아이디", "발급 출처", "상태", ""].map((h, i) => (
                   <th key={i} scope="col" className="px-4 py-2.5 text-left">
                     {h || <span className="sr-only">관리</span>}
                   </th>
@@ -74,6 +77,7 @@ export function AccountTable({
                       {a.name ?? "-"}
                     </th>
                     <td className="px-4 py-3 font-mono text-[13px] text-ink">{a.login_id}</td>
+                    <td className="px-4 py-3 text-ink-2">{ORIGIN_LABEL[a.admin_origin ?? ""] ?? "-"}</td>
                     <td className="px-4 py-3">
                       <Badge tone={state.tone}>{state.label}</Badge>
                     </td>
@@ -94,7 +98,7 @@ export function AccountTable({
                             재개
                           </Button>
                         ) : null}
-                        {a.state === "SUSPENDED" ? (
+                        {a.state === "SUSPENDED" || a.state === "PENDING" ? (
                           <Button size="sm" disabled={busy} onClick={() => onDelete(a.user_id)} className="!border-danger !text-danger">
                             삭제
                           </Button>

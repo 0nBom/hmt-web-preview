@@ -39,7 +39,9 @@ export type Me = {
 export type School = { school_id: string; name: string };
 export type Duty = { code: string; label: string };
 
-export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
+/** 학교 관리자 발급 출처: 교육청이 최초로 발급(EDUCATION_OFFICE), 학교 관리자가 위임해 추가(SCHOOL), 그 밖(일반 교직원 등)은 null */
+export type AdminOrigin = "EDUCATION_OFFICE" | "SCHOOL";
+export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null; admin_origin?: AdminOrigin | null };
 export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
 export type AccountContact = { login_id: string; name: string; email: string; phone: string };
 export type AccountIssueRequest = AccountContact & {

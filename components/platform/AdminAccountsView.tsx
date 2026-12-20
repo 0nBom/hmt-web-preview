@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -13,11 +14,25 @@ import { IssuedResult } from "./IssuedResult";
 
 export function AdminAccountsView() {
   const s = usePlatformAdmins();
+  const { confirm, dialog } = useConfirm();
+  const firstAdmin = s.accounts.find((a) => a.admin_origin === "EDUCATION_OFFICE" && a.state !== "SUSPENDED") ?? null;
+  // 삭제는 되돌릴 수 없어서 먼저 확인한다. 활성화 대기 계정은 코드가 폐기되고 같은 아이디로 새로 발급할 수 있다.
+  const askDelete = async (userId: string) => {
+    const a = s.accounts.find((x) => x.user_id === userId);
+    const ok = await confirm({
+      title: `${a?.name ?? a?.login_id ?? "이 계정"}을 삭제할까요?`,
+      message: a?.state === "PENDING" ? "활성화 대기 중인 계정이에요. 삭제하면 발급한 활성화 코드를 쓸 수 없어요." : "정지된 계정을 삭제해요. 삭제한 계정은 되돌릴 수 없어요.",
+      confirmLabel: "삭제",
+      tone: "danger",
+    });
+    return ok ? s.remove(userId) : ("error" as const);
+  };
   const loading = s.schoolsQuery.isPending;
   const pending = s.accounts.filter((a) => a.state === "PENDING").length;
 
   return (
     <>
+      {dialog}
       <Notice tone="dark">
         교육청 담당은 학생 명단, 기록 원문, 사진을 볼 수 없어요. 여기서는 관할 학교의 학교 관리자 계정만 발급·관리해요.
       </Notice>
@@ -51,6 +66,11 @@ export function AdminAccountsView() {
               onSelect={s.selectSchool}
               onIssue={s.issue}
             />
+            {firstAdmin ? (
+              <Notice tone="info" title="최초 관리자가 이미 발급돼 있어요">
+                이 학교는 교육청이 발급한 관리자({firstAdmin.name ?? firstAdmin.login_id})가 있어요{firstAdmin.state === "PENDING" ? ". 아직 활성화 전이라면 새로 발급하지 말고 오른쪽 표에서 코드를 재발급하세요" : ". 같은 학교에 다시 최초 발급을 하면 서버가 거절해요"}. 이후 관리자는 학교 관리자가 위임해 추가해요.
+              </Notice>
+            ) : null}
             {s.issued ? (
               <IssuedResult
                 issued={s.issued}
@@ -76,7 +96,7 @@ export function AdminAccountsView() {
               schoolSelected={s.schoolId !== null}
               onSuspend={s.suspend}
               onResume={s.resume}
-              onDelete={s.remove}
+              onDelete={askDelete}
               onReissue={(a) => s.reissueCode(a.user_id, a.login_id, a.name ?? "")}
               filter={s.filter}
               truncated={s.truncated}
