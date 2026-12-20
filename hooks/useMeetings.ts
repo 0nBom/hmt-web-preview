@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   attachMeetingPhoto, cancelMeetingConvocation, endMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
-  getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
+  getMeetingExports, getAllMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
@@ -46,7 +46,7 @@ export function useMeetingList(supportRequired: boolean | null = null) {
   const filter = supportRequired === null ? {} : { support_required: supportRequired };
   const query = useQuery({
     queryKey: queryKeys.meetings(filter),
-    queryFn: ({ signal }) => getMeetings(filter, signal),
+    queryFn: ({ signal }) => getAllMeetings(filter, signal),
     select: (r) => uniqueBy(r.meetings, (m) => m.id),
   });
   const meetings = query.data ?? NO_MEETINGS;

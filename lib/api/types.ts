@@ -99,6 +99,13 @@ export type MeetingSummary = {
   /** 회의 당시 학생 이름·학년·반·번호. 예전 자료는 연결된 학적에서 채우고, 그것도 못 읽으면 null */
   student: ObservationStudent | null;
 };
+/** GET /api/meetings 응답 한 쪽. next_offset이 null이면 마지막 쪽이다. */
+export type MeetingListPage = {
+  meetings: MeetingSummary[];
+  next_offset?: number | null;
+  /** 학교 전체의 확정 회의 지원 단계별 건수(목록 쪽수와 무관) */
+  finalized_support_counts?: Partial<Record<SupportLevel, number>>;
+};
 /** 교내 학생맞춤통합지원 신청서의 입력 칸(서버 ApplicationFields). 칸을 비워 두면 빈 문자열·빈 배열이다. */
 export type ApplicationFields = {
   applicant_name: string; position: string; relationship: string;

@@ -4,7 +4,7 @@ import type { MeetingApplicationForm,
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
-  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
+  MeetingFinalize, MeetingListPage, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   LocalRosterPreview, LocalRosterSaved, RolePolicy, RolePolicyInput, SchoolRole, StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
@@ -180,9 +180,24 @@ export const getMeetings = (
     grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null;
     /** 확정 회의만 조회. true는 지원 필요, false는 관찰 유지·지원 없음, 생략하면 초안도 포함 */
     support_required?: boolean | null;
+    limit?: number; offset?: number;
   } = {},
   signal?: AbortSignal,
-) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
+) => get<MeetingListPage>("/api/meetings", query, signal);
+/** 서버는 한 번에 최대 100건만 주므로 next_offset이 없을 때까지 이어서 읽는다. 집계(finalized_support_counts)는 첫 응답 값을 쓴다. */
+export async function getAllMeetings(query: Parameters<typeof getMeetings>[0] = {}, signal?: AbortSignal): Promise<MeetingListPage> {
+  let offset: number | null = 0;
+  const meetings: MeetingSummary[] = [];
+  let counts: MeetingListPage["finalized_support_counts"];
+  // 오프셋이 어긋나 무한히 돌지 않도록 상한(2만 건)을 둔다.
+  for (let page = 0; offset !== null && page < 200; page += 1) {
+    const r: MeetingListPage = await getMeetings({ ...query, limit: 100, offset }, signal);
+    meetings.push(...r.meetings);
+    counts ??= r.finalized_support_counts;
+    offset = r.next_offset != null && r.next_offset > offset ? r.next_offset : null;
+  }
+  return { meetings, next_offset: null, finalized_support_counts: counts };
+}
 export const getMeeting = (id: string, signal?: AbortSignal) =>
   get<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, undefined, signal);
 export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meetings", input, { idempotent: true });
