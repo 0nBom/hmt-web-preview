@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { addSchool, getEducationOverview, getManagedSchools, getPasskeyOptions, searchNeisSchools, verifyPasskey } from "@/lib/api/endpoints";
+import { addSchool, excludeManagedSchool, getEducationOverview, getManagedSchools, getPasskeyOptions, searchNeisSchools, verifyPasskey } from "@/lib/api/endpoints";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/http";
 import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
@@ -36,6 +36,10 @@ export function useSchoolRegistry() {
   const [pending, setPending] = useState<string | null>(null);
   const [reauthBusy, setReauthBusy] = useState(false);
   const searchSeq = useRef(0);
+  /** 관할 제외 중인 학교와, 본인 확인(패스키)이 필요해 멈춘 학교 */
+  const [excluding, setExcluding] = useState<string | null>(null);
+  const [pendingExclude, setPendingExclude] = useState<{ id: string; name: string } | null>(null);
+  const [excludedName, setExcludedName] = useState<string | null>(null);
 
   const search = useCallback(async (name: string) => {
     const q = name.trim();
@@ -85,6 +89,52 @@ export function useSchoolRegistry() {
     [adding, client],
   );
 
+  /** 관할에서 제외한다. 같은 교육청 담당 모두의 목록에서 빠진다(학교 계정·기록은 그대로). */
+  const exclude = useCallback(async (schoolId: string, name: string) => {
+    if (excluding) return;
+    setExcluding(schoolId);
+    setError(null);
+    setExcludedName(null);
+    try {
+      await excludeManagedSchool(schoolId);
+      setPendingExclude(null);
+      setExcludedName(name);
+      // 검색 결과의 '등록됨' 표시와 관리자 계정 화면의 학교 목록도 낡은 값이 된다.
+      setResults((list) => list?.map((r) => (r.name === name ? { ...r, registered: false } : r)) ?? null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.managedSchools }),
+        client.invalidateQueries({ queryKey: queryKeys.educationOverview }),
+      ]);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "FRESH_MFA_REQUIRED") setPendingExclude({ id: schoolId, name });
+      setError(describeError(e));
+      // 이미 제외됐거나(404) 다른 담당자가 먼저 바꿨을 수 있어서 목록을 다시 읽는다.
+      if (e instanceof ApiError && e.status === 404) void client.invalidateQueries({ queryKey: queryKeys.managedSchools });
+    } finally {
+      setExcluding(null);
+    }
+  }, [excluding, client]);
+
+  /** 패스키로 다시 확인(로그인과 같은 절차)한 뒤 멈췄던 관할 제외를 이어서 한다. */
+  const confirmExcludeReauth = useCallback(async () => {
+    if (!pendingExclude || reauthBusy || excluding) return;
+    if (!passkeySupported()) {
+      setError({ title: "이 브라우저에서는 패스키를 쓸 수 없어요", message: "주소가 http://localhost:3000인지 확인해 주세요." });
+      return;
+    }
+    setReauthBusy(true);
+    setError(null);
+    try {
+      await verifyPasskey(await authenticate(await getPasskeyOptions()));
+    } catch (e) {
+      setError(describeWebAuthnError(e) ?? describeError(e));
+      setReauthBusy(false);
+      return;
+    }
+    setReauthBusy(false);
+    await exclude(pendingExclude.id, pendingExclude.name);
+  }, [pendingExclude, reauthBusy, excluding, exclude]);
+
   /** 패스키로 다시 확인(로그인과 같은 절차)한 뒤 멈췄던 학교 추가를 이어서 한다. */
   const confirmReauth = useCallback(async () => {
     if (!pending || reauthBusy || adding) return;
@@ -117,5 +167,6 @@ export function useSchoolRegistry() {
     results, searchedName, searching, adding, error, added,
     needsReauth: pending !== null, reauthBusy,
     search, add, confirmReauth,
+    exclude, excluding, excludedName, needsExcludeReauth: pendingExclude !== null, confirmExcludeReauth,
   };
 }

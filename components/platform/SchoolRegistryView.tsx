@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -18,10 +19,21 @@ const LEVEL: Record<string, string> = { ELEMENTARY: "초등학교", MIDDLE: "중
 
 export function SchoolRegistryView() {
   const s = useSchoolRegistry();
+  const { confirm, dialog } = useConfirm();
+  const askExclude = async (id: string, schoolName: string) => {
+    const ok = await confirm({
+      title: `${schoolName}을(를) 관할에서 제외할까요?`,
+      message: "같은 교육청 담당자 모두의 관할 학교 목록에서 이 학교가 빠져요. 학교 계정과 학생 기록은 지워지지 않고 그대로 남아요. 다시 관할에 넣으려면 학교 추가에서 찾아 추가해야 해요.",
+      confirmLabel: "관할에서 제외",
+      tone: "danger",
+    });
+    if (ok) await s.exclude(id, schoolName);
+  };
   const [name, setName] = useState("");
   const ready = !s.isPending && !s.loadError;
   return (
     <>
+      {dialog}
       <PageHeader title="학교 추가" description="담당 시도교육청의 학교를 NEIS에서 찾아 추가해요. 추가한 학교는 학교 관리자 계정 화면에서 바로 관리자를 발급할 수 있어요." />
       {s.isPending ? <LoadingBlock label="불러오는 중이에요" variant="list" /> : null}
       {s.loadError ? (
@@ -52,7 +64,12 @@ export function SchoolRegistryView() {
             </form>
           </Card>
 
-          {s.needsReauth ? (
+          {s.needsExcludeReauth ? (
+            <Notice tone="warn" title="패스키로 다시 확인해 주세요">
+              <span className="block">관할 제외는 중요한 작업이라 최근 2분 안에 본인 확인이 필요해요. 확인하면 멈춘 작업을 이어서 해요.</span>
+              <Button size="sm" className="mt-2" disabled={s.reauthBusy || s.excluding !== null} onClick={() => void s.confirmExcludeReauth()}>패스키로 확인하고 이어서 하기</Button>
+            </Notice>
+          ) : s.needsReauth ? (
             <Notice tone="warn" title="패스키로 다시 확인해 주세요">
               <span className="block">학교 추가는 중요한 작업이라 최근 2분 안에 본인 확인이 필요해요. 확인하면 멈춘 추가를 이어서 해요.</span>
               <Button size="sm" className="mt-2" disabled={s.reauthBusy || s.adding !== null} onClick={() => void s.confirmReauth()}>패스키로 확인하고 이어서 하기</Button>
@@ -61,6 +78,7 @@ export function SchoolRegistryView() {
             <ToastOnChange tone="error" value={s.error} />
           ) : null}
 
+          {s.excludedName ? <Notice tone="success" title={`${s.excludedName}을(를) 관할에서 제외했어요`}>같은 교육청 담당자 모두의 목록에서 빠졌어요. 학교 계정과 기록은 그대로 남아 있어요.</Notice> : null}
           {s.added ? (
             <Notice tone="success" title={`${s.added.name}을(를) 추가했어요`}>
               이제 이 학교의 학교 관리자 계정을 발급할 수 있어요. <Link href="/platform/admin-accounts" className="font-semibold underline">학교 관리자 계정으로 이동</Link>
@@ -86,7 +104,7 @@ export function SchoolRegistryView() {
               <p className="px-4 pb-5 text-sm text-muted">아직 등록된 학교가 없어요. 위에서 학교를 찾아 추가해 주세요.</p>
             ) : (
               <ul className="divide-y divide-line-soft">
-                {s.schools.map((sc) => <li key={sc.school_id} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink"><SchoolEmblem schoolId={sc.school_id} size={28} />{sc.name}</li>)}
+                {s.schools.map((sc) => <li key={sc.school_id} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink"><SchoolEmblem schoolId={sc.school_id} size={28} /><span className="min-w-0 flex-1 truncate">{sc.name}</span><Button size="sm" disabled={s.excluding !== null || s.needsExcludeReauth} onClick={() => void askExclude(sc.school_id, sc.name)} className="!border-danger !text-danger">{s.excluding === sc.school_id ? "제외 중…" : "관할에서 제외"}</Button></li>)}
               </ul>
             )}
           </Card>

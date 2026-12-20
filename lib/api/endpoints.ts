@@ -145,6 +145,8 @@ const eduAdmin = (schoolId: string, userId: string, action: string) =>
   `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
 export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));
 /** 관할 학교의 학교 관리자 계정 삭제. 최근 120초 안 MFA가 필요하고, 쓴 기록은 남고 계정은 되살릴 수 없다. */
+/** 관할 학교에서 제외한다. 같은 교육청 관리자 모두의 목록에서 빠지고, 학교 계정·기록은 그대로 남는다. 최근 120초 안 본인 확인이 필요하다(204). */
+export const excludeManagedSchool = (schoolId: string) => del<void>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}`);
 export const deleteSchoolAdmin = (schoolId: string, userId: string) => del<unknown>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}`);
 export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "resume"));
 export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
