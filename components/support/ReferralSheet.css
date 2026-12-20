@@ -3,9 +3,9 @@
   --rule: var(--color-line);
   --heading: var(--color-th);
   margin: 0 auto;
-  max-width: 64rem;
+  max-width: 96rem;
   min-width: 0;
-  padding: clamp(.75rem, 3vw, 2rem);
+  padding: clamp(.75rem, 2vw, 1.5rem);
   background: var(--color-surface);
   color: var(--color-ink);
   border: 1px solid var(--rule);
@@ -18,15 +18,15 @@
 .rf-title { margin-bottom: .8rem; padding: .5em 1em; background: var(--color-dark); color: #fff; text-align: center; font-size: clamp(1.1rem, 3vw, 1.55rem); font-weight: 750; }
 .rf-title small { margin-inline-start: .4em; font-size: .5em; font-weight: 400; color: #fff; }
 .rf-scroll { overflow-x: auto; }
-.rf-table { width: 100%; min-width: 40rem; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
-.rf-table th, .rf-table td { min-width: 0; padding: .45em .6em; border: 1px solid var(--rule); vertical-align: middle; text-align: left; white-space: pre-wrap; }
+.rf-table { width: 100%; min-width: 30rem; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
+.rf-table th, .rf-table td { min-width: 0; padding: .4em .45em; border: 1px solid var(--rule); vertical-align: middle; text-align: left; white-space: pre-wrap; }
 .rf-gap { margin-top: .6em; }
 .rf-label { background: var(--heading); text-align: center !important; font-weight: 600; }
-.rf-c1 { width: 8.4em; }
-.rf-c2 { width: 7.4em; }
-.rf-c3 { width: 4.6em; }
-.rf-c4 { width: 5.6em; }
-.rf-c5 { width: 4em; }
+.rf-c1 { width: 6.6em; }
+.rf-c2 { width: 6em; }
+.rf-c3 { width: 4.4em; }
+.rf-c4 { width: 5.2em; }
+.rf-c5 { width: 3.6em; }
 .rf-footer { margin-top: .6em; padding: 1.2em .8em; border: 2px solid var(--rule); text-align: center; }
 .rf-footer p + p { margin: .6em 0; }
 .rf-footer strong { font-size: 1.15em; }

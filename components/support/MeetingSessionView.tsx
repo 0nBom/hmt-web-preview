@@ -122,6 +122,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   return (
     <>
       {dialog}
+      <span className="wide-page hidden" aria-hidden />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-9 text-ink">{meeting.title}</h1>
@@ -146,7 +147,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       ) : null}
       {ended ? <Notice title="지원 결정을 확정하지 않고 종료한 회의예요">종료 전에 저장한 기록만 볼 수 있어요.</Notice> : done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="flex min-w-0 flex-col gap-5">
         {meeting.application_form && application ? (
           <ApplicationFormCard

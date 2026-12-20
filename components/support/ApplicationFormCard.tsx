@@ -78,9 +78,9 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
           <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교내 협의체)</small></h3>
           <div className={s.scroll}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-              <table className={s.table} style={{ minWidth: "56rem" }}>
+              <table className={s.table}>
                 <caption className="sr-only">대상 학생 정보와 기본사항·어려움</caption>
-                <colgroup><col className={s.c1} /><col className={s.c2} /><col /><col className={s.c3} /><col style={{ width: "6.5em" }} /><col className={s.c4} /><col style={{ width: "10em" }} /><col className={s.c5} /><col style={{ width: "8em" }} /></colgroup>
+                <colgroup><col className={s.c1} /><col className={s.c2} /><col /><col className={s.c3} /><col style={{ width: "5.8em" }} /><col className={s.c4} /><col style={{ width: "8.5em" }} /><col className={s.c5} /><col style={{ width: "6.5em" }} /></colgroup>
                 <tbody>
                   <tr>{h("성명(대상 학생)")}<td colSpan={2}>{form.student_name}</td>{h("학년/반")}<td className="whitespace-nowrap">{form.grade}학년 {form.class_no}반</td>{h("생년월일")}<td>{text("birth_date", "생년월일")}</td>{h("성별")}
                     <td><select aria-label="성별" name="gender" value={value.gender} disabled={readOnly} className={s.input} onChange={(e) => update("gender", e.target.value as ApplicationFields["gender"])}>
