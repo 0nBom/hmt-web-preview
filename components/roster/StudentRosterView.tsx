@@ -22,7 +22,7 @@ const ISSUE_TEXT: Record<LocalRosterIssue["code"], string> = {
 const slotText = ([g, c, n]: LocalRosterIssue["slot"]) => `${g}학년 ${c}반 ${n}번`;
 
 /** 학교 관리자가 학생 명렬표(XLSX·PDF, 사진 포함)를 올려 미리보기로 확인하고 학교의 학생으로 확정하는 화면. */
-export function StudentRosterView({ embedded = false }: { embedded?: boolean } = {}) {
+export function StudentRosterView() {
   const s = useStudentRoster();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -43,8 +43,8 @@ export function StudentRosterView({ embedded = false }: { embedded?: boolean } =
 
   return (
     <>
-      <PageHeader section={embedded} id={embedded ? "roster" : undefined}
-        title={embedded ? "학생 명단 올리기" : "학생 명단"}
+      <PageHeader
+        title="학생 명단"
         description="학교의 명렬표 파일을 올려 학생과 사진을 한 번에 등록해요. 등록한 학생이 담임교사의 담당 학생과 사례회의 대상이 돼요."
       />
       <Notice title="개발 서버 시연용 기능이에요">

@@ -110,7 +110,7 @@ export function StudentsView() {
               <p className="text-sm font-semibold text-ink">담당 학생이 없어요</p>
               <p className="mt-1 text-[13px] text-muted">
                 이 세션의 범위에 배정된 학생이 없어요. 학교 관리자가{" "}
-                <Link href="#roster" className="font-semibold text-brand underline">
+                <Link href="/school/student-roster" className="font-semibold text-brand underline">
                   학생 명단
                 </Link>
                 을 등록했는지 확인해 주세요.

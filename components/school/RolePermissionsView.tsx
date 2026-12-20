@@ -21,12 +21,12 @@ const HELP: Record<(typeof ORDER)[number], string> = {
 };
 
 /** 학교 관리자가 직무 구분(일반·담임·학맞통 담당자·학교 관리자)별 권한을 정하는 화면. */
-export function RolePermissionsView({ embedded = false }: { embedded?: boolean } = {}) {
+export function RolePermissionsView() {
   const s = useRolePolicies();
   const sorted = [...s.policies].sort((a, b) => ORDER.indexOf(a.school_role) - ORDER.indexOf(b.school_role));
   return (
     <>
-      <PageHeader section={embedded} id={embedded ? "permissions" : undefined} title="직무별 권한" description="직무 구분마다 학생 기록 열람 범위, 관찰 기록 작성, 사례회의 소집, 위기 알림을 정해요. 바꾸면 그 직무의 모든 교직원에게 적용돼요." />
+      <PageHeader title="직무별 권한" description="직무 구분마다 학생 기록 열람 범위, 관찰 기록 작성, 사례회의 소집, 위기 알림을 정해요. 바꾸면 그 직무의 모든 교직원에게 적용돼요." />
       {s.query.isPending ? <LoadingBlock label="권한을 불러오는 중이에요" variant="form" /> : null}
       {s.query.isError ? (
         <div className="space-y-3">

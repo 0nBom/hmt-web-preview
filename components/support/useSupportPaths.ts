@@ -10,7 +10,7 @@ export function useSupportPaths() {
   const base = usePathname().startsWith("/school") ? "/school" : "/support";
   return {
     detections: base === "/school" ? "/school/stats" : "/support/detections",
-    meetings: base === "/school" ? "/school/stats#meetings" : "/support/meetings",
+    meetings: `${base}/meetings`,
     meeting: (id: string) => `${base}/meetings/${encodeURIComponent(id)}`,
     session: (id: string) => `${base}/meetings/${encodeURIComponent(id)}/session`,
   };

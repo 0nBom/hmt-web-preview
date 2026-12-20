@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { PanelLeftClose, ChartColumn, Inbox, PenLine, KeyRound, Smartphone, School, SlidersHorizontal, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { PanelLeftClose, ShieldCheck, ChartColumn, History, Inbox, PenLine, GraduationCap, KeyRound, Smartphone, MessageSquare, Palette, School, SlidersHorizontal, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 import { loadAccess, resetAccess, type Access } from "@/lib/api/access";
 import { useMe } from "@/hooks/useMe";
 import { SCHOOL_ROLE_LABEL } from "@/lib/api/labels";
@@ -13,7 +13,7 @@ import { loadMySchool, type MySchool } from "@/lib/api/mySchool";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/ui/sidebarWidth";
 import { LogoutButton } from "./LogoutButton";
 
-type Item = { label: string; icon: LucideIcon; href: string; /** 이 경로 아래에서도 메뉴를 선택된 것으로 표시 */ also?: string[]; show?: (a: Access) => boolean; verifiedOnly?: boolean };
+type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) => boolean; verifiedOnly?: boolean };
 type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; visible: (a: Access) => boolean; items: Item[] };
 
 const canWrite = (a: Access) => a.canWriteObservations;
@@ -26,11 +26,16 @@ const GROUPS: Group[] = [
     title: "학교 관리자",
     visible: (a) => a.schoolAdmin,
     items: [
-      { label: "관찰 기록", icon: PenLine, href: "/record", show: canWrite },
-      { label: "학생", icon: Users, href: "/students", show: canSeeStudents },
-      { label: "통계·회의", icon: ChartColumn, href: "/school/stats", also: ["/school/meetings"] },
-      { label: "학교 설정", icon: SlidersHorizontal, href: "/school/settings" },
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "내 기록 히스토리", icon: History, href: "/record/history", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
+      { label: "관찰 통계", icon: ChartColumn, href: "/school/stats" },
+      { label: "사례회의", icon: MessageSquare, href: "/school/meetings" },
+      { label: "회의 설정", icon: SlidersHorizontal, href: "/school/meeting-settings" },
+      { label: "학년별 색상 설정", icon: Palette, href: "/school/grade-settings" },
+      { label: "학생 명단 올리기", icon: GraduationCap, href: "/school/student-roster" },
       { label: "교직원 계정", icon: UserCog, href: "/school/staff" },
+      { label: "직무별 권한", icon: ShieldCheck, href: "/school/role-permissions" },
       // 학교 관리자도 QR을 발급할 수 있다(등록은 선택 사항). 교육청 관리자에게는 보이지 않는다.
       { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
@@ -40,8 +45,9 @@ const GROUPS: Group[] = [
     title: "교직원",
     visible: (a) => a.role !== null && !a.schoolAdmin,
     items: [
-      { label: "관찰 기록", icon: PenLine, href: "/record", show: canWrite },
-      { label: "학생", icon: Users, href: "/students", show: canSeeStudents },
+      { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
+      { label: "내 기록 히스토리", icon: History, href: "/record/history", show: canWrite },
+      { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
       { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
   },
@@ -169,8 +175,8 @@ export function Sidebar({ open = false, collapsed = false, width = SIDEBAR_DEFAU
         {groups.map((group) => (
           <div key={group.key} className="flex flex-col gap-1">
             {showTitles ? <p className="px-3 pb-0.5 text-[11px] font-bold text-muted">{group.title}</p> : null}
-            {group.items.map(({ label, icon: Icon, href, also = [] }) => {
-              const isActive = [href, ...also].some((h) => pathname === h || pathname.startsWith(`${h}/`));
+            {group.items.map(({ label, icon: Icon, href }) => {
+              const isActive = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}

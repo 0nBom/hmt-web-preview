@@ -1,6 +1,12 @@
-import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout/AppShell";
+import { RolePermissionsView } from "@/components/school/RolePermissionsView";
 
-/** 화면을 합쳐 옮겼어요. 옛 주소로 들어오면 새 위치로 보낸다. */
-export default function Moved() {
-  redirect("/school/settings#permissions");
+export const metadata = { title: "직무별 권한 · 학생맞춤통합지원" };
+
+export default function RolePermissionsPage() {
+  return (
+    <AppShell>
+      <RolePermissionsView />
+    </AppShell>
+  );
 }

@@ -16,11 +16,11 @@ const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const validDate = (m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= DAYS[m - 1] && !(m === 2 && d === 29);
 const num = (v: string) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
 
-export function MeetingSettingsView({ embedded = false }: { embedded?: boolean } = {}) {
+export function MeetingSettingsView() {
   const s = useMeetingSettings();
   return (
     <>
-      <PageHeader section={embedded} id={embedded ? "meeting-settings" : undefined}
+      <PageHeader
         title="회의 설정"
         description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자만 할 수 있어요."
       />

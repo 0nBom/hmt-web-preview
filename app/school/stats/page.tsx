@@ -1,12 +1,12 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { StatsAndMeetingsView } from "@/components/support/StatsAndMeetingsView";
+import { DetectionsView } from "@/components/support/DetectionsView";
 
-export const metadata = { title: "통계·사례회의 · 학생맞춤통합지원" };
+export const metadata = { title: "관찰 통계 · 학생맞춤통합지원" };
 
 export default function StatsPage() {
   return (
     <AppShell>
-      <StatsAndMeetingsView />
+      <DetectionsView />
     </AppShell>
   );
 }

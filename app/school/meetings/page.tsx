@@ -1,6 +1,12 @@
-import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout/AppShell";
+import { MeetingsView } from "@/components/support/MeetingsView";
 
-/** 화면을 합쳐 옮겼어요. 옛 주소로 들어오면 새 위치로 보낸다. */
-export default function Moved() {
-  redirect("/school/stats#meetings");
+export const metadata = { title: "사례회의 · 학생맞춤통합지원" };
+
+export default function MeetingsPage() {
+  return (
+    <AppShell>
+      <MeetingsView />
+    </AppShell>
+  );
 }
