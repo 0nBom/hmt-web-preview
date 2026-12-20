@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { Toggle } from "@/components/ui/Toggle";
+import { useAccess } from "@/hooks/useAccess";
 import { useMeeting } from "@/hooks/useMeetings";
 import type { Meeting } from "@/lib/api/types";
 import { SUPPORT_LEVEL_LABEL, longDate } from "@/lib/support/derive";
@@ -51,6 +52,8 @@ export function MeetingDetailView({ id }: { id: string }) {
 
 function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof useMeeting>; meeting: Meeting; photoNote: boolean; setPhotoNote: (v: boolean) => void }) {
   const paths = useSupportPaths();
+  // 권한을 확인하기 전에는 기존대로 보이고, 소집 권한이 없다고 확인되면 소집 동작을 숨긴다.
+  const canConvene = useAccess()?.canConvene ?? true;
   const ended = meeting.state === "ENDED";
   const done = meeting.state !== "DRAFT";
   const [includeMemo, setIncludeMemo] = useState(false);
@@ -123,6 +126,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
             startLabel={ended ? "기록 보기" : done ? "결정 기록 보기" : "회의 시작"}
             saveBeforeStart={!done}
             finished={done}
+            canConvene={canConvene}
             middle={
               <Card className="p-[18px]">
                 <h2 className="text-base font-semibold text-ink">자료에 넣을 내용</h2>

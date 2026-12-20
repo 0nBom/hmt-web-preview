@@ -17,6 +17,7 @@ type Item = { label: string; icon: LucideIcon; href: string; show?: (a: Access) 
 type Group = { key: "staff" | "schoolAdmin" | "educationAdmin"; title: string; visible: (a: Access) => boolean; items: Item[] };
 
 const canWrite = (a: Access) => a.canWriteObservations;
+const canConvene = (a: Access) => a.canConvene;
 const canSeeStudents = (a: Access) => a.recordScope !== "NONE";
 
 /** 권한별 메뉴 묶음. 계정이 가진 권한의 묶음만 보이고, 확인하지 못했거나 어느 권한도 없으면 기기 등록 전에만 모두 보인다. */
@@ -48,6 +49,8 @@ const GROUPS: Group[] = [
       { label: "관찰 기록하기", icon: PenLine, href: "/record", show: canWrite },
       { label: "내 기록 히스토리", icon: History, href: "/record/history", show: canWrite },
       { label: "학생 명단", icon: Users, href: "/students", show: canSeeStudents },
+      // 학교 관리자가 소집 권한을 준 직무에만 보인다. 학교 설정·후보 학생 메뉴는 열리지 않는다.
+      { label: "사례회의", icon: MessageSquare, href: "/school/meetings", show: canConvene },
       { label: "앱 연결", icon: Smartphone, href: "/app-connect" },
     ],
   },

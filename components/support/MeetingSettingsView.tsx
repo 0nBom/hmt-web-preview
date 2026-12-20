@@ -22,7 +22,7 @@ export function MeetingSettingsView() {
     <>
       <PageHeader
         title="회의 설정"
-        description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자만 할 수 있어요."
+        description="사례회의의 학년도 기준과 PDF 워터마크를 정해요. 회의 소집은 학교 관리자와, 직무별 권한에서 소집을 허용한 직무가 할 수 있어요."
       />
       {s.query.isPending ? <LoadingBlock label="설정을 불러오는 중이에요" variant="form" /> : null}
       {s.loadError ? (

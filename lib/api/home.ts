@@ -20,6 +20,8 @@ export function canVisit(path: string, a: Access): boolean {
   const area = path.split(/[?#]/)[0];
   if (area.startsWith("/platform")) return a.educationAdmin;
   if (isEducationOnly(a)) return false;
+  // 소집 권한을 위임받은 교직원은 기존 회의(목록·상세·진행)만 열 수 있다.
+  if (area.startsWith("/school/meetings")) return a.schoolAdmin || a.canConvene;
   if (area.startsWith("/school/")) return a.schoolAdmin;
   return true;
 }

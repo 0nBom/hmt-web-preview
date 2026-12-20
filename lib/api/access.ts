@@ -18,6 +18,8 @@ export type Access = {
   role: SchoolRole | null;
   recordScope: StudentRecordScope;
   canWriteObservations: boolean;
+  /** 사례회의 소집·일정 변경·취소·시작 권한(직무별 권한에서 학교 관리자가 정한다) */
+  canConvene: boolean;
   /** 학교 관리자: 소집·회의 자료 작성·학교 설정 */
   schoolAdmin: boolean;
   educationAdmin: boolean;
@@ -58,6 +60,7 @@ async function fetchAccess(): Promise<Access> {
     role: staff.value?.school_role ?? null,
     recordScope: staff.value?.student_record_scope ?? "NONE",
     canWriteObservations: staff.value?.can_write_observations ?? false,
+    canConvene: staff.value?.can_convene_meetings ?? false,
     schoolAdmin: staff.value?.school_role === "SCHOOL_ADMIN",
     educationAdmin: education.state === "ok",
     unknown: all.includes("unknown"),
@@ -73,7 +76,7 @@ async function fetchAccess(): Promise<Access> {
  */
 export async function loadAccess(): Promise<Access> {
   const client = getQueryClient();
-  const result = await client.fetchQuery({ queryKey: queryKeys.access, queryFn: fetchAccess, staleTime: Infinity });
+  const result = await client.fetchQuery({ queryKey: queryKeys.access, queryFn: fetchAccess, staleTime: 2 * 60_000 });
   // 일시적인 실패와 로그인 전 결과는 기억하지 않아서 다음에 물을 때 다시 확인한다.
   if (result.unknown || result.unauthenticated) client.removeQueries({ queryKey: queryKeys.access });
   return result;
