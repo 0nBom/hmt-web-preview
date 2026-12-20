@@ -75,7 +75,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
 
       {open ? (
         <article className={`${s.sheet} mt-4`} aria-label="학생맞춤통합지원 신청서">
-          <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교(직)원→교내 협의체)</small></h3>
+          <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교내 협의체)</small></h3>
           <div className={s.scroll}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <table className={s.table}>
