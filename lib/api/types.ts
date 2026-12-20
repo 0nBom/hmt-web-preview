@@ -428,8 +428,14 @@ export type CrisisCreated = { id: string; state: "CREATED"; recipient_count?: nu
 
 /** 학교의 사례회의 후보 감지 기준(GET/PUT /api/school-admin/meeting-candidates/criteria) */
 export type MeetingCandidateCriteria = {
-  match_by: "DOMAIN" | "ITEM";
-  min_authors: number;
+  /** DOMAIN: 같은 영역끼리 합산, ALL: 여러 영역을 고른 관찰도 한 번만 센다 */
+  match_by: "DOMAIN" | "ALL";
+  /** 강도별로 알림이 되려면 필요한 기록 횟수(약 ≥ 중 ≥ 강 ≥ 1, 같아도 된다) */
+  low_count: number;
+  medium_count: number;
+  high_count: number;
+  /** 끄면 같은 교직원의 가장 강한 한 건만 인정한다 */
+  allow_repeat: boolean;
   window_days: number;
   crisis_immediate: boolean;
 };
