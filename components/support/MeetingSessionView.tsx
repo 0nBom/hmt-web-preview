@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Mic } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -225,6 +224,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+          {/* 녹음으로 기록(최후순위 개발)은 아직 쓰지 않아 숨긴다. 다시 켜려면 이 주석을 푼다.
           <div className="rounded-2xl border border-dashed border-dash-line bg-surface p-[18px]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Mic aria-hidden className="size-4" />녹음으로 기록 (선택)</h2>
@@ -233,15 +233,14 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             <p className="mt-3 text-[13px] leading-[21px] text-ink-2">
               필요할 때만 켜요. 참석자 구두 동의를 확인한 뒤 노트북에서 음성을 글로 바꾸고, 회의가 끝나면 AI가 결정 칸을 초안으로 채워요. 관리자가 확인해야 저장돼요. 음성과 녹취록은 요약 직후 삭제돼요.
             </p>
-            {/*
-              녹음 받아쓰기는 당분간 쓰지 않아서 버튼을 비활성으로 둔다.
+            (녹음 받아쓰기는 당분간 쓰지 않아서 버튼을 비활성으로 둔다.
               다시 켜려면 아래 버튼 대신 <VoiceNote disabled={done || s.busy} onText={(t) => edited(() => setNotes((n) => (n ? `${n}\n${t}` : t)))()} />를 두고
-              파일 위쪽에서 `import { VoiceNote } from "./VoiceNote";`를 불러온다(components/support/VoiceNote.tsx).
-            */}
+              파일 위쪽에서 `import { VoiceNote } from "./VoiceNote";`를 불러온다(components/support/VoiceNote.tsx).)
             <button type="button" disabled className="mt-3 h-10 w-full rounded-[10px] border border-line bg-canvas text-[13px] font-semibold text-placeholder">
               동의 확인 후 녹음 시작
             </button>
           </div>
+          */}
 
           <Card className="p-[18px]">
             <h2 className="text-[15px] font-semibold text-ink">회의자료 핵심</h2>
