@@ -71,9 +71,11 @@ export function DetectionsView() {
   );
   const levels = useMemo(() => {
     const result = { NONE: 0, UNIVERSAL: 0, MONITOR: 0, TARGETED: 0, INTENSIVE: 0 } as Record<SupportLevel, number>;
-    for (const m of s.meetings) if (m.state === "FINALIZED" && m.support_level) result[m.support_level] += 1;
+    // 서버 집계(학교 전체 확정 회의)가 있으면 그대로 쓰고, 없으면 읽은 목록에서 센다.
+    if (s.finalizedCounts) for (const k of Object.keys(result) as SupportLevel[]) result[k] = s.finalizedCounts[k] ?? 0;
+    else for (const m of s.meetings) if (m.state === "FINALIZED" && m.support_level) result[m.support_level] += 1;
     return result;
-  }, [s.meetings]);
+  }, [s.meetings, s.finalizedCounts]);
 
   const startingKey = s.starting;
   const begin = async (reason: CandidateReason) => {
