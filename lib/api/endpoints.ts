@@ -59,7 +59,8 @@ export const getStudent = (id: string, signal?: AbortSignal) =>
 
 /** 학교 관리자 */
 export const getOverview = (signal?: AbortSignal) => get<SchoolOverview>("/api/school-admin/overview", undefined, signal);
-export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", undefined, signal);
+/** 학교가 발급·신청 때 배정할 수 있는 직무만 받는다(assignable_only). */
+export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", { assignable_only: true }, signal);
 export type AccountQuery = { after?: string | null; limit?: number; state?: AccountState | null; q?: string | null };
 export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
   get<AccountPage>("/api/school-admin/accounts", query, signal);
