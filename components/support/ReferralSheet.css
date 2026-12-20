@@ -21,6 +21,8 @@
 .rf-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid var(--rule); }
 .rf-table th, .rf-table td { min-width: 0; padding: .4em .45em; border: 1px solid var(--rule); vertical-align: middle; text-align: left; white-space: pre-wrap; }
 .rf-gap { margin-top: .6em; }
+/* 모바일은 표를 줄이지 않고 최소 폭을 둔 채 .rf-scroll에서 좌우로 민다. */
+@media (max-width: 767px) { .rf-table { min-width: 40rem; } }
 .rf-label { background: var(--heading); text-align: center !important; font-weight: 600; }
 .rf-c1 { width: 6.6em; }
 .rf-c2 { width: 6em; }
