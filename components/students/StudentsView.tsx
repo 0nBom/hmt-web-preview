@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query/keys";
 import { useStudents } from "@/hooks/useStudents";
 import { loadAccess } from "@/lib/api/access";
-import { deleteStudent } from "@/lib/api/endpoints";
+import { deleteStudent, deleteStudentPhoto } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { STUDENT_LIST_LIMIT, type StudentRecordScope } from "@/lib/api/types";
 import { StudentTable } from "./StudentTable";
@@ -56,6 +56,27 @@ export function StudentsView() {
     try {
       await deleteStudent(student.id);
       // 다른 범위(기록 입력용 등)의 학생 목록 캐시도 함께 낡은 값이 된다.
+      await client.invalidateQueries({ queryKey: queryKeys.students.all });
+    } catch (e) {
+      setRemoveError(describeError(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removePhoto(student: { id: string; display_name: string }) {
+    if (busyId) return;
+    const ok = await confirm({
+      title: `${student.display_name} 학생의 사진만 삭제할까요?`,
+      message: "등록된 사진만 지워져요. 학생과 관찰·회의 기록은 그대로 남고, 사진은 다시 올려 등록할 수 있어요.",
+      confirmLabel: "사진 삭제",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId(student.id);
+    setRemoveError(null);
+    try {
+      await deleteStudentPhoto(student.id);
       await client.invalidateQueries({ queryKey: queryKeys.students.all });
     } catch (e) {
       setRemoveError(describeError(e));
@@ -117,7 +138,7 @@ export function StudentsView() {
               </p>
             </div>
           ) : (
-            <StudentTable students={s.data} onDelete={admin ? remove : undefined} busyId={busyId} />
+            <StudentTable students={s.data} onDelete={admin ? remove : undefined} onDeletePhoto={admin ? removePhoto : undefined} busyId={busyId} />
           )}
         </>
       ) : null}

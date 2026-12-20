@@ -111,6 +111,8 @@ export const saveRolePolicy = (role: SchoolRole, input: RolePolicyInput) =>
   put<RolePolicy>(`/api/school-admin/role-permissions/${role}`, input);
 
 /** 학교 관리자가 자기 학교 학생을 기록 열람·관찰 입력 명단에서 제외한다. 학적과 관찰·회의 기록은 남고, 반복해도 204다. */
+/** 학교 관리자 전용: 학생 사진만 지운다(학생·관찰 기록은 그대로). */
+export const deleteStudentPhoto = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}/photo`);
 export const deleteStudent = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}`);
 
 /** 학생 직접 등록: 학년·반·번호·이름과 사진으로 학생 한 명(이상)을 학교에 등록한다. */
