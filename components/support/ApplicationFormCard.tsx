@@ -78,22 +78,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
           <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교내 협의체)</small></h3>
           <div className={s.scroll}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-              <table className={s.table}>
-                {recorders.length > 0 ? <>
-                  <caption className="sr-only">학생에 대한 기록을 작성한 사람 목록</caption>
-                  <colgroup><col /><col /><col /></colgroup>
-                  <thead><tr>{h("기록자명")}{h("직위")}{h("학생과의 관계")}</tr></thead>
-                  <tbody>{recorders.map((r, i) => <tr key={i}><td>{r.name || "이름 없음"}</td><td>{r.position}</td><td>{r.relationship}</td></tr>)}</tbody>
-                </> : <>
-                  <caption className="sr-only">신청자 정보</caption>
-                  <colgroup><col className={s.c1} /><col /><col className={s.c1} /><col /><col className={s.c1} /><col /></colgroup>
-                  <tbody>
-                    <tr>{h("신청자명")}<td>{text("applicant_name", "신청자명")}</td>{h("직위")}<td>{text("position", "직위")}</td>{h("학생과의 관계")}<td>{text("relationship", "학생과의 관계")}</td></tr>
-                  </tbody>
-                </>}
-              </table>
-
-              <table className={`${s.table} ${s.gap}`} style={{ minWidth: "56rem" }}>
+              <table className={s.table} style={{ minWidth: "56rem" }}>
                 <caption className="sr-only">대상 학생 정보와 기본사항·어려움</caption>
                 <colgroup><col className={s.c1} /><col className={s.c2} /><col /><col className={s.c3} /><col style={{ width: "6.5em" }} /><col className={s.c4} /><col style={{ width: "10em" }} /><col className={s.c5} /><col style={{ width: "8em" }} /></colgroup>
                 <tbody>
@@ -120,12 +105,27 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
                   <tr className={s.paragraph}><th scope="row" className={s.label}>지원 요청 사항</th><td>{text("support_request", "지원 요청 사항", true)}</td></tr>
                 </tbody>
               </table>
+
+              <table className={`${s.table} ${s.gap}`}>
+                {recorders.length > 0 ? <>
+                  <caption className="sr-only">학생에 대한 기록을 작성한 사람 목록</caption>
+                  <colgroup><col /><col /><col /></colgroup>
+                  <thead><tr>{h("기록자명")}{h("직위")}{h("학생과의 관계")}</tr></thead>
+                  <tbody>{recorders.map((r, i) => <tr key={i}><td>{r.name || "이름 없음"}</td><td>{r.position}</td><td>{r.relationship}</td></tr>)}</tbody>
+                </> : <>
+                  <caption className="sr-only">신청자 정보</caption>
+                  <colgroup><col className={s.c1} /><col /><col className={s.c1} /><col /><col className={s.c1} /><col /></colgroup>
+                  <tbody>
+                    <tr>{h("신청자명")}<td>{text("applicant_name", "신청자명")}</td>{h("직위")}<td>{text("position", "직위")}</td>{h("학생과의 관계")}<td>{text("relationship", "학생과의 관계")}</td></tr>
+                  </tbody>
+                </>}
+              </table>
             </fieldset>
 
             <div className={s.footer}>
               <p>위 학생을 학생맞춤통합지원 대상 학생으로 신청합니다.</p>
               <p>{dateText(value.application_date)}</p>
-              <strong>{recorders.length > 0 ? `기록자 ${recorders.length}명 (명단 별지 참고)` : `신청자: ${value.applicant_name || "　　　　"} (서명)`}</strong>
+              {recorders.length === 0 ? <strong>{`신청자: ${value.applicant_name || "　　　　"} (서명)`}</strong> : null}
             </div>
           </div>
         </article>
