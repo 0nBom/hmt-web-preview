@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { getStudent, getStudentObservations } from "@/lib/api/endpoints";
+import { getStudent, getStudentObservations, getStudentProgress } from "@/lib/api/endpoints";
 import { describeError as describeApiError } from "@/lib/api/errors";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { OBSERVATION_PAGE } from "@/lib/api/types";
@@ -41,3 +41,10 @@ export function useStudentObservations(studentId: string) {
     },
   };
 }
+
+/** 한 학생의 사례회의·지원 진행 내역. 이력이 없으면 빈 목록이고, 조회 실패는 오류로 따로 둔다. */
+export function useStudentProgress(studentId: string) {
+  const query = useQuery({ queryKey: queryKeys.studentProgress(studentId), queryFn: ({ signal }) => getStudentProgress(studentId, signal) });
+  return { query, rows: query.data ?? NO_ROWS_PROGRESS, error: query.isError ? describeError(query.error) : null };
+}
+const NO_ROWS_PROGRESS: never[] = [];

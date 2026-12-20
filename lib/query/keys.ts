@@ -43,6 +43,8 @@ export const queryKeys = {
   myObservations: ["my-observations"] as const,
   studentObservations: (studentId: string) => ["student-observations", studentId] as const,
   student: (studentId: string) => ["student", studentId] as const,
+  studentProgress: (studentId: string) => ["student-progress", studentId] as const,
+  studentProgressAll: ["student-progress"] as const,
   educationOverview: ["education-overview"] as const,
   managedSchools: ["managed-schools"] as const,
   educationStats: (query: object) => ["education-stats", query] as const,

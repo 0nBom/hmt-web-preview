@@ -9,6 +9,7 @@ export function invalidateAfterMeetingFinalized(client: QueryClient) {
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
     client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+    client.invalidateQueries({ queryKey: queryKeys.studentProgressAll }),
   ]);
 }
 
