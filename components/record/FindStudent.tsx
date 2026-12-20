@@ -113,7 +113,12 @@ export function FindStudent({ data, colors, configuredGrades, onPick }: { data: 
         : <ul className="space-y-2">{results.map((s) => <ResultRow key={s.id} s={s} onPick={onPick} />)}</ul>
       ) : status ? status : grade === null ? (
         <>
-          <p className="text-[15px] font-bold text-app-ink">체육복이나 명찰 색을 골라주세요</p>
+          {configuredGrades.length === 0 ? (
+            <>
+              <p className="text-[15px] font-bold text-app-ink">학년을 골라 주세요</p>
+              <p className="text-xs text-app-ink-3">학교에서 학년별 색을 따로 정하지 않았어요. 위 검색창에서 이름이나 학번으로 바로 찾을 수도 있어요.</p>
+            </>
+          ) : <p className="text-[15px] font-bold text-app-ink">체육복이나 명찰 색을 골라주세요</p>}
           <ul className="space-y-2.5">
             {gradesOf(students, configuredGrades).map((g) => {
               const c = gradeColor(g, colors);

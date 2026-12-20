@@ -28,8 +28,10 @@ const field =
  * saveBeforeStart가 켜져 있으면 [시작] 버튼이 바뀐 일정·참석자를 먼저 저장(소집·변경 알림)하고 나서 이동한다. 알림만 따로 보내는 버튼은 없다.
  */
 /** finished: 종료(확정)된 회의. [회의 시작]은 눌리지 않고, 결정 기록은 startHref 링크로 계속 열어 볼 수 있다. */
-export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, finished = false, middle }: { id: string; startHref: string; startLabel: string; saveBeforeStart?: boolean; finished?: boolean; middle?: ReactNode }) {
+export function ConvocationCard({ id, startHref, startLabel, saveBeforeStart = false, finished = false, canConvene = true, middle }: { id: string; canConvene?: boolean; startHref: string; startLabel: string; saveBeforeStart?: boolean; finished?: boolean; middle?: ReactNode }) {
   const c = useConvocation(id);
+  // 소집 권한이 없으면 일정·참석자 저장, 취소, 회의 시작 동작을 모두 숨긴다.
+  if (!canConvene) return <>{middle}<Notice title="소집 권한이 없어요">회의 소집·일정 변경·시작은 학교 관리자가 소집 권한을 준 직무만 할 수 있어요.</Notice></>;
   if (c.query.isPending) return <LoadingBlock label="회의 설정을 불러오는 중이에요" variant="form" />;
   if (c.error) {
     return (

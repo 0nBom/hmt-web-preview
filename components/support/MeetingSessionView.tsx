@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Mic } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -123,6 +122,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
   return (
     <>
       {dialog}
+      <span className="wide-page hidden" aria-hidden />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-9 text-ink">{meeting.title}</h1>
@@ -147,7 +147,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
       ) : null}
       {ended ? <Notice title="지원 결정을 확정하지 않고 종료한 회의예요">종료 전에 저장한 기록만 볼 수 있어요.</Notice> : done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="flex min-w-0 flex-col gap-5">
         {meeting.application_form && application ? (
           <ApplicationFormCard
@@ -218,9 +218,14 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             </div>
           </fieldset>
         </Card>
+          {need && !ended ? (
+            <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
+              saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
+          ) : null}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+          {/* 녹음으로 기록(최후순위 개발)은 아직 쓰지 않아 숨긴다. 다시 켜려면 이 주석을 푼다.
           <div className="rounded-2xl border border-dashed border-dash-line bg-surface p-[18px]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Mic aria-hidden className="size-4" />녹음으로 기록 (선택)</h2>
@@ -229,15 +234,14 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
             <p className="mt-3 text-[13px] leading-[21px] text-ink-2">
               필요할 때만 켜요. 참석자 구두 동의를 확인한 뒤 노트북에서 음성을 글로 바꾸고, 회의가 끝나면 AI가 결정 칸을 초안으로 채워요. 관리자가 확인해야 저장돼요. 음성과 녹취록은 요약 직후 삭제돼요.
             </p>
-            {/*
-              녹음 받아쓰기는 당분간 쓰지 않아서 버튼을 비활성으로 둔다.
+            (녹음 받아쓰기는 당분간 쓰지 않아서 버튼을 비활성으로 둔다.
               다시 켜려면 아래 버튼 대신 <VoiceNote disabled={done || s.busy} onText={(t) => edited(() => setNotes((n) => (n ? `${n}\n${t}` : t)))()} />를 두고
-              파일 위쪽에서 `import { VoiceNote } from "./VoiceNote";`를 불러온다(components/support/VoiceNote.tsx).
-            */}
+              파일 위쪽에서 `import { VoiceNote } from "./VoiceNote";`를 불러온다(components/support/VoiceNote.tsx).)
             <button type="button" disabled className="mt-3 h-10 w-full rounded-[10px] border border-line bg-canvas text-[13px] font-semibold text-placeholder">
               동의 확인 후 녹음 시작
             </button>
           </div>
+          */}
 
           <Card className="p-[18px]">
             <h2 className="text-[15px] font-semibold text-ink">회의자료 핵심</h2>
@@ -266,10 +270,6 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
           ) : null}
         </div>
       </div>
-      {need && !ended ? (
-        <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
-          saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
-      ) : null}
     </>
   );
 }

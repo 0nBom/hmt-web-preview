@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  deleteSchoolAdmin, getManagedSchools, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
+  deleteSchoolAdmin, getManagedSchools, issueSchoolAdminTemporaryPassword, getPasskeyOptions, getSchoolAdmins, listAllAccounts, verifyPasskey, issueSchoolAdmin, reissueSchoolAdminCode, resumeSchoolAdmin, suspendSchoolAdmin,
 } from "@/lib/api/endpoints";
 import { uniqueBy } from "@/lib/api/uniqueBy";
 import { ApiError } from "@/lib/api/http";
@@ -16,7 +16,7 @@ const NO_SCHOOLS: never[] = [];
 const NO_ACCOUNTS: never[] = [];
 
 /** 발급 직후 한 번만 보이는 활성화 코드. 이 훅의 메모리에만 두고 닫으면 사라진다(storage·로그 금지). */
-export type IssuedAdmin = { login_id: string; name: string; activation_code: string; expires_in: number; school: string };
+export type IssuedAdmin = { login_id: string; name: string; activation_code: string; expires_in: number; school: string; /** "password"면 activation_code는 임시 비밀번호다. */ kind?: "password" };
 
 /**
  * 교육청 담당의 학교 관리자 계정 화면 상태. 관할 학교를 불러온 뒤, 고른 학교의 학교 관리자 계정을 보여 준다.
@@ -146,6 +146,12 @@ export function usePlatformAdmins() {
       });
       return ok ? "ok" : reauth ? "reauth" : "error";
     },
+    /** 활성 학교 관리자에게 임시 비밀번호를 발급한다. 값은 이 응답에서만 보이고 로그·저장소에 남기지 않는다. */
+    resetPassword: (a: { user_id: string; login_id: string; name: string | null }) =>
+      mutate(async () => {
+        const r = await issueSchoolAdminTemporaryPassword(schoolId!, a.user_id);
+        setIssued({ login_id: a.login_id, name: a.name ?? "", activation_code: r.temporary_password, expires_in: r.expires_in, school: schoolName, kind: "password" });
+      }),
     reissueCode: (userId: string, login_id: string, name: string) =>
       mutate(async () => {
         const r = await reissueSchoolAdminCode(schoolId!, userId);

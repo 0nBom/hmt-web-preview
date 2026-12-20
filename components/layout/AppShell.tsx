@@ -76,7 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         ) : null}
         <main className={`px-4 pb-12 pt-5 sm:px-8 sm:pt-[26px] print:p-0 ${collapsed ? "lg:pl-16" : ""}`}>
-          <div className="mx-auto flex max-w-[1075px] flex-col gap-5">{children}</div>
+          <div className="mx-auto flex max-w-[1075px] flex-col gap-5 [&:has(>.wide-page)]:max-w-none">{children}</div>
         </main>
       </div>
     </div>

@@ -9,6 +9,7 @@ export function invalidateAfterMeetingFinalized(client: QueryClient) {
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
     client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+    client.invalidateQueries({ queryKey: queryKeys.studentProgressAll }),
   ]);
 }
 
@@ -25,4 +26,21 @@ export function invalidateAfterObservation(client: QueryClient) {
 /** 감지 기준을 바꾸면 회의 후보(감지 학생)가 달라진다. */
 export function invalidateAfterCriteria(client: QueryClient) {
   return client.invalidateQueries({ queryKey: queryKeys.meetingCandidates });
+}
+
+/** 위기 신고를 보내면 감지 학생(후보)·통계와 회의 목록이 달라질 수 있다. */
+export function invalidateAfterCrisisAlert(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
+    client.invalidateQueries({ queryKey: queryKeys.schoolStatsAll }),
+    client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+  ]);
+}
+
+/** 소집을 저장·취소하면 대기 후보와 회의 목록이 바뀐다. */
+export function invalidateAfterConvocation(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+    client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
+  ]);
 }

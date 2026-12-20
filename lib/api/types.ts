@@ -39,7 +39,12 @@ export type Me = {
 export type School = { school_id: string; name: string };
 export type Duty = { code: string; label: string };
 
-export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null };
+/** 학교 관리자 발급 출처: 교육청이 최초로 발급(EDUCATION_OFFICE), 학교 관리자가 위임해 추가(SCHOOL), 그 밖(일반 교직원 등)은 null */
+export type AdminOrigin = "EDUCATION_OFFICE" | "SCHOOL";
+export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null; admin_origin?: AdminOrigin | null };
+/** 계정 한 건 상세(연락처·활성화 만료). 프로필이 없으면 email·phone은 null이다. */
+export type AccountDetail = DashboardAccount & { email: string | null; phone: string | null; activation_expires_at: string | null };
+export type AccountProfileInput = { name: string; email: string; phone: string };
 export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
 export type AccountContact = { login_id: string; name: string; email: string; phone: string };
 export type AccountIssueRequest = AccountContact & {
@@ -99,6 +104,13 @@ export type MeetingSummary = {
   /** 회의 당시 학생 이름·학년·반·번호. 예전 자료는 연결된 학적에서 채우고, 그것도 못 읽으면 null */
   student: ObservationStudent | null;
 };
+/** GET /api/meetings 응답 한 쪽. next_offset이 null이면 마지막 쪽이다. */
+export type MeetingListPage = {
+  meetings: MeetingSummary[];
+  next_offset?: number | null;
+  /** 학교 전체의 확정 회의 지원 단계별 건수(목록 쪽수와 무관) */
+  finalized_support_counts?: Partial<Record<SupportLevel, number>>;
+};
 /** 교내 학생맞춤통합지원 신청서의 입력 칸(서버 ApplicationFields). 칸을 비워 두면 빈 문자열·빈 배열이다. */
 export type ApplicationFields = {
   applicant_name: string; position: string; relationship: string;
@@ -110,7 +122,9 @@ export type ApplicationFields = {
   /** 회의 시작일(시작 전에는 생성일). 서버가 정하며 화면에서 바꾸지 않는다. */
   application_date: string | null;
 };
-export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; fields: ApplicationFields };
+/** 회의자료에 연결된 관찰 기록의 작성자 명단. 서버가 계산하며 저장 요청에는 보내지 않는다. */
+export type ApplicationRecorder = { name: string | null; position: string; relationship: string };
+export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; /** 이전 신청서에는 없을 수 있다. */ recorders?: ApplicationRecorder[]; fields: ApplicationFields };
 
 export type Meeting = Omit<MeetingSummary, "convocation"> & {
   /** 소집 권한만 있거나 기존 확정 회의에는 null일 수 있다. */
@@ -387,7 +401,7 @@ export type ObservationForm = {
   places: FormOption[];
 };
 export type ObservationIntensity = "LOW" | "MEDIUM" | "HIGH";
-export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "OTHER";
+export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "PLAYGROUND" | "RESTROOM" | "SCHOOL_WALL" | "AUDITORIUM" | "OTHER";
 export type ObservationRequest = {
   /** 담당 학생 목록에서 고른 학생. 있으면 `student`는 보내지 않는다. */
   student_id?: string;
@@ -396,6 +410,10 @@ export type ObservationRequest = {
   strength_codes: string[];
   intensity?: ObservationIntensity | null;
   place?: ObservationPlace | null;
+  /** 장소가 OTHER일 때만 보낸다(공백 제외 1~100자). 다른 장소에서는 생략한다. */
+  place_other?: string | null;
+  /** 사진 한 장(Base64). 생략하면 사진 없이 저장하고, 수정에서는 생략=유지·null=제거다. */
+  photo?: { mime: "image/jpeg" | "image/png"; content_base64: string } | null;
   memo?: string;
 };
 export type ObservationResult = {
@@ -415,8 +433,14 @@ export type CrisisCreated = { id: string; state: "CREATED"; recipient_count?: nu
 
 /** 학교의 사례회의 후보 감지 기준(GET/PUT /api/school-admin/meeting-candidates/criteria) */
 export type MeetingCandidateCriteria = {
-  match_by: "DOMAIN" | "ITEM";
-  min_authors: number;
+  /** DOMAIN: 같은 영역끼리 합산, ALL: 여러 영역을 고른 관찰도 한 번만 센다 */
+  match_by: "DOMAIN" | "ALL";
+  /** 강도별로 알림이 되려면 필요한 기록 횟수(약 ≥ 중 ≥ 강 ≥ 1, 같아도 된다) */
+  low_count: number;
+  medium_count: number;
+  high_count: number;
+  /** 끄면 같은 교직원의 가장 강한 한 건만 인정한다 */
+  allow_repeat: boolean;
   window_days: number;
   crisis_immediate: boolean;
 };
@@ -451,8 +475,16 @@ export type ObservationRecord = {
   strength_codes: string[];
   intensity: string | null;
   place: string | null;
+  place_other?: string | null;
+  has_photo?: boolean;
+  /** 사진이 있어도 학교망 밖에서는 null이다. */
+  photo_id?: string | null;
   memo: string;
   created_at: string;
+  /** 내 기록(GET /api/observations/mine)에서만 온다. 수정·삭제할 때 그대로 보낸다. */
+  version?: number;
 };
+/** 내 기록 수정(PUT /api/observations/{id}). 학생 정보는 보내지 않고, 항목·강점·장소·강도·메모는 전체를 바꾼다. */
+export type ObservationUpdate = Omit<ObservationRequest, "student_id" | "student"> & { version: number };
 export type ObservationRecordList = { rows: ObservationRecord[]; has_more: boolean };
 export const OBSERVATION_PAGE = 50;

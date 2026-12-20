@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createMeetingFromDetection, getMeetingCandidates, getMeetings, getSchoolObservationStats } from "@/lib/api/endpoints";
+import { createMeetingFromDetection, getMeetingCandidates, getAllMeetings, getSchoolObservationStats } from "@/lib/api/endpoints";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import type { CandidateReason, Meeting, MeetingCandidate } from "@/lib/api/types";
 import { uniqueBy } from "@/lib/api/uniqueBy";
@@ -52,14 +52,17 @@ export function useDetections() {
   const candidatesQuery = useQuery({
     queryKey: queryKeys.meetingCandidates,
     queryFn: ({ signal }) => readCandidates(null, signal),
+    // 다른 단말에서 기록·신고한 내용이 반영되도록, 이 화면으로 돌아오면 다시 읽는다(입력 화면이 아니라 안전하다).
+    refetchOnWindowFocus: true,
   });
   // 회의 목록을 못 읽어도 후보 화면은 그린다(실패를 0건으로 보이지 않게 meetingsFailed로 따로 알린다).
   const meetingsQuery = useQuery({
     queryKey: queryKeys.meetings({}),
-    queryFn: ({ signal }) => getMeetings({}, signal),
-    select: (r) => uniqueBy(r.meetings, (m) => m.id),
+    queryFn: ({ signal }) => getAllMeetings({}, signal),
+    refetchOnWindowFocus: true,
     retry: false,
   });
+  const meetingList = useMemo(() => (meetingsQuery.data ? uniqueBy(meetingsQuery.data.meetings, (m) => m.id) : NO_MEETINGS), [meetingsQuery.data]);
 
   // 오늘 날짜는 렌더 중에 new Date()로 읽지 않는다(서버에서 처음 그릴 때는 null이라 통계는 브라우저에서 받는다).
   const today = useToday();
@@ -79,6 +82,7 @@ export function useDetections() {
     },
     // 받는 동안에는 이전 통계를 그대로 둔다.
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
   });
 
   const loadError = useMemo(() => (candidatesQuery.isError ? describeError(candidatesQuery.error) : null), [candidatesQuery.isError, candidatesQuery.error]);
@@ -154,7 +158,9 @@ export function useDetections() {
     loadingMore,
     stats: statsQuery.data ?? null,
     statsError,
-    meetings: meetingsQuery.data ?? NO_MEETINGS,
+    meetings: meetingList,
+    /** 학교 전체 확정 회의의 지원 단계별 건수(서버 집계). 없으면 목록에서 센다. */
+    finalizedCounts: meetingsQuery.data?.finalized_support_counts,
     meetingsFailed: meetingsQuery.isError,
     starting,
     startError: actionError,

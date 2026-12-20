@@ -4,13 +4,13 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   attachMeetingPhoto, cancelMeetingConvocation, endMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
-  getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
+  getMeetingExports, getAllMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError as describeApiError, type DescribedError } from "@/lib/api/errors";
 import { shrinkPhoto } from "@/lib/support/photo";
 import { uniqueBy } from "@/lib/api/uniqueBy";
-import { invalidateAfterMeetingFinalized } from "@/lib/query/invalidate";
+import { invalidateAfterConvocation, invalidateAfterMeetingFinalized } from "@/lib/query/invalidate";
 import { queryKeys } from "@/lib/query/keys";
 import type {
   Convocation, ConvocationInput, ConvocationNotice, Meeting, MeetingEdit, MeetingExport, MeetingExportInput, MeetingFinalize, MeetingSummary,
@@ -46,7 +46,7 @@ export function useMeetingList(supportRequired: boolean | null = null) {
   const filter = supportRequired === null ? {} : { support_required: supportRequired };
   const query = useQuery({
     queryKey: queryKeys.meetings(filter),
-    queryFn: ({ signal }) => getMeetings(filter, signal),
+    queryFn: ({ signal }) => getAllMeetings(filter, signal),
     select: (r) => uniqueBy(r.meetings, (m) => m.id),
   });
   const meetings = query.data ?? NO_MEETINGS;
@@ -107,7 +107,7 @@ export function useConvocation(id: string) {
       try {
         const result = await saveMeetingConvocation(id, { version: convocation?.version ?? 0, ...input }, key);
         setNotice(result);
-        await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+        await Promise.all([refetchConvocation(), invalidateAfterConvocation(client)]);
         return true;
       } catch (e) {
         setActionError(describeError(e));
@@ -125,7 +125,7 @@ export function useConvocation(id: string) {
     setActionError(null);
     try {
       setNotice(await cancelMeetingConvocation(id, convocation.version, crypto.randomUUID()));
-      await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+      await Promise.all([refetchConvocation(), invalidateAfterConvocation(client)]);
       return true;
     } catch (e) {
       setActionError(describeError(e));

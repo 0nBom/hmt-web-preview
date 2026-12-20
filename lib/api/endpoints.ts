@@ -1,15 +1,15 @@
 import { del, get, getForFile, patch, post, postForFile, postForm, put } from "./http";
 import type { MeetingApplicationForm,
-  AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, ObservationRecordList, AccountDetail, AccountProfileInput, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
-  MeetingFinalize, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
+  MeetingFinalize, MeetingListPage, MeetingSummary, ObservationPage, School, SchoolOverview, Session, StudentRecord,
   LocalRosterPreview, LocalRosterSaved, RolePolicy, RolePolicyInput, SchoolRole, StudentRosterEntry, StudentSummary,
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
-  ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
+  ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationRecord, ObservationUpdate, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
 
 /**
@@ -19,6 +19,9 @@ import type {
 const WEB = { client: "WEB" } as const;
 export const login = (input: LoginRequest) => post<{ state: "PRIMARY_VERIFIED" }>("/api/auth/login", { ...input, ...WEB });
 export const logout = () => post<{ state: "SIGNED_OUT" }>("/api/auth/logout");
+/** 관리자 비밀번호 찾기(로그인 전): 등록한 패스키로 본인을 확인하고 새 비밀번호를 정한다. 성공하면 204이고 기존 세션은 모두 끊긴다. */
+export const getPasswordResetOptions = (login_id: string) => post<AssertionOptions>("/api/auth/password-reset/passkey/options", { login_id });
+export const verifyPasswordReset = (input: AssertionRequest & { new_password: string }) => post<void>("/api/auth/password-reset/passkey/verify", input);
 export const getPasskeyOptions = (approveTransfer = false) =>
   post<AssertionOptions>("/api/auth/passkey/options", approveTransfer ? { approve_transfer: true } : {});
 export const verifyPasskey = (input: AssertionRequest) => post<PasskeyVerified>("/api/auth/passkey/verify", input);
@@ -56,7 +59,8 @@ export const getStudent = (id: string, signal?: AbortSignal) =>
 
 /** 학교 관리자 */
 export const getOverview = (signal?: AbortSignal) => get<SchoolOverview>("/api/school-admin/overview", undefined, signal);
-export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", undefined, signal);
+/** 학교가 발급·신청 때 배정할 수 있는 직무만 받는다(assignable_only). */
+export const getDuties = (signal?: AbortSignal) => get<{ duties: Duty[] }>("/api/school-admin/duties", { assignable_only: true }, signal);
 export type AccountQuery = { after?: string | null; limit?: number; state?: AccountState | null; q?: string | null };
 export const getAccounts = (query: AccountQuery = {}, signal?: AbortSignal) =>
   get<AccountPage>("/api/school-admin/accounts", query, signal);
@@ -83,6 +87,14 @@ export const changeTemporaryPassword = (input: { login_id: string; temporary_pas
 
 /** 교직원의 학교 역할과 열람 범위. 내 것은 로그인 뒤 메뉴 판정에, 다른 교직원 것은 학교 관리자가 읽기만 한다. */
 export const getMyStaffAccess = (signal?: AbortSignal) => get<StaffAccess>("/api/me/staff-access", undefined, signal);
+/** 계정 상세: 연락처와 활성화 만료. 교직원은 학교 관리자가, 학교 관리자는 관할 교육청 담당이 읽는다. */
+export const getAccountDetail = (userId: string, signal?: AbortSignal) =>
+  get<AccountDetail>(`/api/school-admin/accounts/${encodeURIComponent(userId)}`, undefined, signal);
+export const getSchoolAdminDetail = (schoolId: string, userId: string, signal?: AbortSignal) =>
+  get<AccountDetail>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}`, undefined, signal);
+/** 같은 학교에서 발급한 일반 교직원의 이름·이메일·휴대전화를 함께 바꾼다. 로그인 아이디는 그대로다. */
+export const updateAccountProfile = (userId: string, input: AccountProfileInput) =>
+  put<AccountDetail>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/profile`, input);
 export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
   get<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, undefined, signal);
 
@@ -111,6 +123,8 @@ export const saveRolePolicy = (role: SchoolRole, input: RolePolicyInput) =>
   put<RolePolicy>(`/api/school-admin/role-permissions/${role}`, input);
 
 /** 학교 관리자가 자기 학교 학생을 기록 열람·관찰 입력 명단에서 제외한다. 학적과 관찰·회의 기록은 남고, 반복해도 204다. */
+/** 학교 관리자 전용: 학생 사진만 지운다(학생·관찰 기록은 그대로). */
+export const deleteStudentPhoto = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}/photo`);
 export const deleteStudent = (studentId: string) => del<void>(`/api/students/${encodeURIComponent(studentId)}`);
 
 /** 학생 직접 등록: 학년·반·번호·이름과 사진으로 학생 한 명(이상)을 학교에 등록한다. */
@@ -125,10 +139,15 @@ export const getSchoolAdmins = (schoolId: string, query: AccountQuery = {}, sign
 export const issueSchoolAdmin = (schoolId: string, input: AccountContact) =>
   post<IssuedSchoolAdmin>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins`, input);
 
+/** 관할 학교의 활성 학교 관리자에게 임시 비밀번호를 발급한다(30분 유효, 응답에서만 보인다). 최근 120초 안 본인 확인이 필요하다. */
+export const issueSchoolAdminTemporaryPassword = (schoolId: string, userId: string) =>
+  post<{ user_id: string; temporary_password: string; expires_in: number }>(eduAdmin(schoolId, userId, "temporary-password"), {});
 const eduAdmin = (schoolId: string, userId: string, action: string) =>
   `/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}/${action}`;
 export const suspendSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "suspend"));
 /** 관할 학교의 학교 관리자 계정 삭제. 최근 120초 안 MFA가 필요하고, 쓴 기록은 남고 계정은 되살릴 수 없다. */
+/** 관할 학교에서 제외한다. 같은 교육청 관리자 모두의 목록에서 빠지고, 학교 계정·기록은 그대로 남는다. 최근 120초 안 본인 확인이 필요하다(204). */
+export const excludeManagedSchool = (schoolId: string) => del<void>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}`);
 export const deleteSchoolAdmin = (schoolId: string, userId: string) => del<unknown>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}`);
 export const resumeSchoolAdmin = (schoolId: string, userId: string) => post<AccountStatus>(eduAdmin(schoolId, userId, "resume"));
 export const reissueSchoolAdminCode = (schoolId: string, userId: string) =>
@@ -166,6 +185,12 @@ export const getObservations = (query: { before?: string | null; limit?: number 
 export const getObservationForm = (signal?: AbortSignal) => get<ObservationForm>("/api/observation-form", undefined, signal);
 export const createObservation = (input: ObservationRequest, idempotencyKey: string) =>
   post<ObservationResult>("/api/observations", input, { idempotencyKey });
+/** 내가 쓴 관찰 기록 수정. 다른 곳에서 먼저 바뀌었으면 409다. */
+export const updateObservation = (id: string, input: ObservationUpdate) =>
+  put<ObservationRecord>(`/api/observations/${encodeURIComponent(id)}`, input);
+/** 내가 쓴 관찰 기록 삭제. 성공하면 204다. */
+export const deleteObservation = (id: string, version: number) =>
+  del<void>(`/api/observations/${encodeURIComponent(id)}?version=${encodeURIComponent(String(version))}`);
 export const createCrisisAlert = (input: CrisisAlertRequest) => post<CrisisCreated>("/api/me/crisis-alerts", input);
 
 /** 위기 알림 */
@@ -180,9 +205,24 @@ export const getMeetings = (
     grade?: number | null; class_no?: number | null; student_no?: number | null; name?: string | null;
     /** 확정 회의만 조회. true는 지원 필요, false는 관찰 유지·지원 없음, 생략하면 초안도 포함 */
     support_required?: boolean | null;
+    limit?: number; offset?: number;
   } = {},
   signal?: AbortSignal,
-) => get<{ meetings: MeetingSummary[] }>("/api/meetings", query, signal);
+) => get<MeetingListPage>("/api/meetings", query, signal);
+/** 서버는 한 번에 최대 100건만 주므로 next_offset이 없을 때까지 이어서 읽는다. 집계(finalized_support_counts)는 첫 응답 값을 쓴다. */
+export async function getAllMeetings(query: Parameters<typeof getMeetings>[0] = {}, signal?: AbortSignal): Promise<MeetingListPage> {
+  let offset: number | null = 0;
+  const meetings: MeetingSummary[] = [];
+  let counts: MeetingListPage["finalized_support_counts"];
+  // 오프셋이 어긋나 무한히 돌지 않도록 상한(2만 건)을 둔다.
+  for (let page = 0; offset !== null && page < 200; page += 1) {
+    const r: MeetingListPage = await getMeetings({ ...query, limit: 100, offset }, signal);
+    meetings.push(...r.meetings);
+    counts ??= r.finalized_support_counts;
+    offset = r.next_offset != null && r.next_offset > offset ? r.next_offset : null;
+  }
+  return { meetings, next_offset: null, finalized_support_counts: counts };
+}
 export const getMeeting = (id: string, signal?: AbortSignal) =>
   get<Meeting>(`/api/meetings/${encodeURIComponent(id)}`, undefined, signal);
 export const createMeeting = (input: MeetingCreate) => post<Meeting>("/api/meetings", input, { idempotent: true });

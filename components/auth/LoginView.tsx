@@ -1,6 +1,7 @@
 "use client";
 
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/auth/passwordRules";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -168,6 +169,7 @@ export function LoginView() {
             <Button type="submit" variant="primary" className="w-full" disabled={s.busy}>
               {s.busy ? "확인하는 중…" : "로그인"}
             </Button>
+            <p className="text-center text-xs text-muted">관리자 비밀번호를 잊으셨나요? <Link href="/password-reset" className="font-semibold underline">비밀번호 찾기</Link></p>
           </form>
         ) : null}
 

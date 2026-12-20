@@ -14,9 +14,9 @@ import { CRISIS_TYPES } from "@/lib/support/crisis";
 import { CrisisStep } from "./CrisisStep";
 import { CrisisSent, SavedStep } from "./DoneSteps";
 import { FindStudent } from "./FindStudent";
-import { EMPTY_DRAFT, ObservationForm, type Draft } from "./ObservationForm";
+import { EMPTY_DRAFT, ObservationForm, photoField, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
 import { useQueryClient } from "@tanstack/react-query";
-import { invalidateAfterObservation } from "@/lib/query/invalidate";
+import { invalidateAfterCrisisAlert, invalidateAfterObservation } from "@/lib/query/invalidate";
 import { StudentHeader } from "./StudentHeader";
 
 type Step = "find" | "form" | "saved" | "crisis" | "crisisSent";
@@ -55,10 +55,10 @@ export function RecordView() {
   const pick = (s: StudentSummary) => { resetDraft(); setDraft(drafts.current.get(s.id) ?? EMPTY_DRAFT); setStudent(s); setStep("form"); };
 
   const submit = async () => {
-    if (!student || busy || draft.items.length + draft.strengths.length === 0) return;
+    if (!student || busy || draft.items.length + draft.strengths.length === 0 || placeIncomplete(draft)) return;
     setBusy(true);
     setErr(null);
-    const body = { student_id: student.id, item_codes: draft.items, strength_codes: draft.strengths, intensity: draft.intensity, place: draft.place, memo: draft.memo.trim() };
+    const body = { student_id: student.id, item_codes: draft.items, strength_codes: draft.strengths, intensity: draft.intensity, ...placeFields(draft), photo: photoField(draft) ?? undefined, memo: draft.memo.trim() };
     // 같은 내용을 다시 보낼 때만 같은 키를 쓴다. 내용을 고쳤다면 다른 기록이라 새 키를 쓴다.
     const fingerprint = JSON.stringify(body);
     if (keyRef.current?.body !== fingerprint) keyRef.current = { key: crypto.randomUUID(), body: fingerprint };
@@ -85,6 +85,7 @@ export function RecordView() {
     if (crisisIdRef.current?.body !== fingerprint) crisisIdRef.current = { id: crypto.randomUUID(), body: fingerprint };
     try {
       setCrisisResult(await createCrisisAlert({ request_id: crisisIdRef.current.id, student_id: student.id, crisis_code: crisisCode, content }));
+      void invalidateAfterCrisisAlert(client);
       setStep("crisisSent");
     } catch (e) {
       setErr(describeError(e));
