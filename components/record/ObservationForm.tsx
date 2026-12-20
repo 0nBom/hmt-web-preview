@@ -5,9 +5,16 @@ import { Star } from "lucide-react";
 import type { DescribedError } from "@/lib/api/errors";
 import type { ObservationForm as FormSpec, ObservationIntensity, ObservationPlace } from "@/lib/api/types";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { PHOTO_HELP, readObservationPhoto, type PickedPhoto } from "@/lib/record/observationPhoto";
+import { ObservationPhoto } from "./ObservationPhoto";
 
-export type Draft = { items: string[]; strengths: string[]; intensity: ObservationIntensity | null; place: ObservationPlace | null; /** 장소가 기타일 때의 상세 장소 */ placeOther: string; memo: string };
-export const EMPTY_DRAFT: Draft = { items: [], strengths: [], intensity: null, place: null, placeOther: "", memo: "" };
+export type Draft = { items: string[]; strengths: string[]; intensity: ObservationIntensity | null; place: ObservationPlace | null; /** 장소가 기타일 때의 상세 장소 */ placeOther: string; memo: string;
+  /** 새로 고른 사진 */ photo: PickedPhoto | null;
+  /** 수정 중인 기록에 원래 붙어 있던 사진 */ existingPhotoId: string | null; /** 원래 사진을 빼기로 했는지 */ removePhoto: boolean };
+export const EMPTY_DRAFT: Draft = { items: [], strengths: [], intensity: null, place: null, placeOther: "", memo: "", photo: null, existingPhotoId: null, removePhoto: false };
+
+/** 서버로 보낼 사진 칸: 새 사진이면 값, 원래 사진을 뺐으면 null, 그대로면 생략(undefined). */
+export const photoField = (d: Draft) => (d.photo ? { mime: d.photo.mime, content_base64: d.photo.content_base64 } : d.removePhoto ? null : undefined);
 const LIMITS = { items: 40, strengths: 4, memo: 1000, placeOther: 100 };
 
 /** 기타 장소를 골랐는데 상세 장소를 적지 않았으면 저장할 수 없다. */
@@ -19,7 +26,20 @@ const pill = (on: boolean, fill?: boolean) =>
   `h-9 rounded-full border px-4 text-[13px] font-semibold transition-colors ${fill ? "flex-1" : ""} ${on ? "border-app-blue bg-app-blue text-white" : "border-app-line bg-surface text-app-ink-2"}`;
 
 /** 3단계 기록 폼: 영역 탭 → 어려움 항목 → 강점 → 강도·장소·메모 → 하단 저장 바. */
-export function ObservationForm({ spec, draft, onChange, onSave, busy, error, saveLabel = "기록 저장", onCancel }: { spec: FormSpec; draft: Draft; onChange: (d: Draft) => void; onSave: () => void; busy: boolean; error: DescribedError | null; saveLabel?: string; /** 있으면 저장 바에 취소 버튼을 둔다(수정 화면). */ onCancel?: () => void }) {
+export function ObservationForm({ spec, draft, onChange, onSave, busy, error, saveLabel = "기록 저장", onCancel, recordId }: { spec: FormSpec; draft: Draft; onChange: (d: Draft) => void; onSave: () => void; busy: boolean; error: DescribedError | null; saveLabel?: string; /** 있으면 저장 바에 취소 버튼을 둔다(수정 화면). */ onCancel?: () => void; /** 수정 중인 기록 id(원래 사진을 불러오는 데 쓴다) */ recordId?: string }) {
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoError(null);
+    const r = await readObservationPhoto(file);
+    if (!r.ok) return setPhotoError(r.message);
+    if (draft.photo) URL.revokeObjectURL(draft.photo.preview);
+    onChange({ ...draft, photo: r.photo, removePhoto: false });
+  };
+  const dropPhoto = () => {
+    if (draft.photo) URL.revokeObjectURL(draft.photo.preview);
+    onChange({ ...draft, photo: null, removePhoto: draft.existingPhotoId !== null });
+  };
   const [domain, setDomain] = useState<string | null>(null);
   const [showExamples, setShowExamples] = useState(false);
   const active = spec.domains.find((d) => d.code === (domain ?? spec.domains[0]?.code));
@@ -134,6 +154,28 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error, sa
           메모 <span className="font-normal text-app-ink-3">(선택)</span>
           <input value={draft.memo} maxLength={LIMITS.memo} onChange={(e) => onChange({ ...draft, memo: e.target.value })} placeholder="한 줄로 적어도 돼요" className="mt-2 h-11 w-full rounded-xl border border-app-line bg-surface px-3 text-sm font-normal text-app-ink outline-none focus-visible:outline-2 focus-visible:outline-app-primary" />
         </label>
+
+        <section aria-label="사진" className="space-y-2">
+          <h2 className="text-[13px] font-bold text-app-ink-2">사진 <span className="font-normal text-app-ink-3">(선택, 한 장)</span></h2>
+          {draft.photo ? (
+            <div className="flex items-start gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={draft.photo.preview} alt="붙일 사진 미리보기" className="max-h-40 rounded-lg border border-app-line object-contain" />
+              <button type="button" onClick={dropPhoto} className="text-xs font-semibold text-app-ink-3 underline">사진 빼기</button>
+            </div>
+          ) : draft.existingPhotoId && !draft.removePhoto && recordId ? (
+            <div className="flex items-start gap-3">
+              <ObservationPhoto recordId={recordId} photoId={draft.existingPhotoId} />
+              <button type="button" onClick={dropPhoto} className="text-xs font-semibold text-app-ink-3 underline">사진 빼기</button>
+            </div>
+          ) : null}
+          <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-app-line bg-surface px-4 text-[13px] font-semibold text-app-ink-2">
+            {draft.photo || (draft.existingPhotoId && !draft.removePhoto) ? "다른 사진으로 바꾸기" : "사진 고르기"}
+            <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          <p className="text-xs text-app-ink-3">{PHOTO_HELP} 사진 없이도 저장할 수 있어요.</p>
+          {photoError ? <p role="alert" className="text-xs text-danger">{photoError}</p> : null}
+        </section>
 
         <ToastOnChange tone="error" value={error} />
         {total > 0 || draft.memo ? (

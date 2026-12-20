@@ -73,7 +73,7 @@ function Chips({ codes, names, tone }: { codes: string[]; names: Map<string, str
   );
 }
 
-export function RecordCard({ record: r, l, student, actions }: { record: ObservationRecord; l: ReturnType<typeof labels>; student?: string; /** 수정·삭제 같은 버튼(내 기록에서만) */ actions?: ReactNode }) {
+export function RecordCard({ record: r, l, student, actions, extra }: { record: ObservationRecord; l: ReturnType<typeof labels>; student?: string; /** 수정·삭제 같은 버튼(내 기록에서만) */ actions?: ReactNode; /** 사진 같은 추가 내용 */ extra?: ReactNode }) {
   return (
     <li>
       <Card className="space-y-2.5 p-4">
@@ -85,6 +85,7 @@ export function RecordCard({ record: r, l, student, actions }: { record: Observa
           {r.place ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">{r.place === "OTHER" && r.place_other ? `기타 (${r.place_other})` : (l.place.get(r.place) ?? r.place)}</span> : null}
         </div>
         {r.memo ? <p className="whitespace-pre-wrap text-sm leading-6 text-ink">{r.memo}</p> : null}
+        {extra}
         {actions ? <div className="flex gap-2 pt-1">{actions}</div> : null}
       </Card>
     </li>

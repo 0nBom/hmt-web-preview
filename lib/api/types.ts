@@ -407,6 +407,8 @@ export type ObservationRequest = {
   place?: ObservationPlace | null;
   /** 장소가 OTHER일 때만 보낸다(공백 제외 1~100자). 다른 장소에서는 생략한다. */
   place_other?: string | null;
+  /** 사진 한 장(Base64). 생략하면 사진 없이 저장하고, 수정에서는 생략=유지·null=제거다. */
+  photo?: { mime: "image/jpeg" | "image/png"; content_base64: string } | null;
   memo?: string;
 };
 export type ObservationResult = {
@@ -463,6 +465,9 @@ export type ObservationRecord = {
   intensity: string | null;
   place: string | null;
   place_other?: string | null;
+  has_photo?: boolean;
+  /** 사진이 있어도 학교망 밖에서는 null이다. */
+  photo_id?: string | null;
   memo: string;
   created_at: string;
   /** 내 기록(GET /api/observations/mine)에서만 온다. 수정·삭제할 때 그대로 보낸다. */

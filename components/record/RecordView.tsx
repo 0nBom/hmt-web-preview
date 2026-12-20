@@ -14,7 +14,7 @@ import { CRISIS_TYPES } from "@/lib/support/crisis";
 import { CrisisStep } from "./CrisisStep";
 import { CrisisSent, SavedStep } from "./DoneSteps";
 import { FindStudent } from "./FindStudent";
-import { EMPTY_DRAFT, ObservationForm, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
+import { EMPTY_DRAFT, ObservationForm, photoField, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateAfterCrisisAlert, invalidateAfterObservation } from "@/lib/query/invalidate";
 import { StudentHeader } from "./StudentHeader";
@@ -58,7 +58,7 @@ export function RecordView() {
     if (!student || busy || draft.items.length + draft.strengths.length === 0 || placeIncomplete(draft)) return;
     setBusy(true);
     setErr(null);
-    const body = { student_id: student.id, item_codes: draft.items, strength_codes: draft.strengths, intensity: draft.intensity, ...placeFields(draft), memo: draft.memo.trim() };
+    const body = { student_id: student.id, item_codes: draft.items, strength_codes: draft.strengths, intensity: draft.intensity, ...placeFields(draft), photo: photoField(draft) ?? undefined, memo: draft.memo.trim() };
     // 같은 내용을 다시 보낼 때만 같은 키를 쓴다. 내용을 고쳤다면 다른 기록이라 새 키를 쓴다.
     const fingerprint = JSON.stringify(body);
     if (keyRef.current?.body !== fingerprint) keyRef.current = { key: crypto.randomUUID(), body: fingerprint };

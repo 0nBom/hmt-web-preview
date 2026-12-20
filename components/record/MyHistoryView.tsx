@@ -13,7 +13,8 @@ import { useStudents } from "@/hooks/useStudents";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/lib/ui/toast";
-import { ObservationForm, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
+import { ObservationForm, photoField, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
+import { ObservationPhoto } from "./ObservationPhoto";
 import { EMPTY_RANGE, FilterBar, FilterDateRange, FilterSearch, FilterSelect, inDateRange, type DateRangeValue } from "@/components/ui/FilterBar";
 import { AREAS, AREA_NAME } from "@/lib/support/derive";
 import { createMatcher } from "@/lib/search/hangul";
@@ -26,6 +27,7 @@ const EMPTY_STUDENTS: StudentSummary[] = [];
 const draftOf = (r: ObservationRecord): Draft => ({
   items: r.item_codes, strengths: r.strength_codes, intensity: r.intensity as ObservationIntensity | null,
   place: r.place as ObservationPlace | null, placeOther: r.place_other ?? "", memo: r.memo,
+  photo: null, existingPhotoId: r.photo_id ?? null, removePhoto: false,
 });
 
 export function MyHistoryView() {
@@ -68,7 +70,7 @@ export function MyHistoryView() {
   const save = async () => {
     if (!editing || placeIncomplete(editing.draft)) return;
     const d = editing.draft;
-    const done = await s.update(editing.record, { item_codes: d.items, strength_codes: d.strengths, intensity: d.intensity, ...placeFields(d), memo: d.memo.trim() });
+    const done = await s.update(editing.record, { item_codes: d.items, strength_codes: d.strengths, intensity: d.intensity, ...placeFields(d), photo: photoField(d), memo: d.memo.trim() });
     if (done) { setEditing(null); toast.success("기록을 수정했어요", "목록과 통계에 반영됐어요."); }
   };
   if (editing && form) {
@@ -76,7 +78,7 @@ export function MyHistoryView() {
       <PageFrame title="관찰 기록 수정" subtitle={`${names.get(editing.record.student_id) ?? "학생"} · 학생은 바꿀 수 없어요`}>
         {dialog}
         <div className="mx-auto w-full max-w-[760px] bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]">
-          <ObservationForm spec={form} draft={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} onSave={() => void save()} busy={s.busyId !== null} error={s.actionError} saveLabel="수정 저장" onCancel={() => setEditing(null)} />
+          <ObservationForm spec={form} draft={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} onSave={() => void save()} busy={s.busyId !== null} error={s.actionError} saveLabel="수정 저장" recordId={editing.record.id} onCancel={() => setEditing(null)} />
         </div>
       </PageFrame>
     );
@@ -114,7 +116,7 @@ export function MyHistoryView() {
             </div>
             {rows.length === 0 ? <div className="rounded-2xl border border-line bg-surface px-6 py-10 text-center text-sm text-muted">조건에 맞는 기록이 없어요.</div> : null}
             <ul className="space-y-3">{rows.map((r) => (
-              <RecordCard key={r.id} record={r} l={l} student={names.get(r.student_id)} actions={
+              <RecordCard key={r.id} record={r} l={l} student={names.get(r.student_id)} extra={r.photo_id ? <ObservationPhoto recordId={r.id} photoId={r.photo_id} /> : r.has_photo ? <p className="text-xs text-muted">학교망 밖에서는 첨부한 사진을 볼 수 없어요.</p> : undefined} actions={
                 <>
                   <Button size="sm" disabled={s.busyId !== null || !form} onClick={() => setEditing({ record: r, draft: draftOf(r) })}>수정</Button>
                   <Button size="sm" disabled={s.busyId !== null} onClick={() => void askRemove(r)} className="!border-danger !text-danger">{s.busyId === r.id ? "삭제 중…" : "삭제"}</Button>
