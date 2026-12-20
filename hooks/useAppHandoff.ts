@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query/keys";
-import { getMyAppDevice, getPasskeyOptions, issueAppHandoff, resetMyAppDevice, verifyPasskey } from "@/lib/api/endpoints";
+import { getPasskeyOptions, issueAppHandoff, verifyPasskey } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
 import { describeError, type DescribedError } from "@/lib/api/errors";
 import { authenticate, describeWebAuthnError, passkeySupported } from "@/lib/api/webauthn";
@@ -25,15 +23,6 @@ export function useAppHandoff() {
   const [error, setError] = useState<DescribedError | null>(null);
   /** 패스키를 최근에 확인하지 않아 한 번 더 확인해야 하는 경우 */
   const [needsReauth, setNeedsReauth] = useState(false);
-  const client = useQueryClient();
-  const [resetting, setResetting] = useState(false);
-  const deviceQuery = useQuery({
-    queryKey: queryKeys.appDevice,
-    queryFn: ({ signal }) => getMyAppDevice(signal),
-    staleTime: 0,
-    gcTime: 0,
-    refetchInterval: (query) => status === "active" && query.state.data?.device === null ? 10000 : false,
-  });
   const deadline = useRef(0);
   const busy = useRef(false);
 
@@ -58,30 +47,6 @@ export function useAppHandoff() {
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [status, clear]);
-
-  const reset = useCallback(async (deviceId: string) => {
-    if (busy.current) return false;
-    busy.current = true;
-    setResetting(true);
-    setError(null);
-    try {
-      // The shared HTTP handler prompts for a passkey on FRESH_MFA_REQUIRED.
-      await resetMyAppDevice(deviceId);
-      clear();
-      setStatus("idle");
-      setNeedsReauth(false);
-      await client.cancelQueries({ queryKey: queryKeys.appDevice });
-      client.setQueryData(queryKeys.appDevice, { device: null });
-      return true;
-    } catch (e) {
-      setError(describeError(e));
-      void client.invalidateQueries({ queryKey: queryKeys.appDevice });
-      return false;
-    } finally {
-      busy.current = false;
-      setResetting(false);
-    }
-  }, [clear, client]);
 
   const issue = useCallback(async () => {
     if (busy.current) return;
@@ -129,5 +94,5 @@ export function useAppHandoff() {
     await issue();
   }, [issue]);
 
-  return { status, code, expiresAt, remaining, error, needsReauth, issue, reauthenticate, deviceQuery, reset, resetting };
+  return { status, code, expiresAt, remaining, error, needsReauth, issue, reauthenticate };
 }

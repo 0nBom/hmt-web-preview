@@ -39,7 +39,7 @@ function describeCore(error: unknown, extra: Record<string, DescribedError>): De
     case "INVALID_APP_HANDOFF":
       return { title: "QR을 사용할 수 없어요", message: "만료됐거나 이미 사용한 QR이에요. 새 QR을 만들어 주세요." };
     case "APP_DEVICE_ALREADY_REGISTERED":
-      return { title: "다른 휴대폰이 이미 등록돼 있어요", message: "기존 휴대폰에서 열거나 웹의 앱 연결 화면에서 내 기기를 초기화해 주세요." };
+      return { title: "다른 휴대폰이 이미 등록돼 있어요", message: "기존 휴대폰에서 열거나, 학교 관리자에게 기기 초기화를 요청해 주세요." };
     case "DEVICE_REGISTRATION_REQUIRED":
       return { title: "기기 등록이 필요해요", message: "앱에서 기기를 먼저 등록해 주세요." };
     case "INVALID_ACTIVATION":

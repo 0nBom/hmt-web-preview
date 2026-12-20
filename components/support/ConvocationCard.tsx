@@ -176,7 +176,7 @@ function Form({ id, c, startHref, startLabel, saveBeforeStart, finished, middle 
           >
             회의 시작
           </button>
-          <p className="-mt-1 text-center text-xs leading-[18px] text-muted">종료된 회의라 다시 시작할 수 없어요. 저장된 기록은 계속 볼 수 있어요.</p>
+          <p className="-mt-1 text-center text-xs leading-[18px] text-muted">종료된 회의라 다시 시작할 수 없어요. 결정 기록은 계속 볼 수 있어요.</p>
           <Link href={startHref} className="flex h-[46px] items-center justify-center rounded-xl border border-brand text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             {startLabel}
           </Link>
@@ -196,7 +196,7 @@ function Form({ id, c, startHref, startLabel, saveBeforeStart, finished, middle 
           새로 정하거나 바꾼 일정·참석자는 회의를 시작할 때 저장되고, 참석자에게 알림이 가요.
         </p>
       ) : null}
-      {!finished && current && !cancelled ? (
+      {current && !cancelled ? (
         <Button className="w-full" disabled={c.busy} onClick={() => void c.cancel()}>소집 취소</Button>
       ) : null}
       <ToastOnChange tone="error" value={c.actionError} />

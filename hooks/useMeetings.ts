@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  attachMeetingPhoto, cancelMeetingConvocation, endMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
+  attachMeetingPhoto, cancelMeetingConvocation, deleteMeeting, editMeeting, exportMeeting, finalizeMeeting, getMeeting, getMeetingConvocation,
   getMeetingExports, getMeetings, getParticipantCandidates, refreshMaterial, saveMeetingConvocation,
 } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/http";
@@ -26,6 +26,26 @@ const describeError = (e: unknown) =>
     VERSION_CONFLICT: { title: "다른 곳에서 먼저 바뀌었어요", message: "회의를 새로 불러온 뒤 다시 시도해 주세요." },
   });
 
+/** 소집을 한꺼번에 수십 건 읽어 서버를 몰아붙이지 않도록, 동시에 읽는 개수를 제한한다. */
+const POOL = 6;
+let running = 0;
+const waiting: (() => void)[] = [];
+async function pooled<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  while (running >= POOL) await new Promise<void>((resolve) => waiting.push(resolve));
+  // 기다리는 사이 화면을 떠났다면 요청을 보내지 않는다.
+  if (signal?.aborted) {
+    waiting.shift()?.();
+    throw new DOMException("aborted", "AbortError");
+  }
+  running += 1;
+  try {
+    return await task();
+  } finally {
+    running -= 1;
+    waiting.shift()?.();
+  }
+}
+
 /** 소집 한 건을 읽는다. 404는 "소집 없음"(null)이고, 그 밖의 실패는 오류로 둔다. */
 async function readConvocation(id: string, signal?: AbortSignal): Promise<Convocation | null> {
   try {
@@ -39,7 +59,11 @@ async function readConvocation(id: string, signal?: AbortSignal): Promise<Convoc
 const NO_MEETINGS: MeetingSummary[] = [];
 const NO_EXPORTS: MeetingExport[] = [];
 
-/** 목록에 포함된 소집 정보를 써서 같은 시점의 회의·소집 버전으로 종료한다. */
+/**
+ * 사례회의 목록 화면 상태. 회의마다 소집(일시·장소·참석자)을 따로 읽어 오고,
+ * 소집이 없는 회의는 null, 아직 못 읽었거나 읽는 중인 회의는 키가 없다. 못 읽은 회의는 failed로 구분한다.
+ * 새 회의는 감지 통계에서 학생을 골라 만든다.
+ */
 export function useMeetingList(supportRequired: boolean | null = null) {
   const client = useQueryClient();
   // supportRequired는 null(전체)이면 생략하고, true·false는 false도 그대로 쿼리에 넣는다.
@@ -50,33 +74,59 @@ export function useMeetingList(supportRequired: boolean | null = null) {
     select: (r) => uniqueBy(r.meetings, (m) => m.id),
   });
   const meetings = query.data ?? NO_MEETINGS;
-  const error = useMemo(() => (query.isError ? describeError(query.error) : null), [query.isError, query.error]);
-  const reload = useCallback(() => client.invalidateQueries({ queryKey: queryKeys.meetingsAll }), [client]);
+  // 목록을 먼저 보여 준 뒤 소집을 몇 개씩 나눠 읽는다. 이미 읽은 소집은 캐시에서 바로 쓴다.
+  const { convocations, failed } = useQueries({
+    queries: meetings.map((m) => ({
+      queryKey: queryKeys.convocation(m.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => pooled(() => readConvocation(m.id, signal), signal),
+      retry: false,
+    })),
+    combine: (results) => {
+      const convocations: Record<string, Convocation | null> = {};
+      const failed: Record<string, true> = {};
+      results.forEach((r, i) => {
+        const id = meetings[i]?.id;
+        if (!id) return;
+        if (r.isSuccess) convocations[id] = r.data;
+        else if (r.isError) failed[id] = true;
+      });
+      return { convocations, failed };
+    },
+  });
 
-  const [ending, setEnding] = useState<string | null>(null);
-  const [endError, setEndError] = useState<DescribedError | null>(null);
-  const end = useCallback(async (m: MeetingSummary): Promise<boolean> => {
-    setEnding(m.id);
-    setEndError(null);
+  const retryConvocation = useCallback((meetingId: string) => client.refetchQueries({ queryKey: queryKeys.convocation(meetingId) }), [client]);
+  const error = useMemo(() => (query.isError ? describeError(query.error) : null), [query.isError, query.error]);
+  // 직접 다시 불러올 때는 소집도 새로 읽는다.
+  const reload = useCallback(
+    () => Promise.all([client.invalidateQueries({ queryKey: queryKeys.meetingsAll }), client.invalidateQueries({ queryKey: queryKeys.convocationAll })]),
+    [client],
+  );
+
+  // 삭제(확정 회의는 목록에서 숨김). 끝나면 회의 목록·소집·감지 학생(검토 후보)을 다시 읽는다.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<DescribedError | null>(null);
+  const remove = useCallback(async (m: MeetingSummary): Promise<boolean> => {
+    setRemoving(m.id);
+    setRemoveError(null);
     try {
-      await endMeeting(m.id, m.version, m.convocation?.version ?? 0);
+      await deleteMeeting(m.id, m.version, convocations[m.id]?.version ?? 0);
       await Promise.all([
-        reload(),
-        client.invalidateQueries({ queryKey: queryKeys.meeting(m.id) }),
-        client.invalidateQueries({ queryKey: queryKeys.convocation(m.id) }),
+        client.invalidateQueries({ queryKey: queryKeys.meetingsAll }),
+        client.invalidateQueries({ queryKey: queryKeys.convocationAll }),
         client.invalidateQueries({ queryKey: queryKeys.meetingCandidates }),
       ]);
       return true;
     } catch (e) {
-      setEndError(describeError(e));
+      setRemoveError(describeApiError(e));
+      // 버전이 달라졌을 수 있으니 최신 상태를 다시 읽는다.
       void reload();
       return false;
     } finally {
-      setEnding(null);
+      setRemoving(null);
     }
-  }, [client, reload]);
+  }, [client, convocations, reload]);
 
-  return { query, meetings, error, reload, end, ending, endError };
+  return { query, meetings, convocations, failed, retryConvocation, error, reload, remove, removing, removeError };
 }
 
 /**
@@ -85,7 +135,7 @@ export function useMeetingList(supportRequired: boolean | null = null) {
  */
 export function useConvocation(id: string) {
   const client = useQueryClient();
-  // 소집이 없으면(404) data는 null이다.
+  // 목록 화면과 같은 캐시를 쓴다. 소집이 없으면(404) data는 null이다.
   const query = useQuery({ queryKey: queryKeys.convocation(id), queryFn: ({ signal }) => readConvocation(id, signal) });
   const convocation = query.data ?? null;
   const error = useMemo(() => (query.isError ? describeError(query.error) : null), [query.isError, query.error]);
@@ -107,7 +157,7 @@ export function useConvocation(id: string) {
       try {
         const result = await saveMeetingConvocation(id, { version: convocation?.version ?? 0, ...input }, key);
         setNotice(result);
-        await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+        await refetchConvocation();
         return true;
       } catch (e) {
         setActionError(describeError(e));
@@ -116,7 +166,7 @@ export function useConvocation(id: string) {
         setBusy(false);
       }
     },
-    [busy, client, convocation, id, refetchConvocation],
+    [busy, convocation, id, refetchConvocation],
   );
 
   const cancel = useCallback(async (): Promise<boolean> => {
@@ -125,7 +175,7 @@ export function useConvocation(id: string) {
     setActionError(null);
     try {
       setNotice(await cancelMeetingConvocation(id, convocation.version, crypto.randomUUID()));
-      await Promise.all([refetchConvocation(), client.invalidateQueries({ queryKey: queryKeys.meetingsAll })]);
+      await refetchConvocation();
       return true;
     } catch (e) {
       setActionError(describeError(e));
@@ -133,7 +183,7 @@ export function useConvocation(id: string) {
     } finally {
       setBusy(false);
     }
-  }, [busy, client, convocation, id, refetchConvocation]);
+  }, [busy, convocation, id, refetchConvocation]);
 
   return { query, convocation, error, busy, actionError, notice, save, cancel, clearNotice: () => setNotice(null) };
 }
