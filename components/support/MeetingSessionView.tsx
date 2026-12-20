@@ -49,7 +49,8 @@ const levelOf = (need: boolean, stage: Stage | null): SupportLevel => (need ? (s
 function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeting }) {
   const paths = useSupportPaths();
   const conv = useConvocation(meeting.id);
-  const done = meeting.state === "FINALIZED";
+  const ended = meeting.state === "ENDED";
+  const done = meeting.state !== "DRAFT";
 
   const saved = parseConclusion(meeting.conclusion);
   const fromLevel = meeting.support_level;
@@ -116,7 +117,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
 
   const c = conv.convocation;
   const who = c && c.participant_ids.length ? ` · 참석 ${(c.participants ?? []).map(participantLabel).join(", ") || `${c.participant_ids.length}명`}` : "";
-  const sub = c ? `${longDate(c.starts_at)} · ${c.location}${who}` : "아직 일정이 없어요. 회의자료 화면에서 일시·장소·참석자를 정할 수 있어요.";
+  const sub = c ? `${longDate(c.starts_at)} · ${c.location}${who}` : done ? "일정 미정" : "아직 일정이 없어요. 회의자료 화면에서 일시·장소·참석자를 정할 수 있어요.";
   const live = !done && c?.state === "SCHEDULED" && elapsed !== null;
 
   return (
@@ -130,7 +131,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
         <div className="flex items-center gap-3">
           <span className={`inline-flex h-[30px] items-center gap-2 rounded-full px-3 text-[13px] font-bold ${done ? "bg-brand-soft text-brand-dark" : "bg-danger-soft text-danger"}`}>
             <span aria-hidden className={`size-2 rounded-full ${done ? "bg-brand" : "bg-crimson"}`} />
-            {done ? "확정" : live ? `진행 중 · ${elapsed}분` : "진행 중"}
+            {ended ? "종료" : done ? "확정" : live ? `진행 중 · ${elapsed}분` : "진행 중"}
           </span>
           <Link href={paths.meeting(meeting.id)} className="inline-flex h-[42px] items-center rounded-[10px] border border-line bg-surface px-3.5 text-[13px] text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand">
             회의자료 보기
@@ -144,7 +145,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
           {s.opinionSaved ? "\n의견은 이미 저장됐어요(새 버전 반영). 다시 누르면 확정만 이어서 해요." : ""}
         </Notice>
       ) : null}
-      {done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
+      {ended ? <Notice title="지원 결정을 확정하지 않고 종료한 회의예요">종료 전에 저장한 기록만 볼 수 있어요.</Notice> : done ? <Notice tone="success" title="결정을 저장하고 회의를 확정했어요">확정한 회의는 고칠 수 없어요. 회의자료에서 PDF로 발급할 수 있어요.</Notice> : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_338px]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -265,7 +266,7 @@ function Body({ s, meeting }: { s: ReturnType<typeof useMeeting>; meeting: Meeti
           ) : null}
         </div>
       </div>
-      {need ? (
+      {need && !ended ? (
         <MeetingReferral id={meeting.id} reason={meeting.reason} stage={stage} done={done} busy={s.busy} onBusy={setReferralBusy}
           saveStage={saveDecision} endMeeting={() => s.endAfterReferral({ notes, conclusion, support_level: levelOf(true, stage), application_form: applicationForm })} stageSaved={meeting.support_level === stage && conclusion === meeting.conclusion} />
       ) : null}

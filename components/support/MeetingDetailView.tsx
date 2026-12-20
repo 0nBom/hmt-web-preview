@@ -51,7 +51,8 @@ export function MeetingDetailView({ id }: { id: string }) {
 
 function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof useMeeting>; meeting: Meeting; photoNote: boolean; setPhotoNote: (v: boolean) => void }) {
   const paths = useSupportPaths();
-  const done = meeting.state === "FINALIZED";
+  const ended = meeting.state === "ENDED";
+  const done = meeting.state !== "DRAFT";
   const [includeMemo, setIncludeMemo] = useState(false);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [caption, setCaption] = useState("");
@@ -63,9 +64,9 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
       <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-brand-soft px-4 py-3 text-brand-dark print:hidden">
         <ClipboardCheck aria-hidden className="size-[22px] shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-[21px]">{done ? "확정된 회의자료예요" : "회의자료를 자동으로 만들었어요"}</p>
+          <p className="text-[15px] font-bold leading-[21px]">{ended ? "종료된 회의자료예요" : done ? "확정된 회의자료예요" : "회의자료를 자동으로 만들었어요"}</p>
           <p className="text-[13px] leading-[18px]">
-            {done ? "확정한 뒤에는 자료를 고치거나 다시 만들 수 없어요." : "올해 관찰 기록과 강점, 이전 지원 이력까지 모아 정리했어요. 회의 전에 자료를 다시 만들 수 있어요."}
+            {done ? "이 회의의 자료는 고치거나 다시 만들 수 없어요." : "올해 관찰 기록과 강점, 이전 지원 이력까지 모아 정리했어요. 회의 전에 자료를 다시 만들 수 있어요."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -93,7 +94,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
               </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <Badge tone={done ? "brand" : "warn"}>{done ? "확정" : "진행 전"}</Badge>
+              <Badge tone={done ? "brand" : "warn"}>{ended ? "종료" : done ? "확정" : "진행 전"}</Badge>
               {meeting.support_level ? <Badge tone="info">{SUPPORT_LEVEL_LABEL[meeting.support_level]}</Badge> : null}
               {done && meeting.retention_type === "RETAINED" ? <Badge tone="lime">보존 대상</Badge> : null}
             </div>
@@ -119,7 +120,7 @@ function Body({ s, meeting, photoNote, setPhotoNote }: { s: ReturnType<typeof us
           <ConvocationCard
             id={meeting.id}
             startHref={paths.session(meeting.id)}
-            startLabel={done ? "결정 기록 보기" : "회의 시작"}
+            startLabel={ended ? "기록 보기" : done ? "결정 기록 보기" : "회의 시작"}
             saveBeforeStart={!done}
             finished={done}
             middle={
