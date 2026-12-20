@@ -396,7 +396,7 @@ export type ObservationForm = {
   places: FormOption[];
 };
 export type ObservationIntensity = "LOW" | "MEDIUM" | "HIGH";
-export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "OTHER";
+export type ObservationPlace = "CLASSROOM" | "HALLWAY" | "CAFETERIA" | "HEALTH_ROOM" | "PLAYGROUND" | "RESTROOM" | "SCHOOL_WALL" | "AUDITORIUM" | "OTHER";
 export type ObservationRequest = {
   /** 담당 학생 목록에서 고른 학생. 있으면 `student`는 보내지 않는다. */
   student_id?: string;
@@ -405,6 +405,8 @@ export type ObservationRequest = {
   strength_codes: string[];
   intensity?: ObservationIntensity | null;
   place?: ObservationPlace | null;
+  /** 장소가 OTHER일 때만 보낸다(공백 제외 1~100자). 다른 장소에서는 생략한다. */
+  place_other?: string | null;
   memo?: string;
 };
 export type ObservationResult = {
@@ -413,6 +415,7 @@ export type ObservationResult = {
   strength_codes: string[];
   intensity: string | null;
   place: string | null;
+  place_other?: string | null;
   memo: string;
   created_at: string;
 };
