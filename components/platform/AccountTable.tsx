@@ -23,6 +23,7 @@ export function AccountTable({
   onResume,
   onDelete,
   onReissue,
+  onResetPassword,
   filter,
   truncated,
   onFilter,
@@ -38,6 +39,8 @@ export function AccountTable({
   /** 정지된 계정을 삭제한다 */
   onDelete: (userId: string) => void;
   onReissue: (account: DashboardAccount) => void;
+  /** 활성 학교 관리자의 비밀번호를 초기화하고 임시 비밀번호를 발급한다 */
+  onResetPassword: (account: DashboardAccount) => void;
   filter: AccountFilterValue;
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
@@ -96,6 +99,11 @@ export function AccountTable({
                         {a.state === "PENDING" ? (
                           <Button size="sm" disabled={busy} onClick={() => onReissue(a)}>
                             코드 재발급
+                          </Button>
+                        ) : null}
+                        {a.state === "ACTIVE" ? (
+                          <Button size="sm" disabled={busy} onClick={() => onResetPassword(a)}>
+                            비밀번호 초기화
                           </Button>
                         ) : null}
                         {a.state === "ACTIVE" ? (

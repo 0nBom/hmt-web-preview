@@ -17,6 +17,15 @@ export function AdminAccountsView() {
   const { confirm, dialog } = useConfirm();
   const firstAdmin = s.accounts.find((a) => a.admin_origin === "EDUCATION_OFFICE" && a.state !== "SUSPENDED") ?? null;
   // 삭제는 되돌릴 수 없어서 먼저 확인한다. 활성화 대기 계정은 코드가 폐기되고 같은 아이디로 새로 발급할 수 있다.
+  const askResetPassword = async (a: { user_id: string; login_id: string; name: string | null }) => {
+    const ok = await confirm({
+      title: `${a.name ?? a.login_id}의 비밀번호를 초기화할까요?`,
+      message: "임시 비밀번호가 발급되고 이전 비밀번호와 로그인 세션이 바로 무효가 돼요. 패스키와 앱 기기는 유지돼요. 임시 비밀번호는 30분 안에 한 번만 쓸 수 있고, 이 화면에서 한 번만 보여요.",
+      confirmLabel: "초기화",
+      tone: "danger",
+    });
+    if (ok) await s.resetPassword(a);
+  };
   const askDelete = async (userId: string) => {
     const a = s.accounts.find((x) => x.user_id === userId);
     const ok = await confirm({
@@ -99,6 +108,7 @@ export function AdminAccountsView() {
               onResume={s.resume}
               onDelete={askDelete}
               onReissue={(a) => s.reissueCode(a.user_id, a.login_id, a.name ?? "")}
+              onResetPassword={askResetPassword}
               filter={s.filter}
               truncated={s.truncated}
               onFilter={s.setFilter}
