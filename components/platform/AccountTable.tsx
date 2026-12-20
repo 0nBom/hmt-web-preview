@@ -1,19 +1,24 @@
+"use client";
+
+import { Fragment, useState } from "react";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { AccountContactCard } from "@/components/iam/AccountContactCard";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
 import type { DashboardAccount } from "@/lib/api/types";
 
-/** 선택한 학교의 학교 관리자 계정. 활성화 코드는 발급·재발급 때 한 번만 보이므로 여기에는 없다. */
 /** 발급 출처 표시. 교육청이 최초로 발급한 관리자와 학교가 위임해 추가한 관리자를 구분한다. */
 const ORIGIN_LABEL: Record<string, string> = { EDUCATION_OFFICE: "교육청 발급", SCHOOL: "학교 위임" };
 
+/** 선택한 학교의 학교 관리자 계정. 활성화 코드는 발급·재발급 때 한 번만 보이므로 여기에는 없다. */
 export function AccountTable({
   accounts,
   loading,
   busy,
   schoolSelected,
+  schoolId,
   onSuspend,
   onResume,
   onDelete,
@@ -26,6 +31,8 @@ export function AccountTable({
   loading: boolean;
   busy: boolean;
   schoolSelected: boolean;
+  /** 고른 학교(계정 상세 조회용) */
+  schoolId?: string | null;
   onSuspend: (userId: string) => void;
   onResume: (userId: string) => void;
   /** 정지된 계정을 삭제한다 */
@@ -35,6 +42,7 @@ export function AccountTable({
   truncated: boolean;
   onFilter: (next: AccountFilterValue) => void;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
     <Card className="overflow-hidden">
       <CardHeader title="학교 관리자 계정" aside={schoolSelected ? `${accounts.length}개` : undefined} />
@@ -72,7 +80,8 @@ export function AccountTable({
               {accounts.map((a) => {
                 const state = ACCOUNT_STATE[a.state];
                 return (
-                  <tr key={a.user_id} className="border-t border-line-soft">
+                  <Fragment key={a.user_id}>
+                  <tr className="border-t border-line-soft">
                     <th scope="row" className="px-4 py-3 text-left text-sm font-bold text-ink">
                       {a.name ?? "-"}
                     </th>
@@ -83,6 +92,7 @@ export function AccountTable({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1.5">
+                        {schoolId ? <Button size="sm" aria-expanded={openId === a.user_id} onClick={() => setOpenId(openId === a.user_id ? null : a.user_id)}>{openId === a.user_id ? "상세 닫기" : "상세"}</Button> : null}
                         {a.state === "PENDING" ? (
                           <Button size="sm" disabled={busy} onClick={() => onReissue(a)}>
                             코드 재발급
@@ -106,6 +116,10 @@ export function AccountTable({
                       </div>
                     </td>
                   </tr>
+                  {openId === a.user_id && schoolId ? (
+                    <tr className="bg-brand-row"><td colSpan={5} className="px-4 pb-4"><AccountContactCard userId={a.user_id} schoolId={schoolId} /></td></tr>
+                  ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>

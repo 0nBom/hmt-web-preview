@@ -1,6 +1,6 @@
 import { del, get, getForFile, patch, post, postForFile, postForm, put } from "./http";
 import type { MeetingApplicationForm,
-  AppHandoff, ObservationRecordList, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
+  AppHandoff, ObservationRecordList, AccountDetail, AccountProfileInput, AddedSchool, LoginIdSuggestion, EducationOverview, NeisSchool, SchoolGradeSetting, EducationStatsQuery, MeetingCandidateCriteria, MeetingPolicy, PasskeyVerified, AssertionOptions, AssertionRequest, IssuedActivationRequest, RegistrationOptions, RegistrationRequest } from "./types";
 import type {
   AccountCode, CrisisAlertPage, AccountContact, AccountIssued, AccountIssueRequest, AccountPage, AccountState, AccountStatus,
   Duty, IssuedSchoolAdmin, LoginRequest, Me, Meeting, MeetingCreate, MeetingEdit, MeetingExport, MeetingExportInput,
@@ -83,6 +83,14 @@ export const changeTemporaryPassword = (input: { login_id: string; temporary_pas
 
 /** 교직원의 학교 역할과 열람 범위. 내 것은 로그인 뒤 메뉴 판정에, 다른 교직원 것은 학교 관리자가 읽기만 한다. */
 export const getMyStaffAccess = (signal?: AbortSignal) => get<StaffAccess>("/api/me/staff-access", undefined, signal);
+/** 계정 상세: 연락처와 활성화 만료. 교직원은 학교 관리자가, 학교 관리자는 관할 교육청 담당이 읽는다. */
+export const getAccountDetail = (userId: string, signal?: AbortSignal) =>
+  get<AccountDetail>(`/api/school-admin/accounts/${encodeURIComponent(userId)}`, undefined, signal);
+export const getSchoolAdminDetail = (schoolId: string, userId: string, signal?: AbortSignal) =>
+  get<AccountDetail>(`/api/education-admin/schools/${encodeURIComponent(schoolId)}/admins/${encodeURIComponent(userId)}`, undefined, signal);
+/** 같은 학교에서 발급한 일반 교직원의 이름·이메일·휴대전화를 함께 바꾼다. 로그인 아이디는 그대로다. */
+export const updateAccountProfile = (userId: string, input: AccountProfileInput) =>
+  put<AccountDetail>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/profile`, input);
 export const getStaffAccess = (userId: string, signal?: AbortSignal) =>
   get<StaffAccess>(`/api/school-admin/accounts/${encodeURIComponent(userId)}/staff-access`, undefined, signal);
 

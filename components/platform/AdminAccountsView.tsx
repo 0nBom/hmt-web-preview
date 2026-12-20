@@ -94,6 +94,7 @@ export function AdminAccountsView() {
               loading={s.accountsLoading}
               busy={s.busy}
               schoolSelected={s.schoolId !== null}
+              schoolId={s.schoolId}
               onSuspend={s.suspend}
               onResume={s.resume}
               onDelete={askDelete}

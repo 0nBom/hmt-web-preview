@@ -42,6 +42,9 @@ export type Duty = { code: string; label: string };
 /** 학교 관리자 발급 출처: 교육청이 최초로 발급(EDUCATION_OFFICE), 학교 관리자가 위임해 추가(SCHOOL), 그 밖(일반 교직원 등)은 null */
 export type AdminOrigin = "EDUCATION_OFFICE" | "SCHOOL";
 export type DashboardAccount = { user_id: string; state: AccountState; login_id: string; name: string | null; admin_origin?: AdminOrigin | null };
+/** 계정 한 건 상세(연락처·활성화 만료). 프로필이 없으면 email·phone은 null이다. */
+export type AccountDetail = DashboardAccount & { email: string | null; phone: string | null; activation_expires_at: string | null };
+export type AccountProfileInput = { name: string; email: string; phone: string };
 export type AccountPage = { accounts: DashboardAccount[]; next_after: string | null };
 export type AccountContact = { login_id: string; name: string; email: string; phone: string };
 export type AccountIssueRequest = AccountContact & {

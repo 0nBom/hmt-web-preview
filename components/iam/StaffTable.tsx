@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { AccountFilterBar, type AccountFilterValue } from "@/components/ui/AccountFilterBar";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { AccountContactCard } from "./AccountContactCard";
 import { SortHeader } from "@/components/ui/SortHeader";
 import { useSort } from "@/hooks/useSort";
 import { ACCOUNT_STATE } from "@/lib/api/labels";
@@ -195,6 +196,7 @@ export function StaffTable({
                     {isEditing ? (
                       <tr className="bg-brand-row">
                         <td colSpan={5} className="px-4 pb-4">
+                          <AccountContactCard userId={a.user_id} editable />
                           <AccessView account={a} onLoad={onLoadAccess} />
                         </td>
                       </tr>
