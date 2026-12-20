@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { PageFrame } from "@/components/layout/PageFrame";
 import { Button } from "@/components/ui/Button";
@@ -72,7 +73,7 @@ function Chips({ codes, names, tone }: { codes: string[]; names: Map<string, str
   );
 }
 
-export function RecordCard({ record: r, l, student }: { record: ObservationRecord; l: ReturnType<typeof labels>; student?: string }) {
+export function RecordCard({ record: r, l, student, actions }: { record: ObservationRecord; l: ReturnType<typeof labels>; student?: string; /** 수정·삭제 같은 버튼(내 기록에서만) */ actions?: ReactNode }) {
   return (
     <li>
       <Card className="space-y-2.5 p-4">
@@ -81,9 +82,10 @@ export function RecordCard({ record: r, l, student }: { record: ObservationRecor
           <Chips codes={r.item_codes} names={l.item} tone="bg-brand-soft text-brand-dark" />
           <Chips codes={r.strength_codes} names={l.strength} tone="bg-lime-soft text-lime-deep" />
           {r.intensity ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">강도 {l.intensity.get(r.intensity) ?? r.intensity}</span> : null}
-          {r.place ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">{l.place.get(r.place) ?? r.place}</span> : null}
+          {r.place ? <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-ink-2">{r.place === "OTHER" && r.place_other ? `기타 (${r.place_other})` : (l.place.get(r.place) ?? r.place)}</span> : null}
         </div>
         {r.memo ? <p className="whitespace-pre-wrap text-sm leading-6 text-ink">{r.memo}</p> : null}
+        {actions ? <div className="flex gap-2 pt-1">{actions}</div> : null}
       </Card>
     </li>
   );

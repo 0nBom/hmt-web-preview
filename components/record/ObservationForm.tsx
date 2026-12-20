@@ -19,7 +19,7 @@ const pill = (on: boolean, fill?: boolean) =>
   `h-9 rounded-full border px-4 text-[13px] font-semibold transition-colors ${fill ? "flex-1" : ""} ${on ? "border-app-blue bg-app-blue text-white" : "border-app-line bg-surface text-app-ink-2"}`;
 
 /** 3단계 기록 폼: 영역 탭 → 어려움 항목 → 강점 → 강도·장소·메모 → 하단 저장 바. */
-export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: { spec: FormSpec; draft: Draft; onChange: (d: Draft) => void; onSave: () => void; busy: boolean; error: DescribedError | null }) {
+export function ObservationForm({ spec, draft, onChange, onSave, busy, error, saveLabel = "기록 저장", onCancel }: { spec: FormSpec; draft: Draft; onChange: (d: Draft) => void; onSave: () => void; busy: boolean; error: DescribedError | null; saveLabel?: string; /** 있으면 저장 바에 취소 버튼을 둔다(수정 화면). */ onCancel?: () => void }) {
   const [domain, setDomain] = useState<string | null>(null);
   const [showExamples, setShowExamples] = useState(false);
   const active = spec.domains.find((d) => d.code === (domain ?? spec.domains[0]?.code));
@@ -146,8 +146,9 @@ export function ObservationForm({ spec, draft, onChange, onSave, busy, error }: 
           {total > 0 ? <><b>어려움 {draft.items.length}개 · 강점 {draft.strengths.length}개</b> 선택됨<br /></> : <>항목이나 강점을 골라 주세요<br /></>}
           <span className="text-app-ink-3">기록은 지원팀만 봐요<span className="hidden lg:inline"> · Ctrl(⌘)+Enter로 저장</span></span>
         </p>
+        {onCancel ? <button type="button" disabled={busy} onClick={onCancel} className="h-11 shrink-0 rounded-xl border border-app-line bg-surface px-4 text-sm font-semibold text-app-ink-2 disabled:opacity-50">취소</button> : null}
         <button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={total === 0 || busy || placeIncomplete(draft)} onClick={onSave} className="h-11 shrink-0 rounded-xl bg-app-primary px-5 text-sm font-bold text-white disabled:bg-app-line disabled:text-app-ink-3">
-          {busy ? "저장하는 중…" : "기록 저장"}
+          {busy ? "저장하는 중…" : saveLabel}
         </button>
       </div>
     </div>

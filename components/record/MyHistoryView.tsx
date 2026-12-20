@@ -11,17 +11,27 @@ import { useMyObservations } from "@/hooks/useMyObservations";
 import { useObservationForm } from "@/hooks/useObservationForm";
 import { useStudents } from "@/hooks/useStudents";
 import { ToastOnChange } from "@/components/ui/ToastOnChange";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { toast } from "@/lib/ui/toast";
+import { ObservationForm, placeFields, placeIncomplete, type Draft } from "./ObservationForm";
 import { EMPTY_RANGE, FilterBar, FilterDateRange, FilterSearch, FilterSelect, inDateRange, type DateRangeValue } from "@/components/ui/FilterBar";
 import { AREAS, AREA_NAME } from "@/lib/support/derive";
 import { createMatcher } from "@/lib/search/hangul";
 import { LoadingBlock } from "@/components/ui/Skeleton";
-import type { StudentSummary } from "@/lib/api/types";
+import type { ObservationIntensity, ObservationPlace, ObservationRecord, StudentSummary } from "@/lib/api/types";
 
 const EMPTY_STUDENTS: StudentSummary[] = [];
 
 /** 내가 쓴 관찰 기록 히스토리. 학생 이름은 기록할 수 있는 학생 목록에서 찾고, 없으면 이름 없이 보인다. */
+const draftOf = (r: ObservationRecord): Draft => ({
+  items: r.item_codes, strengths: r.strength_codes, intensity: r.intensity as ObservationIntensity | null,
+  place: r.place as ObservationPlace | null, placeOther: r.place_other ?? "", memo: r.memo,
+});
+
 export function MyHistoryView() {
   const s = useMyObservations();
+  const { confirm, dialog } = useConfirm();
+  const [editing, setEditing] = useState<{ record: ObservationRecord; draft: Draft } | null>(null);
   const { data: form } = useObservationForm();
   const { data: students = EMPTY_STUDENTS } = useStudents("observation");
   const l = labels(form);
@@ -46,12 +56,39 @@ export function MyHistoryView() {
       return inDateRange(r.created_at, range);
     });
   }, [s.rows, names, query, area, intensity, place, range]);
+  const askRemove = async (r: ObservationRecord) => {
+    const ok = await confirm({
+      title: "이 관찰 기록을 삭제할까요?",
+      message: `${names.get(r.student_id) ?? "학생"} 기록이 조회와 통계에서 빠지고 첨부 사진도 지워져요. 이미 확정된 회의 자료는 당시 내용 그대로 남아요. 되돌릴 수 없어요.`,
+      confirmLabel: "삭제",
+      tone: "danger",
+    });
+    if (ok && await s.remove(r)) toast.success("기록을 삭제했어요", "목록과 통계에 반영됐어요.");
+  };
+  const save = async () => {
+    if (!editing || placeIncomplete(editing.draft)) return;
+    const d = editing.draft;
+    const done = await s.update(editing.record, { item_codes: d.items, strength_codes: d.strengths, intensity: d.intensity, ...placeFields(d), memo: d.memo.trim() });
+    if (done) { setEditing(null); toast.success("기록을 수정했어요", "목록과 통계에 반영됐어요."); }
+  };
+  if (editing && form) {
+    return (
+      <PageFrame title="관찰 기록 수정" subtitle={`${names.get(editing.record.student_id) ?? "학생"} · 학생은 바꿀 수 없어요`}>
+        {dialog}
+        <div className="mx-auto w-full max-w-[760px] bg-app-bg shadow-[0_0_0_1px_var(--color-app-line)]">
+          <ObservationForm spec={form} draft={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} onSave={() => void save()} busy={s.busyId !== null} error={s.actionError} saveLabel="수정 저장" onCancel={() => setEditing(null)} />
+        </div>
+      </PageFrame>
+    );
+  }
   return (
     <PageFrame
       title="내 기록 히스토리"
       subtitle="내가 직접 쓴 관찰 기록 · 현재 학년도 · 최신순"
       aside={<Link href="/record" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"><PenLine aria-hidden className="size-4" />관찰 기록하기</Link>}
     >
+      {dialog}
+      <ToastOnChange tone="error" value={s.actionError} />
       <Notice>내가 쓴 기록만 보여요. 다른 교직원의 기록은 볼 수 없어요.</Notice>
       {s.query.isPending ? <LoadingBlock label="기록을 불러오는 중이에요" variant="list" /> : null}
       {s.loadError ? (
@@ -76,7 +113,14 @@ export function MyHistoryView() {
               {active && s.hasMore ? <p className="border-t border-line-soft px-4 py-2 text-xs text-muted">지금까지 불러온 기록 안에서 걸렀어요. 아래 [더 보기]로 더 불러오면 더 나올 수 있어요.</p> : null}
             </div>
             {rows.length === 0 ? <div className="rounded-2xl border border-line bg-surface px-6 py-10 text-center text-sm text-muted">조건에 맞는 기록이 없어요.</div> : null}
-            <ul className="space-y-3">{rows.map((r) => <RecordCard key={r.id} record={r} l={l} student={names.get(r.student_id)} />)}</ul>
+            <ul className="space-y-3">{rows.map((r) => (
+              <RecordCard key={r.id} record={r} l={l} student={names.get(r.student_id)} actions={
+                <>
+                  <Button size="sm" disabled={s.busyId !== null || !form} onClick={() => setEditing({ record: r, draft: draftOf(r) })}>수정</Button>
+                  <Button size="sm" disabled={s.busyId !== null} onClick={() => void askRemove(r)} className="!border-danger !text-danger">{s.busyId === r.id ? "삭제 중…" : "삭제"}</Button>
+                </>
+              } />
+            ))}</ul>
             <ToastOnChange tone="error" value={s.moreError} />
             {s.hasMore ? <Button disabled={s.loadingMore} onClick={s.more}>{s.loadingMore ? "불러오는 중…" : "더 보기"}</Button> : null}
           </>

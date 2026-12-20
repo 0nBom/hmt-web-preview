@@ -9,7 +9,7 @@ import type {
   StaffAccess, StaffAccountBatchAction, StaffAccountBatchResult, StaffBatchResult, StaffBatchRow, StaffImportPreview, StaffIssuedAccount, StaffProvisionInput,
   StudentListScope, StudentProgress,
   Convocation, ConvocationInput, ConvocationNotice, MeetingCandidatePage, MeetingFromDetection, ObservationStats, ObservationStatsQuery,
-  ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationResult, CrisisAlertRequest, CrisisCreated,
+  ParticipantCandidatePage, ObservationForm, ObservationRequest, ObservationRecord, ObservationUpdate, ObservationResult, CrisisAlertRequest, CrisisCreated,
 } from "./types";
 
 /**
@@ -166,6 +166,12 @@ export const getObservations = (query: { before?: string | null; limit?: number 
 export const getObservationForm = (signal?: AbortSignal) => get<ObservationForm>("/api/observation-form", undefined, signal);
 export const createObservation = (input: ObservationRequest, idempotencyKey: string) =>
   post<ObservationResult>("/api/observations", input, { idempotencyKey });
+/** 내가 쓴 관찰 기록 수정. 다른 곳에서 먼저 바뀌었으면 409다. */
+export const updateObservation = (id: string, input: ObservationUpdate) =>
+  put<ObservationRecord>(`/api/observations/${encodeURIComponent(id)}`, input);
+/** 내가 쓴 관찰 기록 삭제. 성공하면 204다. */
+export const deleteObservation = (id: string, version: number) =>
+  del<void>(`/api/observations/${encodeURIComponent(id)}?version=${encodeURIComponent(String(version))}`);
 export const createCrisisAlert = (input: CrisisAlertRequest) => post<CrisisCreated>("/api/me/crisis-alerts", input);
 
 /** 위기 알림 */

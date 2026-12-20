@@ -415,7 +415,6 @@ export type ObservationResult = {
   strength_codes: string[];
   intensity: string | null;
   place: string | null;
-  place_other?: string | null;
   memo: string;
   created_at: string;
 };
@@ -463,8 +462,13 @@ export type ObservationRecord = {
   strength_codes: string[];
   intensity: string | null;
   place: string | null;
+  place_other?: string | null;
   memo: string;
   created_at: string;
+  /** 내 기록(GET /api/observations/mine)에서만 온다. 수정·삭제할 때 그대로 보낸다. */
+  version?: number;
 };
+/** 내 기록 수정(PUT /api/observations/{id}). 학생 정보는 보내지 않고, 항목·강점·장소·강도·메모는 전체를 바꾼다. */
+export type ObservationUpdate = Omit<ObservationRequest, "student_id" | "student"> & { version: number };
 export type ObservationRecordList = { rows: ObservationRecord[]; has_more: boolean };
 export const OBSERVATION_PAGE = 50;
