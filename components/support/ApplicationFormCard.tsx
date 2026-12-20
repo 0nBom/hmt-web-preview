@@ -53,6 +53,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
   const h = (title: string, extra: { rowSpan?: number; colSpan?: number } = {}) => <th scope="col" className={s.label} {...extra}>{title}</th>;
   const rowHead = (title: string, rowSpan: number): ReactNode => <th scope="rowgroup" rowSpan={rowSpan} className={s.label}>{title}</th>;
   const [open, setOpen] = useState(true);
+  const recorders = form.recorders ?? [];
 
   return (
     <Card id="meeting-application" className="p-[22px]">
@@ -78,11 +79,18 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
           <div className={s.scroll}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <table className={s.table}>
-                <caption className="sr-only">신청자 정보</caption>
-                <colgroup><col className={s.c1} /><col /><col className={s.c1} /><col /><col className={s.c1} /><col /></colgroup>
-                <tbody>
-                  <tr>{h("신청자명")}<td>{text("applicant_name", "신청자명")}</td>{h("직위")}<td>{text("position", "직위")}</td>{h("학생과의 관계")}<td>{text("relationship", "학생과의 관계")}</td></tr>
-                </tbody>
+                {recorders.length > 0 ? <>
+                  <caption className="sr-only">학생에 대한 기록을 작성한 사람 목록</caption>
+                  <colgroup><col /><col /><col /></colgroup>
+                  <thead><tr>{h("기록자명")}{h("직위")}{h("학생과의 관계")}</tr></thead>
+                  <tbody>{recorders.map((r, i) => <tr key={i}><td>{r.name || "이름 없음"}</td><td>{r.position}</td><td>{r.relationship}</td></tr>)}</tbody>
+                </> : <>
+                  <caption className="sr-only">신청자 정보</caption>
+                  <colgroup><col className={s.c1} /><col /><col className={s.c1} /><col /><col className={s.c1} /><col /></colgroup>
+                  <tbody>
+                    <tr>{h("신청자명")}<td>{text("applicant_name", "신청자명")}</td>{h("직위")}<td>{text("position", "직위")}</td>{h("학생과의 관계")}<td>{text("relationship", "학생과의 관계")}</td></tr>
+                  </tbody>
+                </>}
               </table>
 
               <table className={`${s.table} ${s.gap}`} style={{ minWidth: "56rem" }}>
@@ -117,7 +125,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
             <div className={s.footer}>
               <p>위 학생을 학생맞춤통합지원 대상 학생으로 신청합니다.</p>
               <p>{dateText(value.application_date)}</p>
-              <strong>신청자: {value.applicant_name || "　　　　"} (서명)</strong>
+              <strong>{recorders.length > 0 ? `기록자 ${recorders.length}명 (명단 별지 참고)` : `신청자: ${value.applicant_name || "　　　　"} (서명)`}</strong>
             </div>
           </div>
         </article>

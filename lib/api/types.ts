@@ -110,7 +110,9 @@ export type ApplicationFields = {
   /** 회의 시작일(시작 전에는 생성일). 서버가 정하며 화면에서 바꾸지 않는다. */
   application_date: string | null;
 };
-export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; fields: ApplicationFields };
+/** 회의자료에 연결된 관찰 기록의 작성자 명단. 서버가 계산하며 저장 요청에는 보내지 않는다. */
+export type ApplicationRecorder = { name: string | null; position: string; relationship: string };
+export type MeetingApplicationForm = { student_name: string; grade: number; class_no: number; /** 이전 신청서에는 없을 수 있다. */ recorders?: ApplicationRecorder[]; fields: ApplicationFields };
 
 export type Meeting = Omit<MeetingSummary, "convocation"> & {
   /** 소집 권한만 있거나 기존 확정 회의에는 null일 수 있다. */
