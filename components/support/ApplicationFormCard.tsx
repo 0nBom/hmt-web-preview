@@ -77,8 +77,9 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
         <article className={`${s.sheet} mt-4`} aria-label="학생맞춤통합지원 신청서">
           <h3 className={s.title}>학생맞춤통합지원 신청서<small>(교내 협의체)</small></h3>
           <div className={s.scroll}>
+            <div style={{ minWidth: "52em" }}>
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-              <table className={s.table} style={{ minWidth: "52em" }}>
+              <table className={s.table}>
                 <caption className="sr-only">대상 학생 정보와 기본사항·어려움</caption>
                 <colgroup><col className={s.c1} /><col className={s.c2} /><col style={{ width: "8%" }} /><col className={s.c3} /><col style={{ width: "5.8em" }} /><col className={s.c4} /><col /><col className={s.c5} /><col style={{ width: "9.5em" }} /></colgroup>
                 <tbody>
@@ -127,6 +128,7 @@ export function ApplicationFormCard({ form, value, onChange, readOnly, onPdf, pd
               <p>{dateText(value.application_date)}</p>
               {recorders.length === 0 ? <strong>{`신청자: ${value.applicant_name || "　　　　"} (서명)`}</strong> : null}
             </div>
+          </div>
           </div>
         </article>
       ) : null}
